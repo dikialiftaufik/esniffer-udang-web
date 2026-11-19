@@ -17,3 +17,25 @@ docker/mosquitto/secrets
 *.key
 *.crt
 *.p12
+
+# Local archives, tooling and hardware do not belong in any image layer.
+.local
+.agents
+diki
+docs
+opencode.json
+skills-lock.json
+firmware
+E_Sniffer_ESP32
+esniffer_esp32_nextion
+exports
+graphify-out
+visual references
+design-system-v2
+handbook
+implementation plan.md
+deploy/backups
+deploy/compose.vps.override.yml
+public/uploads/*
+!public/uploads/.gitkeep
+!deploy/.env.production.example

@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig,env } from "prisma/config";
 
 /**
  * URL shadow database untuk `prisma migrate diff --from-migrations` (drift check).

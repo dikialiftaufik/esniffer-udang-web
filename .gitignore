@@ -75,3 +75,13 @@ public/uploads/*
 # personal berisi path absolut dan referensi token) — bukan bagian aplikasi
 /.agents/
 /opencode.json
+
+# Repository-local research and refactor artefacts
+/.local/
+/skills-lock.json
+/visual references/
+/design-system-v2/
+/implementation plan.md
+/deploy/compose.vps.override.yml
+/firmware/**/config.h
+!/deploy/.env.production.example

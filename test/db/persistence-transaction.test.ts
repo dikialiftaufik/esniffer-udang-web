@@ -5,13 +5,18 @@
  * - Uji rollback serta late commit melalui jalur persistence aplikasi nyata.
  */
 
-import { describe, it, before, after } from 'node:test';
-import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
-import { prisma, closeDb, getCurrentWatermark, allocateHistorySequence } from '../../lib/db/client.ts';
-import { PrismaTelemetryStorage } from '../../worker/storage.ts';
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { after, before, describe, it } from "node:test";
+import {
+  allocateHistorySequence,
+  closeDb,
+  getCurrentWatermark,
+  prisma,
+} from "../../src/server/db/client.ts";
+import { PrismaTelemetryStorage } from "../../src/worker/storage.ts";
 
-describe('Application Single-Transaction Persistence Tests', () => {
+describe("Application Single-Transaction Persistence Tests", () => {
   const testRunId = crypto.randomUUID().slice(0, 8);
   let testChamberId: string;
   let testDeviceId: string;
@@ -41,7 +46,7 @@ describe('Application Single-Transaction Persistence Tests', () => {
       data: {
         deviceId: testDeviceId,
         chamberId: testChamberId,
-        activeFrom: new Date('2026-09-01T00:00:00.000Z'),
+        activeFrom: new Date("2026-09-01T00:00:00.000Z"),
         activeUntil: null,
       },
     });
@@ -50,9 +55,15 @@ describe('Application Single-Transaction Persistence Tests', () => {
 
   after(async () => {
     try {
-      await prisma.sensorReading.deleteMany({ where: { deviceId: testDeviceId } });
-      await prisma.deviceAssignment.deleteMany({ where: { deviceId: testDeviceId } });
-      await prisma.deviceTimeReference.deleteMany({ where: { deviceId: testDeviceId } });
+      await prisma.sensorReading.deleteMany({
+        where: { deviceId: testDeviceId },
+      });
+      await prisma.deviceAssignment.deleteMany({
+        where: { deviceId: testDeviceId },
+      });
+      await prisma.deviceTimeReference.deleteMany({
+        where: { deviceId: testDeviceId },
+      });
       await prisma.device.deleteMany({ where: { id: testDeviceId } });
       await prisma.chamber.deleteMany({ where: { id: testChamberId } });
     } finally {
@@ -60,7 +71,7 @@ describe('Application Single-Transaction Persistence Tests', () => {
     }
   });
 
-  it('1. Jalur persistence aplikasi mengalokasikan sequence dan meng-insert reading dalam satu transaksi atomik', async () => {
+  it("1. Jalur persistence aplikasi mengalokasikan sequence dan meng-insert reading dalam satu transaksi atomik", async () => {
     const watermarkBefore = await getCurrentWatermark();
 
     const record = {
@@ -68,21 +79,21 @@ describe('Application Single-Transaction Persistence Tests', () => {
       chamberId: testChamberId,
       assignmentId: testAssignmentId,
       messageId: `msg-tx-atomik-${testRunId}`,
-      payloadSha256: crypto.randomBytes(32).toString('hex'),
+      payloadSha256: crypto.randomBytes(32).toString("hex"),
       bootId: crypto.randomUUID(),
       sequence: 1,
       sampleUptimeMs: 10000,
-      measuredAt: new Date('2026-09-05T10:00:00.000Z'),
+      measuredAt: new Date("2026-09-05T10:00:00.000Z"),
       receivedAt: new Date(),
-      measurementTimeQuality: 'SYNCED' as const,
+      measurementTimeQuality: "SYNCED" as const,
       timeReferenceId: null,
       timeUncertaintyMs: null,
       sensors: {
-        temperature_c: { value: 28.5, quality: 'OK' as const },
-        humidity_percent: { value: 75.0, quality: 'OK' as const },
-        mq137_raw: { value: 500, quality: 'OK' as const },
-        mq136_raw: { value: null, quality: 'MISSING' as const },
-        mq4_raw: { value: 300, quality: 'OK' as const },
+        temperature_c: { value: 28.5, quality: "OK" as const },
+        humidity_percent: { value: 75.0, quality: "OK" as const },
+        mq137_raw: { value: 500, quality: "OK" as const },
+        mq136_raw: { value: null, quality: "MISSING" as const },
+        mq4_raw: { value: 300, quality: "OK" as const },
       },
       rawPayload: { test: true },
     };
@@ -91,16 +102,24 @@ describe('Application Single-Transaction Persistence Tests', () => {
     assert.ok(res.readingId);
 
     const watermarkAfter = await getCurrentWatermark();
-    assert.strictEqual(watermarkAfter, watermarkBefore + 1n, 'Watermark harus bertambah tepat 1');
+    assert.strictEqual(
+      watermarkAfter,
+      watermarkBefore + 1n,
+      "Watermark harus bertambah tepat 1",
+    );
 
     const saved = await prisma.sensorReading.findUnique({
       where: { id: res.readingId },
     });
     assert.ok(saved);
-    assert.strictEqual(saved.historySequence, watermarkAfter, 'historySequence harus sama dengan watermark yang dialokasikan di dalam transaksi');
+    assert.strictEqual(
+      saved.historySequence,
+      watermarkAfter,
+      "historySequence harus sama dengan watermark yang dialokasikan di dalam transaksi",
+    );
   });
 
-  it('2. Rollback melalui jalur aplikasi nyata membatalkan alokasi sequence dan tidak meninggalkan data', async () => {
+  it("2. Rollback melalui jalur aplikasi nyata membatalkan alokasi sequence dan tidak meninggalkan data", async () => {
     const watermarkBefore = await getCurrentWatermark();
 
     // Data yang sengaja melanggar constraint (SYNCED tetapi measuredAt null)
@@ -109,21 +128,21 @@ describe('Application Single-Transaction Persistence Tests', () => {
       chamberId: testChamberId,
       assignmentId: testAssignmentId,
       messageId: `msg-tx-fail-${testRunId}`,
-      payloadSha256: crypto.randomBytes(32).toString('hex'),
+      payloadSha256: crypto.randomBytes(32).toString("hex"),
       bootId: crypto.randomUUID(),
       sequence: 2,
       sampleUptimeMs: 10000,
       measuredAt: null, // Melanggar chk_reading_time_quality!
       receivedAt: new Date(),
-      measurementTimeQuality: 'SYNCED' as const,
+      measurementTimeQuality: "SYNCED" as const,
       timeReferenceId: null,
       timeUncertaintyMs: null,
       sensors: {
-        temperature_c: { value: 28.5, quality: 'OK' as const },
-        humidity_percent: { value: null, quality: 'MISSING' as const },
-        mq137_raw: { value: null, quality: 'MISSING' as const },
-        mq136_raw: { value: null, quality: 'MISSING' as const },
-        mq4_raw: { value: null, quality: 'MISSING' as const },
+        temperature_c: { value: 28.5, quality: "OK" as const },
+        humidity_percent: { value: null, quality: "MISSING" as const },
+        mq137_raw: { value: null, quality: "MISSING" as const },
+        mq136_raw: { value: null, quality: "MISSING" as const },
+        mq4_raw: { value: null, quality: "MISSING" as const },
       },
       rawPayload: {},
     };
@@ -137,7 +156,7 @@ describe('Application Single-Transaction Persistence Tests', () => {
     assert.strictEqual(
       watermarkAfter,
       watermarkBefore,
-      'Watermark tidak boleh bertambah bila transaksi penyimpanan gagal / rollback'
+      "Watermark tidak boleh bertambah bila transaksi penyimpanan gagal / rollback",
     );
 
     // Verifikasi data tidak tersimpan
@@ -149,10 +168,10 @@ describe('Application Single-Transaction Persistence Tests', () => {
         },
       },
     });
-    assert.strictEqual(reading, null, 'Reading tidak boleh tersimpan');
+    assert.strictEqual(reading, null, "Reading tidak boleh tersimpan");
   });
 
-  it('3. Row-level lock pada alokasi sequence di dalam transaksi aplikasi mencegah commit mendahului', async () => {
+  it("3. Row-level lock pada alokasi sequence di dalam transaksi aplikasi mencegah commit mendahului", async () => {
     // Membuktikan bahwa transaksi A yang sedang berjalan di jalur persistence aplikasi
     // menahan transaksi B sehingga tidak ada nomor sequence yang mendahului commit
     let seqA: bigint | null = null;
@@ -178,21 +197,21 @@ describe('Application Single-Transaction Persistence Tests', () => {
       chamberId: testChamberId,
       assignmentId: testAssignmentId,
       messageId: `msg-tx-b-lock-${testRunId}`,
-      payloadSha256: crypto.randomBytes(32).toString('hex'),
+      payloadSha256: crypto.randomBytes(32).toString("hex"),
       bootId: crypto.randomUUID(),
       sequence: 3,
       sampleUptimeMs: 20000,
-      measuredAt: new Date('2026-09-05T10:05:00.000Z'),
+      measuredAt: new Date("2026-09-05T10:05:00.000Z"),
       receivedAt: new Date(),
-      measurementTimeQuality: 'SYNCED' as const,
+      measurementTimeQuality: "SYNCED" as const,
       timeReferenceId: null,
       timeUncertaintyMs: null,
       sensors: {
-        temperature_c: { value: 29.0, quality: 'OK' as const },
-        humidity_percent: { value: 70.0, quality: 'OK' as const },
-        mq137_raw: { value: null, quality: 'MISSING' as const },
-        mq136_raw: { value: null, quality: 'MISSING' as const },
-        mq4_raw: { value: null, quality: 'MISSING' as const },
+        temperature_c: { value: 29.0, quality: "OK" as const },
+        humidity_percent: { value: 70.0, quality: "OK" as const },
+        mq137_raw: { value: null, quality: "MISSING" as const },
+        mq136_raw: { value: null, quality: "MISSING" as const },
+        mq4_raw: { value: null, quality: "MISSING" as const },
       },
       rawPayload: {},
     };
@@ -200,7 +219,9 @@ describe('Application Single-Transaction Persistence Tests', () => {
     const txBPromise = (async () => {
       const res = await storage.insertReading(recordB);
       bCompletedTime = Date.now();
-      const bRow = await prisma.sensorReading.findUnique({ where: { id: res.readingId } });
+      const bRow = await prisma.sensorReading.findUnique({
+        where: { id: res.readingId },
+      });
       seqB = bRow?.historySequence || null;
       return res;
     })();
@@ -210,15 +231,19 @@ describe('Application Single-Transaction Persistence Tests', () => {
     assert.ok(seqA !== null);
     assert.ok(seqB !== null);
     // Sequence B harus tepat sequence A + 1
-    assert.strictEqual(seqB, seqA + 1n, 'Sequence B harus dialokasikan sesudah Sequence A');
+    assert.strictEqual(
+      seqB,
+      seqA + 1n,
+      "Sequence B harus dialokasikan sesudah Sequence A",
+    );
     // Transaksi B harus selesai sesudah Transaksi A commit
     assert.ok(
       bCompletedTime >= aCommitTime,
-      'Transaksi B harus tertahan dan baru selesai sesudah Transaksi A commit'
+      "Transaksi B harus tertahan dan baru selesai sesudah Transaksi A commit",
     );
   });
 
-  it('4. Data UNKNOWN tidak mengonsumsi watermark, dan alokasi sequence baru terjadi saat promosi atomik', async () => {
+  it("4. Data UNKNOWN tidak mengonsumsi watermark, dan alokasi sequence baru terjadi saat promosi atomik", async () => {
     const watermarkBefore = await getCurrentWatermark();
 
     // 1. Simpan UNKNOWN reading
@@ -227,21 +252,21 @@ describe('Application Single-Transaction Persistence Tests', () => {
       chamberId: null,
       assignmentId: null,
       messageId: `msg-unknown-atomic-${testRunId}`,
-      payloadSha256: crypto.randomBytes(32).toString('hex'),
+      payloadSha256: crypto.randomBytes(32).toString("hex"),
       bootId: crypto.randomUUID(),
       sequence: 4,
       sampleUptimeMs: 35000,
       measuredAt: null,
       receivedAt: new Date(),
-      measurementTimeQuality: 'UNKNOWN' as const,
+      measurementTimeQuality: "UNKNOWN" as const,
       timeReferenceId: null,
       timeUncertaintyMs: null,
       sensors: {
-        temperature_c: { value: 27.0, quality: 'OK' as const },
-        humidity_percent: { value: 65.0, quality: 'OK' as const },
-        mq137_raw: { value: null, quality: 'MISSING' as const },
-        mq136_raw: { value: null, quality: 'MISSING' as const },
-        mq4_raw: { value: null, quality: 'MISSING' as const },
+        temperature_c: { value: 27.0, quality: "OK" as const },
+        humidity_percent: { value: 65.0, quality: "OK" as const },
+        mq137_raw: { value: null, quality: "MISSING" as const },
+        mq136_raw: { value: null, quality: "MISSING" as const },
+        mq4_raw: { value: null, quality: "MISSING" as const },
       },
       rawPayload: { unknown: true },
     };
@@ -253,7 +278,7 @@ describe('Application Single-Transaction Persistence Tests', () => {
     assert.strictEqual(
       watermarkAfterUnknown,
       watermarkBefore,
-      'Data UNKNOWN tidak boleh mengalokasikan / memajukan watermark'
+      "Data UNKNOWN tidak boleh mengalokasikan / memajukan watermark",
     );
 
     // 2. Buat time reference
@@ -262,16 +287,16 @@ describe('Application Single-Transaction Persistence Tests', () => {
         deviceId: testDeviceId,
         bootId: unknownRecord.bootId,
         referenceKey: `sync-atomik-${testRunId}`,
-        anchorUtc: new Date('2026-09-05T09:00:00.000Z'),
+        anchorUtc: new Date("2026-09-05T09:00:00.000Z"),
         anchorUptimeMs: 0n,
         uncertaintyMs: 100,
-        source: 'status',
+        source: "status",
       },
     });
 
     // 3. Promosikan data UNKNOWN
     const promoRes = await storage.promoteUnknownReading(unknownRes.readingId, {
-      measuredAt: new Date('2026-09-05T09:00:35.000Z'),
+      measuredAt: new Date("2026-09-05T09:00:35.000Z"),
       chamberId: testChamberId,
       assignmentId: testAssignmentId,
       timeReferenceId: timeRef.id,
@@ -282,7 +307,7 @@ describe('Application Single-Transaction Persistence Tests', () => {
     assert.strictEqual(
       watermarkAfterPromo,
       watermarkBefore + 1n,
-      'Promosi reading harus mengalokasikan tepat 1 nomor sequence baru'
+      "Promosi reading harus mengalokasikan tepat 1 nomor sequence baru",
     );
     assert.strictEqual(promoRes.historySequence, watermarkAfterPromo);
   });

@@ -7,8 +7,8 @@
  *
  * Aman diulang: memakai upsert berdasarkan email. Tidak pernah mencetak password.
  */
-import { prisma, closeDb } from '../lib/db/client.ts';
-import { hashPassword } from '../lib/auth/password.ts';
+import { hashPassword } from "../src/server/auth/password.ts";
+import { closeDb, prisma } from "../src/server/db/client.ts";
 
 function arg(name: string): string | null {
   const prefix = `--${name}=`;
@@ -16,22 +16,29 @@ function arg(name: string): string | null {
   return hit ? hit.slice(prefix.length) : null;
 }
 
-const email = (arg('email') ?? '').trim().toLowerCase();
-const password = arg('password') ?? '';
+const email = (arg("email") ?? "").trim().toLowerCase();
+const password = arg("password") ?? "";
 
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  console.error("Gagal: wajib --email yang valid, contoh --email=operator@contoh.com");
+  console.error(
+    "Gagal: wajib --email yang valid, contoh --email=operator@contoh.com",
+  );
   process.exit(1);
 }
 if (password.length < 12) {
-  console.error('Gagal: --password minimal 12 karakter.');
+  console.error("Gagal: --password minimal 12 karakter.");
   process.exit(1);
 }
 
 const user = await prisma.user.upsert({
   where: { email },
-  update: { role: 'VIEWER', isActive: true },
-  create: { email, passwordHash: await hashPassword(password), role: 'VIEWER', isActive: true },
+  update: { role: "VIEWER", isActive: true },
+  create: {
+    email,
+    passwordHash: await hashPassword(password),
+    role: "VIEWER",
+    isActive: true,
+  },
 });
 
 console.log(`OK: ${user.email} aktif sebagai ${user.role}`);

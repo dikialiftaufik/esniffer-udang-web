@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    ".local/**", ".agents/**", "diki/**", "docs/**",
+    "design-system-v2/**", "graphify-out/**",
   ]),
 ]);
 

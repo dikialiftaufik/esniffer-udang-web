@@ -41,10 +41,7 @@ COPY --from=production-dependencies --chown=esniffer:esniffer /app/node_modules 
 COPY --from=builder --chown=esniffer:esniffer /app/.next ./.next
 COPY --from=builder --chown=esniffer:esniffer /app/public ./public
 COPY --from=builder --chown=esniffer:esniffer /app/package.json /app/package-lock.json /app/next.config.ts /app/prisma.config.ts ./
-COPY --from=builder --chown=esniffer:esniffer /app/app ./app
-COPY --from=builder --chown=esniffer:esniffer /app/lib ./lib
-COPY --from=builder --chown=esniffer:esniffer /app/shared ./shared
-COPY --from=builder --chown=esniffer:esniffer /app/worker ./worker
+COPY --from=builder --chown=esniffer:esniffer /app/src ./src
 COPY --from=builder --chown=esniffer:esniffer /app/prisma ./prisma
 COPY --from=builder --chown=esniffer:esniffer /app/deploy/scripts ./deploy/scripts
 USER esniffer

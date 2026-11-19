@@ -1,4 +1,4 @@
-import { prisma } from '../../lib/db/client.ts';
+import { prisma } from "../../src/server/db/client.ts";
 
 /**
  * Menanam kalibrasi yang sudah selesai untuk satu grup.
@@ -14,15 +14,19 @@ import { prisma } from '../../lib/db/client.ts';
 export async function seedCalibration(
   batchId: string,
   groupId: string,
-  options: { completed?: boolean; nowMs?: number; operator?: string } = {}
+  options: { completed?: boolean; nowMs?: number; operator?: string } = {},
 ): Promise<void> {
   const completed = options.completed ?? true;
   const now = options.nowMs ?? Date.now();
   const minute = 60_000;
   const steps = [
-    { key: 'closed', durationMins: 30, startedAtUtc: new Date(now - 40 * minute).toISOString() },
     {
-      key: 'measure',
+      key: "closed",
+      durationMins: 30,
+      startedAtUtc: new Date(now - 40 * minute).toISOString(),
+    },
+    {
+      key: "measure",
       durationMins: 5,
       // Selesai: langkah 2 mulai 10 menit lalu (5 menit habis).
       // Berjalan: baru mulai 1 menit lalu.
@@ -37,15 +41,15 @@ export async function seedCalibration(
       groupId,
       steps,
       completedAtUtc: completed ? new Date(now) : null,
-      updatedByOperator: options.operator ?? 'Operator Uji',
-      updatedByDevice: 'Test Runner',
+      updatedByOperator: options.operator ?? "Operator Uji",
+      updatedByDevice: "Test Runner",
     },
     update: {
       batchId,
       steps,
       completedAtUtc: completed ? new Date(now) : null,
-      updatedByOperator: options.operator ?? 'Operator Uji',
-      updatedByDevice: 'Test Runner',
+      updatedByOperator: options.operator ?? "Operator Uji",
+      updatedByDevice: "Test Runner",
       version: { increment: 1 },
     },
   });

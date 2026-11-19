@@ -7,18 +7,24 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "worker:start": "node --experimental-strip-types worker/index.ts",
+    "worker:start": "node --experimental-strip-types src/worker/index.ts",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test --test-concurrency=1 test/*.test.ts test/db/*.test.ts test/e2e/*.test.ts test/api/*.test.ts",
-    "test:unit": "node --experimental-strip-types --test test/*.test.ts test/unit/*.test.ts",
-    "test:db": "node --experimental-strip-types --test --test-concurrency=1 test/db/*.test.ts",
-    "test:e2e": "node --experimental-strip-types --test --test-concurrency=1 test/e2e/*.test.ts",
-    "test:api": "node --experimental-strip-types --test --test-concurrency=1 test/api/*.test.ts",
+    "test": "node scripts/run-tests.mjs",
+    "test:unit": "node scripts/run-tests.mjs unit",
+    "test:db": "node scripts/run-tests.mjs db",
+    "test:e2e": "node scripts/run-tests.mjs e2e",
+    "test:api": "node scripts/run-tests.mjs api",
     "db:seed": "node --experimental-strip-types prisma/seed.ts",
     "db:drift": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code",
-    "mosquitto:up": "docker run -d --name esniffer-mosquitto -p 127.0.0.1:1883:1883 -v $(pwd)/docker/mosquitto/config:/mosquitto/config eclipse-mosquitto:2",
-    "mosquitto:down": "docker rm -f esniffer-mosquitto"
+    "mosquitto:up": "node scripts/mosquitto.mjs up",
+    "mosquitto:down": "node scripts/mosquitto.mjs down",
+    "test:all": "node scripts/run-tests.mjs all",
+    "test:deployment": "node scripts/run-tests.mjs deployment",
+    "check:structure": "node scripts/check-structure.mjs",
+    "check:repo": "node scripts/check-repository.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:build": "node scripts/check-build-routes.mjs"
   },
   "prisma": {
     "seed": "node --experimental-strip-types prisma/seed.ts"
@@ -47,5 +53,8 @@
     "puppeteer-core": "^25.12.0",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.13.0 <23"
   }
 }

@@ -1,6 +1,6 @@
 /**
  * ESP32 Device Simulator for e-Sniffer Udang
- * Sesuai kontrak MQTT v1 di docs/esniffer/03-technical-design.md Section 6:
+ * Sesuai kontrak MQTT v1 di handbook/architecture.md Section 6:
  * - Menggunakan kredensial per perangkat
  * - Memasang retained LWT offline pada connect
  * - Menerbitkan status connect/heartbeat
@@ -8,14 +8,14 @@
  * - Menangkap application ACK pada topic .../ack
  */
 
-import mqtt, { type MqttClient } from 'mqtt';
-import { randomUUID } from 'node:crypto';
+import mqtt, { type MqttClient } from "mqtt";
+import { randomUUID } from "node:crypto";
 import {
   type ApplicationAck,
   type StatusPayloadInput,
   type TelemetryPayloadInput,
   SCHEMA_VERSION,
-} from '../../shared/types.ts';
+} from "../../src/shared/telemetry-types.ts";
 
 export interface SimulatorOptions {
   mqttUrl?: string;
@@ -39,10 +39,10 @@ export class DeviceSimulator {
   private receivedAcks: ApplicationAck[] = [];
 
   constructor(options: SimulatorOptions = {}) {
-    this.deviceId = options.deviceId || 'esp32-001';
-    this.password = options.password || 'devicepass001';
-    this.mqttUrl = options.mqttUrl || 'mqtt://127.0.0.1:1883';
-    this.firmwareVersion = options.firmwareVersion || '1.0.0';
+    this.deviceId = options.deviceId || "esp32-001";
+    this.password = options.password || "devicepass001";
+    this.mqttUrl = options.mqttUrl || "mqtt://127.0.0.1:1883";
+    this.firmwareVersion = options.firmwareVersion || "1.0.0";
     this.bootId = randomUUID();
     this.sessionId = randomUUID();
     this.connectionSeq = 1;
@@ -58,8 +58,8 @@ export class DeviceSimulator {
       session_id: this.sessionId,
       connection_sequence: this.connectionSeq,
       status_sequence: this.statusSeq,
-      event_type: 'will',
-      state: 'offline',
+      event_type: "will",
+      state: "offline",
       uptime_ms: 0,
       event_at: null,
       clock_synced: false,
@@ -80,18 +80,22 @@ export class DeviceSimulator {
         },
       });
 
-      this.client.on('connect', () => {
+      this.client.on("connect", () => {
         // Subscribe ke application ack
-        this.client!.subscribe(`esniffer/v1/devices/${this.deviceId}/ack`, { qos: 1 }, (err) => {
-          if (err) reject(err);
-          else resolve();
-        });
+        this.client!.subscribe(
+          `esniffer/v1/devices/${this.deviceId}/ack`,
+          { qos: 1 },
+          (err) => {
+            if (err) reject(err);
+            else resolve();
+          },
+        );
       });
 
-      this.client.on('message', (topic, payload) => {
+      this.client.on("message", (topic, payload) => {
         if (topic === `esniffer/v1/devices/${this.deviceId}/ack`) {
           try {
-            const ack = JSON.parse(payload.toString('utf8')) as ApplicationAck;
+            const ack = JSON.parse(payload.toString("utf8")) as ApplicationAck;
             const listener = this.ackListeners.get(ack.message_id);
             if (listener) {
               this.ackListeners.delete(ack.message_id);
@@ -105,7 +109,7 @@ export class DeviceSimulator {
         }
       });
 
-      this.client.on('error', (err) => {
+      this.client.on("error", (err) => {
         reject(err);
       });
     });
@@ -119,8 +123,8 @@ export class DeviceSimulator {
       session_id: this.sessionId,
       connection_sequence: this.connectionSeq,
       status_sequence: ++this.statusSeq,
-      event_type: 'connect',
-      state: 'online',
+      event_type: "connect",
+      state: "online",
       uptime_ms: uptimeMs,
       event_at: new Date().toISOString(),
       clock_synced: true,
@@ -130,7 +134,7 @@ export class DeviceSimulator {
     await this.publish(
       `esniffer/v1/devices/${this.deviceId}/status`,
       JSON.stringify(statusPayload),
-      { qos: 1, retain: true }
+      { qos: 1, retain: true },
     );
   }
 
@@ -142,8 +146,8 @@ export class DeviceSimulator {
       session_id: this.sessionId,
       connection_sequence: this.connectionSeq,
       status_sequence: ++this.statusSeq,
-      event_type: 'heartbeat',
-      state: 'online',
+      event_type: "heartbeat",
+      state: "online",
       uptime_ms: uptimeMs,
       event_at: new Date().toISOString(),
       clock_synced: true,
@@ -153,15 +157,15 @@ export class DeviceSimulator {
     await this.publish(
       `esniffer/v1/devices/${this.deviceId}/status`,
       JSON.stringify(statusPayload),
-      { qos: 1, retain: true }
+      { qos: 1, retain: true },
     );
   }
 
   public createTelemetryPayload(
-    options: Partial<TelemetryPayloadInput> = {}
+    options: Partial<TelemetryPayloadInput> = {},
   ): TelemetryPayloadInput {
     const seq = options.sequence ?? this.telemetrySeq++;
-    const messageId = `${this.bootId}:${String(seq).padStart(10, '0')}`;
+    const messageId = `${this.bootId}:${String(seq).padStart(10, "0")}`;
 
     return {
       schema_version: SCHEMA_VERSION,
@@ -170,23 +174,29 @@ export class DeviceSimulator {
       boot_id: this.bootId,
       sequence: seq,
       sample_uptime_ms: options.sample_uptime_ms ?? 10000,
-      measured_at: options.measured_at !== undefined ? options.measured_at : new Date().toISOString(),
+      measured_at:
+        options.measured_at !== undefined
+          ? options.measured_at
+          : new Date().toISOString(),
       clock_synced: options.clock_synced ?? true,
       firmware_version: this.firmwareVersion,
       sensors: options.sensors || {
-        temperature_c: { value: 27.5, quality: 'ok' },
-        humidity_percent: { value: 76.0, quality: 'ok' },
-        mq137_raw: { value: 450, quality: 'ok' },
-        mq136_raw: { value: null, quality: 'missing' },
-        mq4_raw: { value: 280, quality: 'ok' },
+        temperature_c: { value: 27.5, quality: "ok" },
+        humidity_percent: { value: 76.0, quality: "ok" },
+        mq137_raw: { value: 450, quality: "ok" },
+        mq136_raw: { value: null, quality: "missing" },
+        mq4_raw: { value: 280, quality: "ok" },
       },
       ...options,
     };
   }
 
-  public async sendTelemetry(payload: TelemetryPayloadInput | string): Promise<void> {
+  public async sendTelemetry(
+    payload: TelemetryPayloadInput | string,
+  ): Promise<void> {
     const topic = `esniffer/v1/devices/${this.deviceId}/telemetry`;
-    const data = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    const data =
+      typeof payload === "string" ? payload : JSON.stringify(payload);
     await this.publish(topic, data, { qos: 1, retain: false });
   }
 
@@ -198,8 +208,13 @@ export class DeviceSimulator {
     this.receivedAcks = [];
   }
 
-  public waitForAck(messageId: string, timeoutMs = 4000): Promise<ApplicationAck> {
-    const existingIndex = this.receivedAcks.findIndex((a) => a.message_id === messageId);
+  public waitForAck(
+    messageId: string,
+    timeoutMs = 4000,
+  ): Promise<ApplicationAck> {
+    const existingIndex = this.receivedAcks.findIndex(
+      (a) => a.message_id === messageId,
+    );
     if (existingIndex !== -1) {
       const ack = this.receivedAcks[existingIndex];
       this.receivedAcks.splice(existingIndex, 1);
@@ -209,7 +224,11 @@ export class DeviceSimulator {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.ackListeners.delete(messageId);
-        reject(new Error(`Timeout waiting for ACK for message_id "${messageId}" (${timeoutMs}ms)`));
+        reject(
+          new Error(
+            `Timeout waiting for ACK for message_id "${messageId}" (${timeoutMs}ms)`,
+          ),
+        );
       }, timeoutMs);
 
       this.ackListeners.set(messageId, (ack) => {
@@ -219,9 +238,13 @@ export class DeviceSimulator {
     });
   }
 
-  private publish(topic: string, data: string | Buffer, opts: { qos: 0 | 1 | 2; retain: boolean }): Promise<void> {
+  private publish(
+    topic: string,
+    data: string | Buffer,
+    opts: { qos: 0 | 1 | 2; retain: boolean },
+  ): Promise<void> {
     if (!this.client || !this.client.connected) {
-      return Promise.reject(new Error('Simulator not connected'));
+      return Promise.reject(new Error("Simulator not connected"));
     }
 
     return new Promise((resolve, reject) => {

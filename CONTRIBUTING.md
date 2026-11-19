@@ -1,0 +1,43 @@
+# Berkontribusi
+
+Ikuti [setup development](handbook/development.md), [arsitektur](handbook/architecture.md), dan [pengujian](handbook/testing.md). Seluruh kontributor menggunakan satu package npm dan lockfile bersama.
+
+## Lokasi kode
+
+| Perubahan                                            | Lokasi                                                        |
+| ---------------------------------------------------- | ------------------------------------------------------------- |
+| URL halaman/API dan adapter HTTP                     | `src/app/`                                                    |
+| Form, state, tampilan dan akses API per fitur        | `src/features/<fitur>/{components,pages,hooks,client,model}/` |
+| Transaksi dan use case domain fitur                  | `src/features/<fitur>/server/`                                |
+| Auth server, Prisma, logging, runtime dan CSV/cursor | `src/server/`                                                 |
+| Jam browser lintas fitur                             | `src/client/`                                                 |
+| Kontrak dan logika murni lintas runtime              | `src/shared/`                                                 |
+| Daemon MQTT, pipeline, storage dan health            | `src/worker/`                                                 |
+| Schema, seed, migration                              | `prisma/`                                                     |
+| Operasi produksi / konfigurasi broker                | `deploy/` / `docker/mosquitto/`                               |
+| Firmware yang aman dibagikan                         | `firmware/`                                                   |
+| Panduan bersama                                      | `handbook/`                                                   |
+
+Jangan membuat folder kosong atau menaruh fungsi tanpa pemilik dalam `utils`/`misc`. Folder fitur memakai nama domain, komponen PascalCase, hook `useNamaHook.ts`, modul biasa kebab-case. Primitive UI generik berada di `src/components/ui/`; komponen sensor/riwayat tetap milik fitur chamber.
+
+## Batas import
+
+Browser tidak mengimpor `src/server/`, server fitur, worker, Prisma atau builtin Node, termasuk melalui modul perantara. Shared tidak membaca environment, browser storage atau dependency server. Infrastruktur server tidak mengimpor route/UI/worker. Worker boleh memakai shared dan service server, tetapi tidak mengimpor UI atau route Next.
+
+Gunakan relative import `.ts` untuk graph yang berjalan langsung melalui Node. Hindari barrel yang mencampur client/server. `npm run check:structure` memeriksa graph tersebut.
+
+## Menyiapkan perubahan
+
+1. Buat branch `codex/<deskripsi>` atau konvensi tim yang disepakati.
+2. Pertahankan perubahan perilaku terpisah dari rename/pemindahan besar agar diff dapat ditinjau.
+3. Untuk fitur database baru, tambah migration baru; jangan mengedit migration yang sudah diterapkan. Restrukturisasi folder tidak membutuhkan migration baru.
+4. Jalankan pemeriksaan yang relevan pada handbook testing, lalu tulis hasil dan keterbatasan verifikasi di PR.
+5. Perbarui panduan dan contoh konfigurasi ketika perilaku/setup berubah.
+
+CI menjalankan lint, typecheck, unit, DB/API, HTTP smoke, pemeriksaan repository/import/dokumentasi, dan Docker build dua target. Browser, MQTT dan TLS dijalankan ketika prasyarat environment tersedia.
+
+## Isi repository
+
+`.local/`, `diki/`, `docs/`, `.agents/`, logbook, ekspor, foto runtime, `.env`, firmware `config.h`, password/key/backup dan konfigurasi mesin tidak dipush. README, handbook, template konfigurasi, fixture sintetis dan firmware tanpa secret tetap dilacak. Folder lokal yang pernah tracked harus dikeluarkan dari index; menambah ignore tidak menghapusnya dari riwayat Git.
+
+Sebelum menerima commit restrukturisasi, cadangkan catatan lokal pada folder lama: penghapusan tracking dapat menghapus file tracked pada checkout anggota lain ketika pull. Arsip lama tidak menjadi prasyarat fresh clone.

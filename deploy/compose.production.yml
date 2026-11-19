@@ -145,7 +145,7 @@ services:
   worker:
     <<: *app
     entrypoint: ["sh", "/app/deploy/scripts/runtime-entrypoint.sh"]
-    command: ["node", "--experimental-strip-types", "worker/index.ts"]
+    command: ["node", "--experimental-strip-types", "src/worker/index.ts"]
     environment:
       NODE_ENV: production
       POSTGRES_HOST: postgres

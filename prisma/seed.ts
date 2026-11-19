@@ -1,6 +1,6 @@
 import 'dotenv/config';
-import { prisma, closeDb } from '../lib/db/client.ts';
-import { hashPassword } from '../lib/auth/password.ts';
+import { hashPassword } from '../src/server/auth/password.ts';
+import { closeDb,prisma } from '../src/server/db/client.ts';
 
 async function main() {
   console.log('Seeding development database (esniffer_dev)...');

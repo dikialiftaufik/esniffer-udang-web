@@ -3,46 +3,68 @@
 Dashboard pencatatan & monitoring e-nose udang (Next.js App Router + PostgreSQL/Prisma + MQTT worker).
 Data chamber, sesi observasi batch udang, dan telemetri sensor terhubung lewat worker ingestion MQTT terpisah.
 
-**Hosting produksi:** <https://e-sniffer.stas-rg.com/> — deploy dari repo
-[`rvansss/esniffer-udang-web`](https://github.com/rvansss/esniffer-udang-web)
-(remote `upstream`). Kontribusi berjalan lewat fork
-[`dikialiftaufik/esniffer-udang-web`](https://github.com/dikialiftaufik/esniffer-udang-web)
-(remote `origin`) dan masuk produksi via pull request; panduan lengkap ada di
-`diki/Panduan_Sinkronisasi_GitHub_Fork.md`.
+## Mulai membaca
+
+- [Setup pengembangan](handbook/development.md): instalasi, konfigurasi, web dan worker.
+- [Arsitektur dan alur data](handbook/architecture.md): domain, HTTP, MQTT, Prisma, WIB/UTC.
+- [Pengujian](handbook/testing.md) dan [kontribusi](CONTRIBUTING.md): lokasi perubahan dan verifikasi.
+- [Operasi produksi](handbook/operations.md): deploy, health, backup dan rollback.
+- [Menghubungkan perangkat](handbook/device-setup.md), [glossary](handbook/glossary.md), [design system](handbook/design-system.md).
+
+## Peta proyek
+
+```text
+src/app/           adapter routing Next.js
+src/features/      batch, chamber, auth dan notifikasi
+src/server/        infrastruktur Node: DB, auth, API, MQTT
+src/shared/        kontrak dan aturan murni lintas runtime
+src/client/        sinkronisasi jam browser lintas fitur
+src/worker/        daemon ingestion MQTT (proses terpisah)
+test/              unit, DB, API, e2e, deployment, fixture
+prisma/            schema, seed dan migration historis
+firmware/          sketch ESP32 dan template konfigurasi
+deploy/            Compose dan script produksi
+docker/mosquitto/  konfigurasi broker
+handbook/          dokumentasi bersama terkurasi
+```
+
+Web melayani HTTP/SSE. Worker berjalan di terminal/container terpisah dan menyimpan telemetri MQTT ke PostgreSQL. Keduanya berbagi package npm. Arsip pribadi dan eksperimen berada di `.local/`, diabaikan Git dan build.
 
 ## Getting Started
 
 ```bash
-npm install
+npm ci
 
 # salin contoh env lalu sesuaikan DATABASE_URL / MQTT_URL / APP_BASE_URL
-cp .env.example .env
+cp .env.example .env  # PowerShell: Copy-Item .env.example .env
 
 # terapkan seluruh migrasi + generate prisma client
 npx prisma migrate deploy
 npx prisma generate
 
 # seed akun demo: admin@esniffer.local / admin123, operator@esniffer.local / viewer123
-npx prisma db seed
+npm run db:seed
 
 npm run dev
+# terminal terpisah, setelah broker siap:
+# npm run worker:start
 ```
 
 Buka [http://localhost:3000](http://localhost:3000) — halaman utama pencatatan berada di `/batches`.
 
 ## Environment
 
-| Variabel | Keterangan |
-|---|---|
-| `DATABASE_URL` | PostgreSQL runtime (wajib). |
-| `MQTT_URL` / `MQTT_ADMIN_URL` | Broker untuk worker ingestion & setup mosquitto (lihat `diki/Panduan_Menghubungkan_Alat_ESP32_Kelokal.md`). |
-| `APP_BASE_URL` | Base URL publik. Wajib **https://** absolut di produksi (mis. `https://e-sniffer.stas-rg.com`) — dipakai allowlist Origin/CSRF (`lib/auth/guard.ts`) dan `metadataBase` SEO (`app/layout.tsx`). |
+| Variabel                      | Keterangan                                                                                                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                | PostgreSQL runtime (wajib).                                                                                                                                                                                |
+| `MQTT_URL` / `MQTT_ADMIN_URL` | Broker untuk worker ingestion & setup mosquitto (lihat [panduan perangkat](handbook/device-setup.md)).                                                                                                     |
+| `APP_BASE_URL`                | Base URL publik. Wajib **https://** absolut di produksi (mis. `https://e-sniffer.stas-rg.com`) — dipakai allowlist Origin/CSRF (`src/server/auth/guard.ts`) dan `metadataBase` SEO (`src/app/layout.tsx`). |
 
 ## Zona waktu
 
 Tampilan tanggal/jam dan input operator menggunakan **WIB (Asia/Jakarta, UTC+7)**,
 termasuk grafik, notifikasi, serta filter riwayat. Zona waktu perangkat tidak
-mengubah interpretasi input. Konversi dan format bersama ada di `shared/datetime.ts`.
+mengubah interpretasi input. Konversi dan format bersama ada di `src/shared/datetime.ts`.
 Database, API, log, dan telemetri tetap memakai UTC untuk menyimpan instant waktu.
 CSV chamber dan dataset mempertahankan kolom UTC serta menambahkan kolom berakhiran
 `_wib` dengan offset `+07:00`; ekspor per sesi menyediakan `waktu_wib`.
@@ -73,8 +95,12 @@ npm run db:drift
 npm run typecheck   # tsc --noEmit
 npx eslint .        # lint
 npm run test:unit   # tes unit (node:test)
-npm run test:db     # tes integrasi schema (dev DB)
-npm run test:api    # tes HTTP API route handler (dev DB, jalankan serial)
+npm run test:db     # tes integrasi schema (TEST_DATABASE_URL)
+npm run test:api    # tes HTTP API route handler (TEST_DATABASE_URL, serial)
 ```
 
-Dokumen fitur, checklist verifikasi manual, dan rencana implementasi ada di folder `diki/`.
+Panduan pengembangan dan verifikasi berada di [handbook](handbook/development.md). Catatan pribadi dan rencana kerja tetap lokal.
+
+Panduan pemula: [menghubungkan modem agar perangkat berstatus ONLINE di web](handbook/device-setup.md), mencakup pengaturan Wi-Fi, firmware, pemeriksaan koneksi, dan penanganan masalah.
+
+Untuk internet dari HP dan dashboard publik, gunakan [panduan hotspot HP dengan web hosted](handbook/device-setup.md), termasuk penjelasan Wi-Fi bawaan ESP32 dan konfigurasi awal alat.
