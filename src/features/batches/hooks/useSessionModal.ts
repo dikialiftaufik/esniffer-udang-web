@@ -6,11 +6,11 @@ import React, { useEffect, useState } from "react";
 import {
   calibrationDone,
   type CalibrationRun,
-} from "../../../shared/calibration.ts";
+} from "../../../shared/calibration/calibration.ts";
 import {
   MAX_PHOTO_CAPTION_LENGTH,
   wibDateTimeLocal,
-} from "../../../shared/dataset.ts";
+} from "../../../shared/dataset/dataset.ts";
 import {
   DEFAULT_DURATION_MINS,
   DEFAULT_DURATION_SECONDS,
@@ -20,8 +20,8 @@ import {
 import {
   observationRowCount,
   observationTempMean,
-  parseWibInput,
 } from "../model/batch-wizard.ts";
+import { parseWibInput } from "../../../shared/time/wib-input.ts";
 import type {
   BatchDetail,
   GroupItem,

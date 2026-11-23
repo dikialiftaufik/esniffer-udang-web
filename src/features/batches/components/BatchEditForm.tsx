@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { wibDateTimeLocal } from "../../../shared/dataset.ts";
-import { SHRIMP_TYPES } from "../../../shared/shrimp.ts";
+import { wibDateTimeLocal } from "../../../shared/dataset/dataset.ts";
+import { SHRIMP_TYPES } from "../../../shared/dataset/shrimp.ts";
 import {
   coolerTempWarning,
   shrimpCountWarning,
   validateStepA,
   validateStepB,
   validateStepC,
-  wibInputToUtcIso,
   type WizardErrors,
 } from "../model/batch-wizard.ts";
+import { wibInputToUtcIso } from "../../../shared/time/wib-input.ts";
 import GroupingFields, { type GroupingDraft } from "./GroupingFields";
 
 interface EditableBatch {

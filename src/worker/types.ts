@@ -10,8 +10,8 @@ import {
   type MeasurementTimeQuality,
   type NormalizedSensors,
   type TimeReference,
-} from "../shared/telemetry-types.ts";
-import { type StoredAnchor } from "../shared/time.ts";
+} from "../shared/telemetry/types.ts";
+import { type StoredAnchor } from "../shared/time/time.ts";
 
 export interface StoredTimeReference extends StoredAnchor {
   timeReferenceId: string;

@@ -12,7 +12,7 @@
  * memilih ulang berkas fotonya.
  */
 
-import type { DraftPayload } from "../../../shared/batch-draft.ts";
+import type { DraftPayload } from "../../../shared/dataset/batch-draft.ts";
 
 /** Draf seperti yang dikirim API. */
 export interface DraftRecord {

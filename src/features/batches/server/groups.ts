@@ -3,9 +3,9 @@ import {
   conflict,
   notFound,
   validationError,
-} from "../../../server/api/errors.ts";
-import { parseIntMinimum } from "../../../server/api/validation.ts";
-import { buildGroupId } from "../../../shared/dataset.ts";
+} from "../../../server/http/errors.ts";
+import { parseIntMinimum } from "../../../server/http/validation.ts";
+import { buildGroupId } from "../../../shared/dataset/dataset.ts";
 import { parseVisualCheck } from "./dataset.ts";
 
 /**

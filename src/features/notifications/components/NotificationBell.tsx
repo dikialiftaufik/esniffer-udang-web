@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatWibDateTime } from "../../../shared/datetime.ts";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { formatWibDateTime } from "../../../shared/time/datetime.ts";
+import { useAuth } from "../../auth/client/AuthProvider";
 
 interface NotificationItem {
   id: string;

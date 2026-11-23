@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import { after, before, describe, it } from "node:test";
 import { closeDb, prisma } from "../../src/server/db/client.ts";
-import { type StatusPayloadInput } from "../../src/shared/telemetry-types.ts";
+import { type StatusPayloadInput } from "../../src/shared/telemetry/types.ts";
 import { WorkerDaemon } from "../../src/worker/daemon.ts";
 import { PrismaTelemetryStorage } from "../../src/worker/storage.ts";
 import { DeviceSimulator } from "./simulator.ts";

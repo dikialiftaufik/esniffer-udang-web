@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { useAuth } from "../../auth/client/AuthProvider";
 
 export interface SensorValue<T = number> {
   value: T | null;

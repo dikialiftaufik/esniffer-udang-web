@@ -68,6 +68,7 @@ jobs:
         run: |
           npm run check:repo
           npm run check:structure
+          npm run check:size
           npm run check:docs
 
       - name: Type check

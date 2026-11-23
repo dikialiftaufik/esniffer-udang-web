@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useSuccessNotice } from "../../../components/ui/SuccessNotice";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { useAuth } from "../../auth/client/AuthProvider";
 import type {
   BatchDetail,
   DeviceItem,

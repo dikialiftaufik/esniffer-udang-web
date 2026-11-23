@@ -21,7 +21,7 @@ import {
   conflict,
   notFound,
   validationError,
-} from "../../../server/api/errors.ts";
+} from "../../../server/http/errors.ts";
 import { prisma } from "../../../server/db/client.ts";
 import { nowMs } from "../../../server/runtime/clock.ts";
 import {
@@ -36,7 +36,7 @@ import {
   startCalibrationStep,
   type CalibrationRun,
   type CalibrationWire,
-} from "../../../shared/calibration.ts";
+} from "../../../shared/calibration/calibration.ts";
 import { lockEditableBatch } from "./groups.ts";
 
 /** Siapa (operator & perangkat) yang mengubah kalibrasi — akun dipakai bersama. */

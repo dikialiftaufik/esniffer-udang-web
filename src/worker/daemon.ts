@@ -17,8 +17,8 @@ import type { Server } from "node:http";
 import { closeDb } from "../server/db/client.ts";
 import { runWithLogContext } from "../server/logging/context.ts";
 import { logger } from "../server/logging/logger.ts";
-import { validateStatusPayload } from "../shared/status.ts";
-import { parseTopic } from "../shared/topic.ts";
+import { validateStatusPayload } from "../shared/telemetry/status.ts";
+import { parseTopic } from "../shared/telemetry/topic.ts";
 import {
   resolveWorkerConfig,
   type ResolvedWorkerConfig,

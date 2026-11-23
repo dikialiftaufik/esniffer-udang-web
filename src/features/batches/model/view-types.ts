@@ -1,5 +1,5 @@
-import { type CalibrationWire } from "../../../shared/calibration.ts";
-import type { ApiSessionStatus } from "../../../shared/dataset-api.ts";
+import { type CalibrationWire } from "../../../shared/calibration/calibration.ts";
+import type { ApiSessionStatus } from "../../../shared/dataset/dataset-api.ts";
 export interface SessionItem {
   sessionId: string;
   timepointCode: string;

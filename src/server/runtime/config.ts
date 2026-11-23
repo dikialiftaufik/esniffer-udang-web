@@ -1,4 +1,4 @@
-import { getCursorSigningSecret } from "../api/pagination.ts";
+import { getCursorSigningSecret } from "../http/pagination.ts";
 import { getAuthSecret } from "../auth/session.ts";
 
 export function validateWebRuntimeConfig(

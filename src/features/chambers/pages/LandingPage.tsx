@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { useAuth } from "../../auth/client/AuthProvider";
 import CreateChamberModal from "../components/CreateChamberModal";
 
 /**

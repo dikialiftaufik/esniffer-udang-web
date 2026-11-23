@@ -7,8 +7,8 @@ import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import SuccessNotice, {
   useSuccessNotice,
 } from "../../../components/ui/SuccessNotice";
-import { WIB_TIME_ZONE } from "../../../shared/datetime.ts";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { WIB_TIME_ZONE } from "../../../shared/time/datetime.ts";
+import { useAuth } from "../../auth/client/AuthProvider";
 
 interface BatchItem {
   batchId: string;

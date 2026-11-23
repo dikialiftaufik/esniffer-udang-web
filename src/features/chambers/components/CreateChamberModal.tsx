@@ -9,7 +9,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { useAuth } from "../../auth/client/AuthProvider";
 
 interface DeviceItem {
   id: string;

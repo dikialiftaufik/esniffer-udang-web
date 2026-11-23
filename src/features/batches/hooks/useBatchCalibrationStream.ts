@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { applyServerTime } from "../../../client/client-clock.ts";
-import type { CalibrationWire } from "../../../shared/calibration.ts";
+import type { CalibrationWire } from "../../../shared/calibration/calibration.ts";
 
 /**
  * State kalibrasi semua grup satu batch, seperti yang didorong server.

@@ -15,7 +15,7 @@ import {
   type StatusPayloadInput,
   type TelemetryPayloadInput,
   SCHEMA_VERSION,
-} from "../../src/shared/telemetry-types.ts";
+} from "../../src/shared/telemetry/types.ts";
 
 export interface SimulatorOptions {
   mqttUrl?: string;

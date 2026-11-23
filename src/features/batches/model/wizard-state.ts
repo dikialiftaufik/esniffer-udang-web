@@ -1,5 +1,5 @@
-import type { DraftPayload } from "../../../shared/batch-draft.ts";
-import { wibDateTimeLocal } from "../../../shared/dataset.ts";
+import type { DraftPayload } from "../../../shared/dataset/batch-draft.ts";
+import { wibDateTimeLocal } from "../../../shared/dataset/dataset.ts";
 export /**
  * Isian wizard batch baru. Suhu awal & panjang udang tidak lagi berupa isian
  * bebas: keduanya diturunkan dari pengukuran per ekor (lihat
@@ -58,7 +58,7 @@ function resizeRows(rows: readonly string[], count: number): string[] {
 }
 export /**
  * Isian form → payload draf. Hanya field yang dikenal kontrak `DraftPayload`
- * (lihat src/shared/batch-draft.ts); server menyaring ulang, jadi field asing tidak
+ * (lihat src/shared/dataset/batch-draft.ts); server menyaring ulang, jadi field asing tidak
  * pernah tersimpan.
  */
 function valuesToPayload(

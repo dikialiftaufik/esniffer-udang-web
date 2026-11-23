@@ -12,9 +12,9 @@ import {
   runFromWire,
   type CalibrationRun,
   type CalibrationWire,
-} from "../../../shared/calibration.ts";
-import { formatWibDateTime } from "../../../shared/datetime.ts";
-import type { AuthUser } from "../../auth/components/AuthProvider";
+} from "../../../shared/calibration/calibration.ts";
+import { formatWibDateTime } from "../../../shared/time/datetime.ts";
+import type { AuthUser } from "../../auth/client/AuthProvider";
 import {
   readCalibrationDurations,
   saveCalibrationDurations,

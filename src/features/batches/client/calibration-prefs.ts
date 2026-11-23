@@ -12,7 +12,7 @@ import {
   CALIBRATION_STEPS,
   defaultCalibrationDurations,
   normalizeCalibrationMins,
-} from "../../../shared/calibration.ts";
+} from "../../../shared/calibration/calibration.ts";
 
 const DURATIONS_KEY = "esniffer:calibration:durations-v2";
 

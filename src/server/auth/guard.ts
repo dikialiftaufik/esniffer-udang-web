@@ -1,5 +1,5 @@
 import type { UserRole } from "@prisma/client";
-import { forbidden, unauthorized } from "../api/errors.ts";
+import { forbidden, unauthorized } from "../http/errors.ts";
 import { OPERATOR_FALLBACK, operatorOf } from "./attribution.ts";
 import {
   hashToken,

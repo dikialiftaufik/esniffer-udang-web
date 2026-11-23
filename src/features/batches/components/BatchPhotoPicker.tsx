@@ -9,7 +9,7 @@ import {
   isPhotoFile,
   isPhotoOversize,
   isPhotoTooLarge,
-} from "../../../shared/dataset.ts";
+} from "../../../shared/dataset/dataset.ts";
 import {
   CAPTION_PLACEHOLDER,
   CaptionGuide,

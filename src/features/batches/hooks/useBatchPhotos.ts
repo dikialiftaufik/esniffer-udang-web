@@ -7,7 +7,7 @@ import {
   formatPhotoSize,
   isPhotoFile,
   isPhotoTooLarge,
-} from "../../../shared/dataset.ts";
+} from "../../../shared/dataset/dataset.ts";
 import { pickUploadCandidates } from "../client/photo-queue.ts";
 
 interface Options {

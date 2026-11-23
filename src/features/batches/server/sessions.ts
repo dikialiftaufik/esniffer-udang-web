@@ -2,19 +2,19 @@ import {
   conflict,
   notFound,
   validationError,
-} from "../../../server/api/errors.ts";
+} from "../../../server/http/errors.ts";
 import {
   parseDecimalNumber,
   parseIsoDate,
   parsePositiveNumber,
-} from "../../../server/api/validation.ts";
+} from "../../../server/http/validation.ts";
 import { prisma } from "../../../server/db/client.ts";
 import {
   buildSessionId,
   isNextTimepoint,
   parseTimepointCode,
   timepointToElapsedHours,
-} from "../../../shared/dataset.ts";
+} from "../../../shared/dataset/dataset.ts";
 import { backfillSessionReadings } from "./backfill.ts";
 import { requireCompletedCalibration } from "./calibration.ts";
 import { serializeSession } from "./dataset.ts";

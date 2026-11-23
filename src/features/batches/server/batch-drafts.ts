@@ -1,12 +1,12 @@
 import { Prisma, type BatchDraft } from "@prisma/client";
-import { validationError } from "../../../server/api/errors.ts";
+import { validationError } from "../../../server/http/errors.ts";
 import {
   DRAFT_MAX_PAYLOAD_BYTES,
   DRAFT_STEP_COUNT,
   draftLabelFrom,
   sanitizeDraftPayload,
   type DraftPayload,
-} from "../../../shared/batch-draft.ts";
+} from "../../../shared/dataset/batch-draft.ts";
 
 /** Bentuk draf yang dikirim ke klien. */
 export interface ApiDraft {

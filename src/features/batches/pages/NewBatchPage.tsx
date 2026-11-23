@@ -12,9 +12,9 @@ import { useEffect, useState } from "react";
 import {
   MAX_PHOTO_CAPTION_LENGTH,
   wibDateTimeLocal,
-} from "../../../shared/dataset.ts";
-import { SHRIMP_TYPES } from "../../../shared/shrimp.ts";
-import { useAuth } from "../../auth/components/AuthProvider";
+} from "../../../shared/dataset/dataset.ts";
+import { SHRIMP_TYPES } from "../../../shared/dataset/shrimp.ts";
+import { useAuth } from "../../auth/client/AuthProvider";
 import {
   consumeDraft,
   draftAgeText,
@@ -36,9 +36,9 @@ import {
   validateStepA,
   validateStepB,
   validateStepC,
-  wibInputToUtcIso,
   type WizardErrors,
 } from "../model/batch-wizard.ts";
+import { wibInputToUtcIso } from "../../../shared/time/wib-input.ts";
 const card =
   "rounded-2xl bg-white/10 border border-white/20 p-5 md:p-6 space-y-5";
 const input =

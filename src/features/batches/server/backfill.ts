@@ -1,5 +1,5 @@
 import { prisma } from "../../../server/db/client.ts";
-import { baselineCutoffUtc } from "../../../shared/dataset.ts";
+import { baselineCutoffUtc } from "../../../shared/dataset/dataset.ts";
 import { lockEditableBatch } from "./groups.ts";
 
 export interface BackfillResult {

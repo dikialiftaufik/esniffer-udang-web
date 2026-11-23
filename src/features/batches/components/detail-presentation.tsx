@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { TIMEPOINT_SEQUENCES } from "../../../shared/dataset.ts";
-import { WIB_TIME_ZONE } from "../../../shared/datetime.ts";
+import { TIMEPOINT_SEQUENCES } from "../../../shared/dataset/dataset.ts";
+import { WIB_TIME_ZONE } from "../../../shared/time/datetime.ts";
 export const SR_TIMEPOINTS = TIMEPOINT_SEQUENCES.room_temp;
 
 export const SD_TIMEPOINTS = TIMEPOINT_SEQUENCES.cold;

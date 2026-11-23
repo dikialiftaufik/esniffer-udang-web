@@ -1,7 +1,7 @@
 /**
  * Sweep kestabilan sesi (revisi pembimbing putaran 2 butir 9, lapisan worker).
  * Setiap jendela berjalan: sesi OPEN bersensor dievaluasi pada data 10 menit
- * terakhir (src/shared/stability.ts). Lolos seluruh ambang → notifikasi "warmup
+ * terakhir (src/shared/calibration/stability.ts). Lolos seluruh ambang → notifikasi "warmup
  * stabil" untuk operator batch, sekali per sesi — idempotensi ditegakkan
  * unique (session_id, kind) di DB, bukan timer.
  */
@@ -16,7 +16,7 @@ import {
   stabilityConditionFor,
   stabilityMetrics,
   type StabilityPoint,
-} from "../shared/stability.ts";
+} from "../shared/calibration/stability.ts";
 
 /** Nilai `kind` notifikasi kestabilan; sudah dipakai test db fase 1. */
 export const WARMUP_STABLE_KIND = "warmup_stable";

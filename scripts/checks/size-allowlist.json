@@ -1,0 +1,114 @@
+[
+  {
+    "path": "features/chambers/components/CreateChamberModal.tsx",
+    "max": 900,
+    "reason": "Modal form chamber (form, validasi, device picker) masih satu berkas; dekomposisi UI ditunda karena butuh characterization test browser.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/pages/NewBatchPage.tsx",
+    "max": 800,
+    "reason": "Wizard 3 langkah merangkai ArrivalFields, GroupingFields, dan photo picker; pemecahan per langkah menunggu test browser.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/components/BatchGroupsSection.tsx",
+    "max": 800,
+    "reason": "Tabel grup + form grup + panel kalibrasi masih kohesif; kandidat dipecah menjadi GroupList/GroupCard/GroupForm.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/components/SessionEditorModal.tsx",
+    "max": 750,
+    "reason": "Modal editor sesi; dekomposisi terhalang hook useSessionModal yang juga besar, direncanakan bersamaan.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/components/SessionResultModal.tsx",
+    "max": 700,
+    "reason": "Modal hasil sesi dengan banyak cabang presentasi; belum ada test komponen yang melindungi pemecahan.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/chambers/components/ExportPanel.tsx",
+    "max": 700,
+    "reason": "Panel ekspor + tabel riwayat + kontrol unduhan; perilakunya sudah dilindungi test unit export-panel, pemecahan berikutnya aman.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/hooks/useSessionModal.ts",
+    "max": 650,
+    "reason": "Orkestrasi submit/validasi modal sesi; memuat beberapa sub-hook yang bisa dipisah (form, foto, kalibrasi).",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/chambers/components/ChartPanel.tsx",
+    "max": 600,
+    "reason": "Grafik recharts + legenda + state rentang; pemisahan chart/legend akan mengubah markup yang diuji e2e.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/model/batch-wizard.ts",
+    "max": 600,
+    "reason": "Aturan validasi wizard per langkah dalam satu modul murni; sudah diuji unit, pemecahan per langkah direncanakan.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/server/dataset.ts",
+    "max": 600,
+    "reason": "Mapper dataset + parser field batch; kandidat dipecah menjadi parse-batch-fields.ts dan serialize-batch.ts.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/chambers/hooks/useChamberHistory.ts",
+    "max": 550,
+    "reason": "Hook riwayat + ekspor + cursor; perilakunya dilindungi test unit export-panel.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/chambers/pages/ChamberPage.tsx",
+    "max": 500,
+    "reason": "Halaman komposisi chamber; sebagian logika sudah turun ke hook, sisa markup perlu dipecah per panel.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/notifications/components/NotificationBell.tsx",
+    "max": 450,
+    "reason": "Lonceng notifikasi: daftar, status baca, dan popover; kandidat dipecah menjadi NotificationList + useNotifications.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/hooks/useBatchDetail.ts",
+    "max": 400,
+    "reason": "Orkestrasi detail batch (fetch, mutasi, kalibrasi) yang menunggu pemisahan useBatchMutations.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "features/batches/hooks/useBatchCalibration.ts",
+    "max": 350,
+    "reason": "State kalibrasi batch; sedikit di atas anggaran hook, akan turun saat slice kalibrasi dirapikan.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  },
+  {
+    "path": "worker/daemon.ts",
+    "max": 700,
+    "reason": "Lifecycle worker MQTT/DB; pemecahan ke worker/daemon/* memerlukan uji broker, dijadwalkan setelah e2e MQTT tersedia di CI.",
+    "owner": "Maintainer E-Sniffer",
+    "review": "2026-12-31"
+  }
+]

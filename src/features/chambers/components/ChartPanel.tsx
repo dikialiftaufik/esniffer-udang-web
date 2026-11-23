@@ -12,8 +12,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatWibDateTime, formatWibTime } from "../../../shared/datetime.ts";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { formatWibDateTime, formatWibTime } from "../../../shared/time/datetime.ts";
+import { useAuth } from "../../auth/client/AuthProvider";
 import type { StreamTick } from "../hooks/useChamberStream";
 
 export type TimeRange = "30s" | "1m" | "15m" | "1h" | "6h" | "24h";

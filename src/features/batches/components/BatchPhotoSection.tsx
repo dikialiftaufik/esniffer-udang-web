@@ -7,7 +7,7 @@ import {
   PHOTO_WARN_BYTES,
   formatPhotoSize,
   isPhotoOversize,
-} from "../../../shared/dataset.ts";
+} from "../../../shared/dataset/dataset.ts";
 import type { BatchDetail } from "../model/view-types.ts";
 import { btnPrimary, cardCls } from "./detail-presentation.tsx";
 import {

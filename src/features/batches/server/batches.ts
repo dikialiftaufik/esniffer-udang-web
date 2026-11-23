@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import path from "node:path";
-import { validationError } from "../../../server/api/errors.ts";
+import { validationError } from "../../../server/http/errors.ts";
 import { prisma } from "../../../server/db/client.ts";
 import { logger } from "../../../server/logging/logger.ts";
 import { lockEditableBatch } from "./groups.ts";

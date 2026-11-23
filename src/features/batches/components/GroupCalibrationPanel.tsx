@@ -9,7 +9,7 @@ import {
   formatCalibrationCountdown,
   type CalibrationRun,
   type CalibrationWire,
-} from "../../../shared/calibration.ts";
+} from "../../../shared/calibration/calibration.ts";
 import type { GroupItem } from "../model/view-types.ts";
 interface Props {
   calibRunOf: CalibrationRun | null;

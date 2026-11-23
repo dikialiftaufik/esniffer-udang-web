@@ -20,20 +20,20 @@ import { logger } from "../server/logging/logger.ts";
 import {
   CanonicalizationError,
   processCanonicalPayload,
-} from "../server/telemetry/canonical.ts";
+} from "../server/ingest/canonical.ts";
 import {
   normalizeSensors,
   TelemetryValidationError,
   validateTelemetryPayload,
-} from "../shared/telemetry-schema.ts";
+} from "../shared/telemetry/schema.ts";
 import {
   type AckRejectReason,
   type ApplicationAck,
   SCHEMA_VERSION,
   type TelemetryPayloadInput,
-} from "../shared/telemetry-types.ts";
-import { evaluateTelemetryTime, TimeValidationError } from "../shared/time.ts";
-import { parseTopic, TopicValidationError } from "../shared/topic.ts";
+} from "../shared/telemetry/types.ts";
+import { evaluateTelemetryTime, TimeValidationError } from "../shared/time/time.ts";
+import { parseTopic, TopicValidationError } from "../shared/telemetry/topic.ts";
 import { type PipelineOutcome, type TelemetryStoragePort } from "./types.ts";
 
 export async function processTelemetryMessage(

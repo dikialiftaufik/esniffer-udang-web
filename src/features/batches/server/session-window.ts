@@ -3,7 +3,7 @@ import {
   conflict,
   notFound,
   validationError,
-} from "../../../server/api/errors.ts";
+} from "../../../server/http/errors.ts";
 
 export async function assertSessionWindow(
   tx: Prisma.TransactionClient,

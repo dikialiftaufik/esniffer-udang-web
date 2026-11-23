@@ -6,7 +6,7 @@ import { after, before, describe, it } from "node:test";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { hashPassword } from "../../src/server/auth/password.ts";
 import { closeDb, prisma } from "../../src/server/db/client.ts";
-import type { StatusPayloadInput } from "../../src/shared/telemetry-types.ts";
+import type { StatusPayloadInput } from "../../src/shared/telemetry/types.ts";
 import { WorkerDaemon } from "../../src/worker/daemon.ts";
 import { browserExecutable } from "../helpers/browser.ts";
 import { DeviceSimulator } from "./simulator.ts";

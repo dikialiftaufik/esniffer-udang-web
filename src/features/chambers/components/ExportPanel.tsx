@@ -1,6 +1,6 @@
 "use client";
 
-import { formatWibDateTime } from "../../../shared/datetime.ts";
+import { formatWibDateTime } from "../../../shared/time/datetime.ts";
 import {
   useChamberHistory,
   type ExportPanelProps,

@@ -1,32 +1,4 @@
-import {
-  errorResponse,
-  getRequestId,
-  jsonResponse,
-} from "../../../../../server/api/response.ts";
-import {
-  extractToken,
-  verifyCsrfAndOrigin,
-} from "../../../../../server/auth/guard.ts";
-import {
-  buildClearSessionCookie,
-  revokeSession,
-} from "../../../../../server/auth/session.ts";
+import { publicRouteWithCsrf } from "../../../../../server/http/handler.ts";
+import { logout } from "../../../../../server/auth/routes/logout.ts";
 
-export async function POST(request: Request): Promise<Response> {
-  const requestId = getRequestId(request);
-
-  try {
-    verifyCsrfAndOrigin(request);
-
-    const rawToken = extractToken(request);
-    if (rawToken) {
-      await revokeSession(rawToken);
-    }
-
-    return jsonResponse({ success: true }, undefined, 200, {
-      "Set-Cookie": buildClearSessionCookie(),
-    });
-  } catch (err) {
-    return errorResponse(err, requestId, request);
-  }
-}
+export const POST = publicRouteWithCsrf<Record<string, never>>((env) => logout(env));

@@ -1,7 +1,7 @@
 "use client";
 
 import { CameraIcon, GalleryIcon } from "../../../components/ui/icons";
-import { PHOTO_ACCEPT } from "../../../shared/dataset.ts";
+import { PHOTO_ACCEPT } from "../../../shared/dataset/dataset.ts";
 
 /**
  * Dua kontrol bersama untuk semua input foto batch (wizard, unggah detail

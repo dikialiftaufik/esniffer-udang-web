@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useState } from "react";
-import { useAuth } from "../components/AuthProvider";
+import { useAuth } from "../client/AuthProvider";
 
 function LoginForm() {
   const router = useRouter();

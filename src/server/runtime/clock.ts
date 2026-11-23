@@ -21,7 +21,7 @@ export function nowDate(): Date {
 }
 
 /**
- * Mengganti sumber waktu. Hanya dipakai test (`test/api/calibration.test.ts`)
+ * Mengganti sumber waktu. Hanya dipakai test (`test/integration/api/calibration.test.ts`)
  * dan selalu dipulihkan dengan `setClockForTests(null)` pada `after()`.
  */
 export function setClockForTests(fn: (() => number) | null): void {

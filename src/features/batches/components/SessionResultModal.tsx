@@ -12,8 +12,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatWibTime } from "../../../shared/datetime.ts";
-import { useAuth } from "../../auth/components/AuthProvider";
+import { formatWibTime } from "../../../shared/time/datetime.ts";
+import { useAuth } from "../../auth/client/AuthProvider";
 
 interface SessionResultModalProps {
   sessionId: string;

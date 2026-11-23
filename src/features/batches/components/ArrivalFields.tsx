@@ -2,9 +2,9 @@
 
 import {
   coolerTempWarning,
-  parseWibInput,
   type WizardErrors,
 } from "../model/batch-wizard.ts";
+import { parseWibInput } from "../../../shared/time/wib-input.ts";
 
 export interface ArrivalDraft {
   arrivedAt: string;

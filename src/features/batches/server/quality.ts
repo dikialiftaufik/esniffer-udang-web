@@ -3,12 +3,12 @@ import {
   buildCsvRow,
   getMaxExportRows,
   toWibIso,
-} from "../../../server/api/csv.ts";
+} from "../../../server/export/csv.ts";
 import {
   notFound,
   payloadTooLarge,
   validationError,
-} from "../../../server/api/errors.ts";
+} from "../../../server/http/errors.ts";
 import { prisma } from "../../../server/db/client.ts";
 import {
   ML_RULE_VERSION,
@@ -17,7 +17,7 @@ import {
   readingReasons,
   type QualityReading,
   type QualitySession,
-} from "../../../shared/dataset-quality.ts";
+} from "../../../shared/dataset/dataset-quality.ts";
 
 export const ML_CSV_HEADERS = [
   "schema_version",

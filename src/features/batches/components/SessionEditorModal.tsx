@@ -10,9 +10,9 @@ import {
   isPhotoFile,
   isPhotoOversize,
   isPhotoTooLarge,
-} from "../../../shared/dataset.ts";
-import { WIB_TIME_ZONE } from "../../../shared/datetime.ts";
-import { parseWibInput } from "../model/batch-wizard.ts";
+} from "../../../shared/dataset/dataset.ts";
+import { WIB_TIME_ZONE } from "../../../shared/time/datetime.ts";
+import { parseWibInput } from "../../../shared/time/wib-input.ts";
 import type { DeviceItem, GroupItem } from "../model/view-types.ts";
 import {
   DEFAULT_DURATION_MINS,

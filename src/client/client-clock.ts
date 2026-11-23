@@ -10,7 +10,7 @@
  * "29:15" pada saat yang sama.
  *
  * Modul ini menutup celah itu: setiap respons API membawa header
- * `x-server-time` (lihat `src/server/api/response.ts`), lalu `apiFetch` memanggil
+ * `x-server-time` (lihat `src/server/http/response.ts`), lalu `apiFetch` memanggil
  * `applyServerTimeFromHeader`. Hitungan di halaman memakai `serverNowMs()` —
  * jam perangkat + selisih yang terukur — sehingga semua perangkat menghitung
  * dari jam yang sama.

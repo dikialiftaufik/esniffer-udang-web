@@ -13,7 +13,7 @@ import { allocateHistorySequence, prisma } from "../server/db/client.ts";
 import {
   type StatusPayloadInput,
   type TimeReference,
-} from "../shared/telemetry-types.ts";
+} from "../shared/telemetry/types.ts";
 import {
   type AssignmentLookup,
   type CommittedReadingLookup,

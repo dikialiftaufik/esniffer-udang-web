@@ -1,4 +1,4 @@
-import { isShrimpType } from "../../../shared/shrimp.ts";
+import { isShrimpType } from "../../../shared/dataset/shrimp.ts";
 /**
  * Aturan validasi wizard batch baru (butir 12) — fungsi murni.
  *
@@ -10,14 +10,13 @@ import {
   COOLER_TEMP_TARGET_MAX_C,
   COOLER_TEMP_TARGET_MIN_C,
   DECIMAL_5_2_MAX_ABS,
-  DatasetValidationError,
   SHRIMP_COUNT_GUIDE_MAX,
   SHRIMP_COUNT_GUIDE_MIN,
   isColdChainCompliant,
   isProcurementWindow,
   transportDurationMs,
-  wibInputToUtc,
-} from "../../../shared/dataset.ts";
+} from "../../../shared/dataset/dataset.ts";
+import { parseWibInput } from "../../../shared/time/wib-input.ts";
 
 export type WizardErrors = Record<string, string>;
 
@@ -170,32 +169,6 @@ export function parseFormNumber(value: string): number | null {
   if (value.trim() === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : NaN;
-}
-
-/** Parse input `datetime-local` sebagai waktu WIB → Date UTC. */
-export function parseWibInput(value: string): { date?: Date; error?: string } {
-  if (value.trim() === "") return { error: "Wajib diisi." };
-  try {
-    return { date: wibInputToUtc(value.replace("T", " ")) };
-  } catch {
-    return { error: "Format tanggal tidak valid." };
-  }
-}
-
-/**
- * Konversi input `datetime-local` berlabel WIB menjadi ISO UTC untuk disimpan.
- * Memakai interpretasi WIB yang sama dengan validasinya, bukan waktu lokal
- * device — supaya yang tersimpan sama dengan yang dilihat dan diuji.
- */
-export function wibInputToUtcIso(value: string): string {
-  const parsed = parseWibInput(value);
-  if (!parsed.date) {
-    throw new DatasetValidationError(
-      "INVALID_DATETIME",
-      `Format tanggal tidak valid: ${value}`,
-    );
-  }
-  return parsed.date.toISOString();
 }
 
 /** Field milik langkah 1 — keberangkatan & sumber. */
