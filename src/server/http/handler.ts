@@ -61,9 +61,22 @@ export interface AuthenticatedRouteInput<P extends Record<string, string>>
   auth: SessionWithUser;
 }
 
+/**
+ * Signature route yang diharapkan Next.js.
+ *
+ * Parameter kedua pada signature pertama **wajib**: validator tipe yang
+ * di-generate Next (`.next/types/**`, dipakai `next build --webpack` dan
+ * typecheck CI) menolak `context` opsional karena tidak memenuhi
+ * `ParamCheck<RouteContext>`. Signature kedua menjaga test integrasi tetap
+ * dapat memanggil handler langsung seperti `GET(request)`; saat runtime Next
+ * selalu mengirim objek context, dan adapter tetap aman bila `params` tidak ada.
+ */
 export type RouteHandler<
   P extends Record<string, string> = Record<string, never>,
-> = (request: Request, context?: RouteContext<P>) => Promise<Response>;
+> = {
+  (request: Request, context: RouteContext<P>): Promise<Response>;
+  (request: Request): Promise<Response>;
+};
 
 async function runRoute<
   P extends Record<string, string>,
@@ -98,7 +111,7 @@ async function runRoute<
 export function publicRoute<P extends Record<string, string> = Record<string, never>>(
   handler: (input: PublicRouteInput<P>) => Promise<Response>,
 ): RouteHandler<P> {
-  return (request, context) =>
+  return (request: Request, context?: RouteContext<P>) =>
     runRoute({ public: true }, handler, request, context);
 }
 
@@ -107,7 +120,8 @@ export function withRoute<P extends Record<string, string> = Record<string, neve
   options: RouteOptions,
   handler: (input: AuthenticatedRouteInput<P>) => Promise<Response>,
 ): RouteHandler<P> {
-  return (request, context) => runRoute(options, handler, request, context);
+  return (request: Request, context?: RouteContext<P>) =>
+    runRoute(options, handler, request, context);
 }
 
 /** Route publik yang juga memverifikasi Origin/CSRF (mis. login/logout). */
@@ -116,6 +130,6 @@ export function publicRouteWithCsrf<
 >(
   handler: (input: PublicRouteInput<P>) => Promise<Response>,
 ): RouteHandler<P> {
-  return (request, context) =>
+  return (request: Request, context?: RouteContext<P>) =>
     runRoute({ public: true, csrf: true }, handler, request, context);
 }
