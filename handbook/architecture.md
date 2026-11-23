@@ -186,28 +186,29 @@ Ini adalah penjelasan kecocokan terhadap kode yang ada. Tidak ditemukan catatan 
 
 | Komponen / direktori          | Tanggung jawab                                                                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `src/app/`                    | Adapter routing halaman, HTTP dan SSE; URL publik dipertahankan                                      |
-| `src/features/batches/`       | Halaman, form, draf, kalibrasi, foto, sesi, model dan service pencatatan                             |
-| `src/features/chambers/`      | Landing, dashboard, grafik, latest/history, ekspor dan administrasi chamber                          |
-| `src/features/auth/`          | Login dan provider autentikasi browser                                                               |
-| `src/features/notifications/` | NotificationBell dan serializer server notifikasi                                                    |
-| `src/components/`             | Shell/Header dan primitive UI lintas fitur                                                           |
-| `src/client/`                 | Sinkronisasi jam browser dan hook server-now                                                         |
-| `src/server/`                 | Auth/CSRF, Prisma/pool, logging, konfigurasi runtime, CSV/cursor dan administrasi broker             |
-| `src/shared/`                 | Tipe/aturan murni dataset, kalibrasi, stability dan kontrak telemetry tanpa secret atau Node builtin |
-| `src/worker/`                 | Bootstrap, daemon MQTT, pipeline, persistence, health dan stability sweep                            |
-| `prisma/`                     | Schema database, migration SQL historis dan seed                                                     |
-| `firmware/`                   | Sketch ESP32 yang aman dibagikan serta template konfigurasi lokal                                    |
-| `deploy/`, `docker/`          | Operasi produksi dan konfigurasi broker; secret/data nyata tidak dilacak                             |
-| `handbook/`                   | Panduan bersama yang dibutuhkan dari fresh clone                                                     |
+| `src/app/`                    | Adapter routing halaman dan route handler tipis (`withRoute`); URL publik dipertahankan              |
+| `src/features/batches/`       | Halaman + slice `batch`, `group`, `session`, `calibration`, `photo`, `draft`, `dataset` (masing-masing dengan `server/`), model wizard, hook |
+| `src/features/chambers/`      | Landing/dashboard + slice `monitoring`, `history`, `admin`                                            |
+| `src/features/auth/`          | `client/AuthProvider.tsx` (satu-satunya impor lintas fitur) dan `pages/LoginPage.tsx`                  |
+| `src/features/devices/`       | Service perangkat, assignment, dan daftar reading                                                     |
+| `src/features/notifications/` | NotificationBell, service notifikasi, dan serializer server                                           |
+| `src/components/`             | `shell/` (AppHeader, Nav, UserMenu, Footer) dan `ui/` primitive lintas fitur                          |
+| `src/client/`                 | Sinkronisasi jam browser dan hook server-now                                                          |
+| `src/server/`                 | `http/` (handler, response, error, validasi, pagination), `export/`, `ingest/`, auth/CSRF, Prisma/pool, logging, runtime, MQTT admin |
+| `src/shared/`                 | `telemetry/`, `time/`, `dataset/`, `calibration/` — murni tanpa secret atau Node builtin             |
+| `src/worker/`                 | Bootstrap, daemon MQTT, pipeline, persistence, health dan stability sweep                             |
+| `prisma/`                     | Schema database, migration SQL historis dan seed                                                      |
+| `firmware/`                   | Sketch ESP32 yang aman dibagikan serta template konfigurasi lokal                                     |
+| `deploy/`, `docker/`          | Operasi produksi dan konfigurasi broker; secret/data nyata tidak dilacak                              |
+| `handbook/`                   | Panduan bersama yang dibutuhkan dari fresh clone, termasuk `structure.md` dan ADR                     |
 
-Alur dependensi: `UI → HTTP API → service fitur/infrastruktur server → Prisma → PostgreSQL`; ingestion: `MQTT → worker → shared/server → Prisma → PostgreSQL`. `src/worker/index.ts` hanya bootstrap; test mengimpor `src/worker/daemon.ts`. Pembuatan sesi berada di `src/features/batches/server/sessions.ts`; HTTP adapter mempertahankan auth, CSRF dan urutan validasi. Route sederhana lainnya boleh memakai Prisma langsung sampai kompleksitasnya membutuhkan service.
+Alur dependensi: `UI → route adapter (withRoute) → service fitur/infrastruktur server → Prisma → PostgreSQL`; ingestion: `MQTT → worker → shared/server → Prisma → PostgreSQL`. `src/worker/index.ts` hanya bootstrap; test mengimpor `src/worker/daemon.ts`. `requireAuth`/CSRF dideklarasikan di route, bukan di service. Pembuatan sesi grup berada di `src/features/batches/group/server/sessions.ts` dengan helper model di `src/features/batches/server/sessions.ts`. Detail penempatan berkas ada di [structure.md](structure.md).
 
 Halaman detail menggunakan `useBatchDetail`, `useBatchCalibration`, `useBatchPhotos`, dan `useSessionModal`, dengan panel foto, grup/kalibrasi dan editor sesi terpisah. Wizard memisahkan pemetaan nilai form serta autosave draf. Riwayat chamber memiliki hook `useChamberHistory`; filter terapan dan snapshot ekspor tetap sama.
 
 Native Node type stripping tidak mengubah alias tsconfig. Import untuk worker, CLI, seed, route yang diuji langsung dan seluruh dependency transitifnya menggunakan relative path `.ts`. Browser tidak boleh mengimpor modul server, bahkan melalui modul perantara; `npm run check:structure` memeriksa batas ini.
 
-Modul yang masih lebih dari 500 baris ditinjau berdasarkan tanggung jawab: `CreateChamberModal` tetap form administrasi chamber yang kohesif, dan `daemon.ts` tetap pemilik lifecycle koneksi/antrean MQTT; pipeline, config, storage dan health sudah terpisah. Pemecahan lebih jauh memerlukan kebutuhan perilaku tersendiri. Editor sesi memuat form observasi, pratinjau rentang dan foto yang sama; state dan submit-nya sudah dipisah ke hook. Angka baris bukan alasan mengubah perilaku perangkat atau penelitian dalam refactor folder.
+Modul yang masih di atas anggaran dicatat di `scripts/checks/size-allowlist.json` dengan alasan, pemilik, dan tanggal review: komponen UI besar (`CreateChamberModal`, `NewBatchPage`, `BatchGroupsSection`, `SessionEditorModal`, `SessionResultModal`, `ExportPanel`, `ChartPanel`), hook orkestrasi (`useSessionModal`, `useChamberHistory`, `useBatchDetail`, `useBatchCalibration`), model wizard, dan `daemon.ts` (lifecycle koneksi/antrean MQTT; pipeline, config, storage, health sudah terpisah). Pemecahan memerlukan test perilaku tersendiri dan dicatat sebagai tindak lanjut ADR 0001, bukan alasan mengubah perilaku perangkat atau penelitian.
 
 Arsip pribadi/historis berada di `.local/`; README/handbook tidak membutuhkan folder lama `docs/` atau `diki/`. Sebelum anggota tim menerima commit penghapusan tracking, cadangkan catatan lokal pada folder tersebut. [Aturan kontribusi](../CONTRIBUTING.md) menjelaskan penempatan perubahan berikutnya.
 
@@ -558,21 +559,21 @@ Pilih pemeriksaan sesuai perubahan, dan bandingkan hasil dengan kebutuhan peneli
 | Reverse proxy dan HTTPS                         | `deploy/nginx/default.conf.template`                                                                                                                                                                           |
 | Broker dan ACL                                  | `docker/mosquitto/config/mosquitto-tls.conf`, `docker/mosquitto/config/acl.txt`                                                                                                                                |
 | Worker, antrean, dan koneksi MQTT               | `src/worker/index.ts`, `src/worker/config.ts`                                                                                                                                                                  |
-| Validasi dan transaksi ingestion                | `src/worker/pipeline.ts`, `src/worker/storage.ts`, `src/shared/telemetry-schema.ts`, `src/server/telemetry/canonical.ts`, `src/shared/time.ts`                                                                 |
+| Validasi dan transaksi ingestion                | `src/worker/pipeline.ts`, `src/worker/storage.ts`, `src/shared/telemetry/schema.ts`, `src/server/ingest/canonical.ts`, `src/shared/time/time.ts`                                                                 |
 | Schema dan database pool                        | `prisma/schema.prisma`, `prisma/migrations/`, `src/server/db/client.ts`                                                                                                                                        |
 | SSE dan fallback dashboard                      | `src/app/api/v1/chambers/[chamberId]/stream/route.ts`, `src/features/chambers/hooks/useChamberStream.ts`, `src/features/chambers/hooks/useChamberLatest.ts`, `src/features/chambers/components/ChartPanel.tsx` |
 | Kalibrasi dan draf lintas perangkat             | `src/features/batches/server/calibration.ts`, `src/features/batches/server/batch-drafts.ts`, `src/app/api/v1/batch-drafts/[draftId]/route.ts`                                                                  |
 | Sesi, password, dan akses                       | `src/server/auth/session.ts`, `src/server/auth/password.ts`, `src/server/auth/guard.ts`                                                                                                                        |
 | Foto                                            | `src/app/api/v1/batches/[batchId]/photos/route.ts`, `src/app/uploads/[...path]/route.ts`                                                                                                                       |
-| Evaluasi kestabilan dan log                     | `src/worker/stability.ts`, `src/shared/stability.ts`, `src/server/logging/logger.ts`                                                                                                                           |
+| Evaluasi kestabilan dan log                     | `src/worker/stability.ts`, `src/shared/calibration/stability.ts`, `src/server/logging/logger.ts`                                                                                                                           |
 | Provisioning broker                             | `src/server/mqtt/mosquitto-admin.ts`, `deploy/scripts/setup-mosquitto-dynsec.sh`                                                                                                                               |
-| Firmware perangkat acuan                        | `firmware/E_Sniffer_ESP32/E_Sniffer_ESP32.ino`, `src/shared/units.ts`                                                                                                                                          |
+| Firmware perangkat acuan                        | `firmware/E_Sniffer_ESP32/E_Sniffer_ESP32.ino`, `src/shared/telemetry/units.ts`                                                                                                                                          |
 | CI/CD                                           | `.github/workflows/ci.yml`, `.github/workflows/cd.yml`                                                                                                                                                         |
 | Prosedur operasi yang sudah tersedia            | `handbook/architecture.md`                                                                                                                                                                                     |
 | Alasan arsitektur awal, masih berstatus usulan  | `handbook/architecture.md`                                                                                                                                                                                     |
 | Alasan state bersama dan perbaikan sinkronisasi | `handbook/architecture.md`, `handbook/architecture.md`                                                                                                                                                         |
 | Constraint PostgreSQL yang melampaui schema ORM | `prisma/migrations/20260930_init/migration.sql`                                                                                                                                                                |
 | Pengaitan reading ke sesi dan batas waktu       | `src/features/batches/server/backfill.ts`, `src/features/batches/server/session-window.ts`                                                                                                                     |
-| Jam server pada browser dan cursor riwayat      | `src/client/client-clock.ts`, `src/server/api/pagination.ts`                                                                                                                                                   |
+| Jam server pada browser dan cursor riwayat      | `src/client/client-clock.ts`, `src/server/http/pagination.ts`                                                                                                                                                   |
 
 Referensi eksternal ditautkan di dekat penjelasan yang didukungnya dan diperiksa saat revisi. Dokumentasi vendor menjelaskan kemampuan teknologi; alasan kecocokan untuk eSniffer tetap diturunkan dari kebutuhan, kode, dan batas bukti proyek. Halaman vendor yang memakai versi berjalan tidak menjadi dasar mengubah versi dependency pada tabel stack.

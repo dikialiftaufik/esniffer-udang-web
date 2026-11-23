@@ -7,6 +7,7 @@ Data chamber, sesi observasi batch udang, dan telemetri sensor terhubung lewat w
 
 - [Setup pengembangan](handbook/development.md): instalasi, konfigurasi, web dan worker.
 - [Arsitektur dan alur data](handbook/architecture.md): domain, HTTP, MQTT, Prisma, WIB/UTC.
+- [Peta struktur](handbook/structure.md): "perubahan X taruh di folder mana" + aturan batas dan anggaran ukuran.
 - [Pengujian](handbook/testing.md) dan [kontribusi](CONTRIBUTING.md): lokasi perubahan dan verifikasi.
 - [Operasi produksi](handbook/operations.md): deploy, health, backup dan rollback.
 - [Menghubungkan perangkat](handbook/device-setup.md), [glossary](handbook/glossary.md), [design system](handbook/design-system.md).
@@ -14,19 +15,23 @@ Data chamber, sesi observasi batch udang, dan telemetri sensor terhubung lewat w
 ## Peta proyek
 
 ```text
-src/app/           adapter routing Next.js
-src/features/      batch, chamber, auth dan notifikasi
-src/server/        infrastruktur Node: DB, auth, API, MQTT
-src/shared/        kontrak dan aturan murni lintas runtime
+src/app/           adapter routing Next.js; route handler tipis (withRoute)
+src/features/      batch (+slice batch/group/session/calibration/photo/draft/dataset), chamber (+monitoring/history/admin), devices, auth, notifikasi
+src/components/    shell/ (header, nav, menu akun, footer) dan ui/ primitive
+src/server/        infrastruktur Node: http/, export/, ingest/, auth, DB, MQTT
+src/shared/        kontrak dan aturan murni: telemetry/, time/, dataset/, calibration/
 src/client/        sinkronisasi jam browser lintas fitur
 src/worker/        daemon ingestion MQTT (proses terpisah)
-test/              unit, DB, API, e2e, deployment, fixture
+test/              unit (mirror src/), integration/{api,db}, e2e, deployment, fixture
+scripts/           checks/, dev/, ops/, test/
 prisma/            schema, seed dan migration historis
 firmware/          sketch ESP32 dan template konfigurasi
 deploy/            Compose dan script produksi
 docker/mosquitto/  konfigurasi broker
-handbook/          dokumentasi bersama terkurasi
+handbook/          dokumentasi bersama terkurasi + ADR
 ```
+
+Peta penempatan berkas dan aturan batasnya ada di [handbook/structure.md](handbook/structure.md).
 
 Web melayani HTTP/SSE. Worker berjalan di terminal/container terpisah dan menyimpan telemetri MQTT ke PostgreSQL. Keduanya berbagi package npm. Arsip pribadi dan eksperimen berada di `.local/`, diabaikan Git dan build.
 
@@ -64,7 +69,7 @@ Buka [http://localhost:3000](http://localhost:3000) — halaman utama pencatatan
 
 Tampilan tanggal/jam dan input operator menggunakan **WIB (Asia/Jakarta, UTC+7)**,
 termasuk grafik, notifikasi, serta filter riwayat. Zona waktu perangkat tidak
-mengubah interpretasi input. Konversi dan format bersama ada di `src/shared/datetime.ts`.
+mengubah interpretasi input. Konversi dan format bersama ada di `src/shared/time/datetime.ts`.
 Database, API, log, dan telemetri tetap memakai UTC untuk menyimpan instant waktu.
 CSV chamber dan dataset mempertahankan kolom UTC serta menambahkan kolom berakhiran
 `_wib` dengan offset `+07:00`; ekspor per sesi menyediakan `waktu_wib`.

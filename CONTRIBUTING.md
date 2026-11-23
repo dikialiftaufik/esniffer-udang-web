@@ -1,24 +1,25 @@
 # Berkontribusi
 
-Ikuti [setup development](handbook/development.md), [arsitektur](handbook/architecture.md), dan [pengujian](handbook/testing.md). Seluruh kontributor menggunakan satu package npm dan lockfile bersama.
+Ikuti [setup development](handbook/development.md), [arsitektur](handbook/architecture.md), [peta struktur](handbook/structure.md), dan [pengujian](handbook/testing.md). Seluruh kontributor menggunakan satu package npm dan lockfile bersama.
 
 ## Lokasi kode
 
 | Perubahan                                            | Lokasi                                                        |
 | ---------------------------------------------------- | ------------------------------------------------------------- |
-| URL halaman/API dan adapter HTTP                     | `src/app/`                                                    |
+| URL halaman/API dan adapter HTTP                     | `src/app/` (route handler ≤ 150 baris, tanpa Prisma langsung) |
 | Form, state, tampilan dan akses API per fitur        | `src/features/<fitur>/{components,pages,hooks,client,model}/` |
-| Transaksi dan use case domain fitur                  | `src/features/<fitur>/server/`                                |
+| Transaksi dan use case domain fitur                  | `src/features/<fitur>/<slice>/server/`                        |
 | Auth server, Prisma, logging, runtime dan CSV/cursor | `src/server/`                                                 |
 | Jam browser lintas fitur                             | `src/client/`                                                 |
+| Header, navigasi dan menu akun                       | `src/components/shell/`                                       |
 | Kontrak dan logika murni lintas runtime              | `src/shared/`                                                 |
 | Daemon MQTT, pipeline, storage dan health            | `src/worker/`                                                 |
 | Schema, seed, migration                              | `prisma/`                                                     |
 | Operasi produksi / konfigurasi broker                | `deploy/` / `docker/mosquitto/`                               |
 | Firmware yang aman dibagikan                         | `firmware/`                                                   |
-| Panduan bersama                                      | `handbook/`                                                   |
+| Panduan bersama dan ADR                              | `handbook/`, `handbook/adr/`                                  |
 
-Jangan membuat folder kosong atau menaruh fungsi tanpa pemilik dalam `utils`/`misc`. Folder fitur memakai nama domain, komponen PascalCase, hook `useNamaHook.ts`, modul biasa kebab-case. Primitive UI generik berada di `src/components/ui/`; komponen sensor/riwayat tetap milik fitur chamber.
+Jangan membuat folder kosong atau menaruh fungsi tanpa pemilik dalam `utils`/`misc`. Folder fitur memakai nama domain, komponen PascalCase, hook `useNamaHook.ts`, modul biasa kebab-case. Primitive UI generik berada di `src/components/ui/`; komponen sensor/riwayat tetap milik fitur chamber. Detail tabel keputusan ada di [handbook/structure.md](handbook/structure.md).
 
 ## Batas import
 

@@ -533,13 +533,13 @@ Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks
 
 Foto sensor memakai frame 80px, `object-cover`, dan radius pada frame/gambar. Jika gagal dimuat, elemen gambar disembunyikan; tidak ada ilustrasi pengganti khusus. Pratinjau foto wizard memiliki tinggi 64px dan crop `object-cover`. Input unggah wizard menerima JPEG dan PNG.
 
-Aset SVG seperti `next.svg`, `vercel.svg`, `globe.svg`, `file.svg`, dan `window.svg` ada di `public/`, tetapi tidak menjadi elemen utama halaman aplikasi yang dianalisis.
+Aset SVG bawaan template Next.js (`next.svg`, `vercel.svg`, `globe.svg`, `file.svg`, `window.svg`) sudah dihapus karena tidak pernah dirender aplikasi; `public/` kini hanya berisi aset yang dipakai (foto modul sensor, audio notifikasi, dan `.gitkeep` folder upload).
 
 ## 11. Katalog komponen
 
 ### 11.1 Header dan navigasi
 
-**Sumber:** `src/components/layout/Header.tsx`.
+**Sumber:** `src/components/shell/AppHeader.tsx`.
 
 Header berisi brand, navigasi chamber, tombol tambah chamber untuk ADMIN, lonceng notifikasi, serta menu akun. Navigasi disembunyikan pada `/login`. Tautan “Pencatatan” berada dalam menu akun; aplikasi belum menggunakan sidebar.
 
@@ -730,7 +730,7 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 - Aksi utama memakai label tujuan langkah, misalnya “Lanjut ke Kondisi Udang”.
 - Tombol bawah wizard berada dalam action bar sticky dengan latar `slate-900/85`, blur, border, dan radius 16px.
 
-Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–08:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
+Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–08:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
 
 Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tidak ikut tersimpan dan perlu dipilih ulang. Tombol “Isi otomatis (data tes)” masih diaktifkan oleh `AUTO_FILL_ENABLED = true`; ini adalah alat bantu pengujian yang terlihat saat analisis, bukan fondasi desain produk.
 
@@ -931,7 +931,7 @@ Istilah teknis yang tetap terlihat meliputi Chamber, Live, Poller OK, Degraded (
 
 ### 18.3 Waktu, angka, dan unit
 
-- Pencatatan batch secara eksplisit memakai **WIB / Asia/Jakarta** melalui formatter dan konversi di `src/shared/dataset.ts` serta formatter detail batch.
+- Pencatatan batch secara eksplisit memakai **WIB / Asia/Jakarta** melalui formatter dan konversi di `src/shared/dataset/dataset.ts` serta formatter detail batch.
 - Sebagian waktu monitoring, grafik, tabel, dan notifikasi memakai `toLocaleString('id-ID')` atau `toLocaleTimeString('id-ID')` tanpa `timeZone` eksplisit. Locale Indonesia tidak otomatis menjamin zona WIB; hasil dapat mengikuti zona browser.
 - Kontrol native `datetime-local` dapat menampilkan format mengikuti browser/OS, walaupun label dan interpretasi datanya adalah WIB.
 - Monitoring menggunakan titik desimal dari `toFixed`; detail pencatatan memakai formatter Indonesia dengan koma desimal.
@@ -1050,7 +1050,7 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/features/batches/pages/BatchesPage.tsx](../src/features/batches/pages/BatchesPage.tsx)           | Daftar batch, pengelompokan, kartu, seleksi          |
 | [src/features/batches/pages/NewBatchPage.tsx](../src/features/batches/pages/NewBatchPage.tsx)         | Wizard, konstanta gaya, validasi UI, draf, upload    |
 | [src/features/batches/pages/BatchDetailPage.tsx](../src/features/batches/pages/BatchDetailPage.tsx)   | DataPair, form edit, tabel sesi, foto, dialog        |
-| [Header.tsx](../src/components/layout/Header.tsx)                                                     | Brand, navigasi, menu akun dan peran                 |
+| [Header.tsx](../src/components/shell/AppHeader.tsx)                                                     | Brand, navigasi, menu akun dan peran                 |
 | [NotificationBell.tsx](../src/features/notifications/components/NotificationBell.tsx)                 | Dropdown, unread, modal kesiapan, audio              |
 | [ExportPanel.tsx](../src/features/chambers/components/ExportPanel.tsx)                                | Panel CSV, modal riwayat, skeleton, pagination       |
 | [ChartPanel.tsx](../src/features/chambers/components/ChartPanel.tsx)                                  | Grafik, warna literal, axis, tooltip, mode rentang   |
@@ -1062,8 +1062,8 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [icons.tsx](../src/components/ui/icons.tsx)                                                           | Ikon pensil, ulangi, kamera                          |
 | [src/features/batches/model/batch-wizard.ts](../src/features/batches/model/batch-wizard.ts)           | Aturan validasi wizard                               |
 | [src/features/batches/client/batch-draft.ts](../src/features/batches/client/batch-draft.ts)           | Penyimpanan dan pemulihan draf                       |
-| [src/shared/units.ts](../src/shared/units.ts)                                                         | Metadata sensor dan unit raw ADC                     |
-| [src/shared/dataset.ts](../src/shared/dataset.ts)                                                     | Aturan dataset dan formatter WIB                     |
+| [src/shared/telemetry/units.ts](../src/shared/telemetry/units.ts)                                                         | Metadata sensor dan unit raw ADC                     |
+| [src/shared/dataset/dataset.ts](../src/shared/dataset/dataset.ts)                                                     | Aturan dataset dan formatter WIB                     |
 | [src/features/chambers/hooks/useChamberLatest.ts](../src/features/chambers/hooks/useChamberLatest.ts) | Kondisi request dan latest reading                   |
 | [src/features/chambers/hooks/useChamberStream.ts](../src/features/chambers/hooks/useChamberStream.ts) | Pembaruan stream chamber                             |
 | [.gitignore](../.gitignore)                                                                           | Status direktori dokumentasi dan aset lokal          |
