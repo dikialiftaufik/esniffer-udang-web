@@ -35,18 +35,24 @@ const photoRemoveCls =
  * berkas + caption ke induk lewat onChange. Aturan file mengikuti foto batch:
  * JPG/JPEG/PNG tanpa batas ukuran (foto di atas 5 MB hanya diberi peringatan),
  * tiap foto wajib ber-caption.
+ *
+ * `initialCaptions` (dari draf yang dilanjutkan) hanya dibaca saat mount. Berkas
+ * foto tidak tersimpan di draf, jadi caption-nya menunggu foto dipilih ulang dan
+ * dipasangkan sesuai urutan; `captions` bisa lebih panjang dari `files`.
  */
 export default function PhotosBlock({
   prefix,
   title,
   hint,
   error,
+  initialCaptions = [],
   onChange,
 }: {
   prefix: string;
   title: string;
   hint: string;
   error?: string;
+  initialCaptions?: string[];
   onChange: (photos: PhotoGroup) => void;
 }) {
   const previewRef = useRef<string[]>([]);
@@ -56,7 +62,7 @@ export default function PhotosBlock({
   );
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
-  const [captions, setCaptions] = useState<string[]>([]);
+  const [captions, setCaptions] = useState<string[]>(initialCaptions);
   const [note, setNote] = useState("");
 
   const select = (list: FileList | null, input: HTMLInputElement) => {
@@ -79,7 +85,10 @@ export default function PhotosBlock({
       setNote("");
     }
     const nextFiles = [...files, ...usable];
-    const nextCaptions = [...captions, ...usable.map(() => "")];
+    const nextCaptions = Array.from(
+      { length: Math.max(captions.length, nextFiles.length) },
+      (_, i) => captions[i] ?? "",
+    );
     setFiles(nextFiles);
     const added = usable.map((f) => URL.createObjectURL(f));
     previewRef.current.push(...added);
@@ -104,6 +113,8 @@ export default function PhotosBlock({
     setCaptions(next);
     onChange({ files, captions: next });
   };
+
+  const waiting = captions.slice(files.length);
 
   return (
     <fieldset className={fieldCls}>
@@ -178,6 +189,21 @@ export default function PhotosBlock({
             })}
           </div>
         </>
+      )}
+      {waiting.some((caption) => caption.trim()) && (
+        <div className={hintCls}>
+          <p>
+            Caption tersimpan dari draf. Pilih ulang fotonya dengan urutan yang
+            sama agar caption terpasang:
+          </p>
+          <ul>
+            {waiting.map((caption, i) => (
+              <li key={files.length + i}>
+                Foto {files.length + i + 1}: {caption.trim() || "(belum diisi)"}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </fieldset>
   );

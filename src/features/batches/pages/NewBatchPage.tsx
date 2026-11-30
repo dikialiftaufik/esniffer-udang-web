@@ -3,7 +3,7 @@
 import { useBatchDraft } from "../hooks/useBatchDraft.ts";
 import {
   defaults,
-  resizeRows,
+  padRows,
   type FormValues,
 } from "../model/wizard-state.ts";
 
@@ -101,7 +101,11 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
       ),
     );
   };
-  /** Jumlah ekor menentukan panjang daftar pengukuran per ekor. */
+  /**
+   * Jumlah ekor menentukan banyaknya baris pengukuran yang dipakai. Dipanggil
+   * tiap ketikan ("10" lewat "1"), jadi daftar hanya boleh bertambah: baris di
+   * atas jumlah saat ini disimpan, tapi tidak dirender maupun dikirim.
+   */
   const setCount = (value: string) => {
     dirty.current = true;
     setValues((v) => {
@@ -111,8 +115,8 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
         : {
             ...v,
             shrimpCount: value,
-            shrimpTemperatures: resizeRows(v.shrimpTemperatures, count),
-            shrimpLengths: resizeRows(v.shrimpLengths, count),
+            shrimpTemperatures: padRows(v.shrimpTemperatures, count),
+            shrimpLengths: padRows(v.shrimpLengths, count),
           };
     });
     setErrors((previous) => {
@@ -171,7 +175,11 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
     if (!selection.files.length) return;
     const form = new FormData();
     selection.files.forEach((file) => form.append("photos", file));
-    form.append("captions", JSON.stringify(selection.captions));
+    // Caption draf yang belum punya foto tidak ikut: server meminta satu per file.
+    form.append(
+      "captions",
+      JSON.stringify(selection.captions.slice(0, selection.files.length)),
+    );
     const res = await apiFetch(
       `/api/v1/batches/${encodeURIComponent(batchId)}/photos`,
       { method: "POST", body: form },
@@ -680,6 +688,7 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
               title="Foto kondisi awal udang"
               hint="Dokumentasi saat pembelian."
               error={errors.photos}
+              initialCaptions={batchPhotos.captions}
               onChange={(p) => {
                 dirty.current = true;
                 setBatchPhotos(p);
@@ -717,6 +726,7 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
               title="Foto pengelompokan"
               hint="Dokumentasi batch sebelum pengujian."
               error={errors.groupingPhotos}
+              initialCaptions={groupPhotos.captions}
               onChange={(p) => {
                 dirty.current = true;
                 setGroupPhotos(p);
