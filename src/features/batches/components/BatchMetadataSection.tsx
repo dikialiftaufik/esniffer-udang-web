@@ -26,6 +26,7 @@ interface Props {
   startEdit: () => void;
   batch: BatchDetail;
   savingEdit: boolean;
+  editError: string | null;
   saveEdit: (payload: Record<string, unknown>) => Promise<void>;
   closeEdit: () => void;
   sampleCountWarning: string | null;
@@ -39,6 +40,7 @@ export default function BatchMetadataSection({
   startEdit,
   batch,
   savingEdit,
+  editError,
   saveEdit,
   closeEdit,
   sampleCountWarning,
@@ -68,6 +70,7 @@ export default function BatchMetadataSection({
           <BatchEditForm
             batch={batch}
             saving={savingEdit}
+            error={editError}
             onSave={saveEdit}
             onCancel={closeEdit}
           />

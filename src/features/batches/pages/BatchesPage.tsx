@@ -33,6 +33,9 @@ export default function BatchesPage() {
   const [batches, setBatches] = useState<BatchItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Terpisah dari `error` (muat daftar): muat ulang setelah hapus tidak boleh
+  // menghapus pesan kegagalan hapusnya.
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -113,7 +116,7 @@ export default function BatchesPage() {
     }
     setConfirmBulk(null);
     setBulkBusy(true);
-    setError(null);
+    setDeleteError(null);
     try {
       const res = await apiFetch("/api/v1/batches/bulk-delete", {
         method: "POST",
@@ -127,32 +130,35 @@ export default function BatchesPage() {
             `Gagal menghapus (kode ${res.status}). Periksa koneksi lalu coba lagi.`,
         );
       }
-      const failed = (
-        body.data as Array<{
-          batchId: string;
-          deleted: boolean;
-          error?: string;
-        }>
-      ).filter((r) => !r.deleted);
-      if (failed.length > 0 && !force) {
-        const linked = failed.filter((r) => r.error?.includes("data tertaut"));
-        if (linked.length === failed.length) {
-          setConfirmBulk({
-            force: true,
-            message: `${failed.length} batch memiliki data tertaut (${linked.map((r) => r.batchId).join(", ")}). Hapus dan putuskan tautannya?`,
-          });
-          return;
-        }
-        throw new Error(failed.map((r) => r.error).join("; "));
-      }
-      if (failed.length > 0) {
-        throw new Error(failed.map((r) => r.error).join("; "));
-      }
-      notify(`Berhasil menghapus ${selected.length} batch.`);
-      setSelected([]);
+      const results = body.data as Array<{
+        batchId: string;
+        deleted: boolean;
+        error?: string;
+      }>;
+      const failed = results.filter((r) => !r.deleted);
+      const deletedCount = results.length - failed.length;
+      // Sebagian bisa sudah terhapus walau ada yang gagal: yang tersisa di
+      // pilihan hanya yang gagal, dan daftar selalu dimuat ulang.
+      setSelected(failed.map((r) => r.batchId));
       setRefreshKey((k) => k + 1);
+      if (deletedCount > 0) {
+        notify(`Berhasil menghapus ${deletedCount} batch.`);
+      }
+      if (failed.length === 0) {
+        return;
+      }
+      if (!force && failed.every((r) => r.error?.includes("data tertaut"))) {
+        setConfirmBulk({
+          force: true,
+          message: `${failed.length} batch memiliki data tertaut (${failed.map((r) => r.batchId).join(", ")}). Hapus dan putuskan tautannya?`,
+        });
+        return;
+      }
+      throw new Error(failed.map((r) => r.error).join("; "));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menghapus batch");
+      setDeleteError(
+        err instanceof Error ? err.message : "Gagal menghapus batch",
+      );
     } finally {
       setBulkBusy(false);
     }
@@ -201,14 +207,17 @@ export default function BatchesPage() {
         )}
       </div>
 
-      {error && (
+      {(deleteError || error) && (
         <div
           role="alert"
           className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-mono"
         >
-          {error}{" "}
+          {deleteError || error}{" "}
           <button
-            onClick={() => setRefreshKey((k) => k + 1)}
+            onClick={() => {
+              setDeleteError(null);
+              setRefreshKey((k) => k + 1);
+            }}
             className="underline font-bold"
           >
             Coba lagi

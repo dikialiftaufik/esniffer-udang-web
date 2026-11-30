@@ -50,9 +50,9 @@ const stringArray = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
-export /** Samakan panjang daftar pengukuran dengan jumlah ekor tanpa membuang isian yang ada. */
-function resizeRows(rows: readonly string[], count: number): string[] {
-  const next = rows.slice(0, count);
+export /** Panjangkan daftar pengukuran sampai jumlah ekor; tidak pernah memangkas isian. */
+function padRows(rows: readonly string[], count: number): string[] {
+  const next = [...rows];
   while (next.length < count) next.push("");
   return next;
 }

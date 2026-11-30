@@ -35,11 +35,14 @@ interface EditableBatch {
 export default function BatchEditForm({
   batch,
   saving,
+  error,
   onSave,
   onCancel,
 }: {
   batch: EditableBatch;
   saving: boolean;
+  /** Penolakan dari server; ditampilkan di dekat tombol simpan. */
+  error: string | null;
   onSave: (payload: Record<string, unknown>) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -286,6 +289,14 @@ export default function BatchEditForm({
           mixed={!sameVisual || !sameCount}
         />
       </fieldset>
+      {error && (
+        <p
+          role="alert"
+          className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-mono"
+        >
+          {error}
+        </p>
+      )}
       <div className="flex gap-3">
         <button
           type="submit"
