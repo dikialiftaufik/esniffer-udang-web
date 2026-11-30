@@ -58,6 +58,8 @@ export function useBatchDetail() {
 
   const [savingEdit, setSavingEdit] = useState(false);
 
+  const [editError, setEditError] = useState<string | null>(null);
+
   const { message: notice, notify, dismiss } = useSuccessNotice();
 
   const refresh = () => setRefreshKey((k) => k + 1);
@@ -180,10 +182,14 @@ export function useBatchDetail() {
 
   const startEdit = () => setEditOpen(true);
 
-  const closeEdit = () => setEditOpen(false);
+  const closeEdit = () => {
+    setEditOpen(false);
+    setEditError(null);
+  };
 
   const saveEdit = async (payload: Record<string, unknown>) => {
     setSavingEdit(true);
+    setEditError(null);
     try {
       const response = await apiFetch(
         `/api/v1/batches/${encodeURIComponent(batchId)}`,
@@ -193,14 +199,16 @@ export function useBatchDetail() {
           body: JSON.stringify(payload),
         },
       );
-      const body = await response.json();
+      const body = await response.json().catch(() => ({}));
       if (!response.ok)
         throw new Error(body.error?.message ?? "Gagal menyimpan perubahan");
       closeEdit();
       notify("Data batch berhasil diperbarui.");
       refresh();
     } catch (err) {
-      notify(err instanceof Error ? err.message : "Gagal menyimpan perubahan");
+      setEditError(
+        err instanceof Error ? err.message : "Gagal menyimpan perubahan",
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -365,6 +373,7 @@ export function useBatchDetail() {
     refreshKey,
     editOpen,
     savingEdit,
+    editError,
     notice,
     dismiss,
     handleSaveColdChamber,
