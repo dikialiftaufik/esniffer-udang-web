@@ -531,8 +531,8 @@ Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks
 | `public/dht22.png`                            | Foto perangkat DHT-22                                        |
 | Foto unggahan batch/sesi                      | Dokumentasi pengadaan, kelompok sampel, dan tahap pengukuran |
 | `public/assets/Better Call Saul Ringtone.mp3` | Audio notifikasi kesiapan sesi                               |
-| `public/media/login-scene.v1.webm` / `.mp4`   | Video adegan login (VP9 + H.264 fallback, tanpa audio, 1280×720, ±0,25–0,3 MB), hanya dimuat di desktop landscape |
-| `public/media/login-scene.v1-poster.webp`     | Poster diam video login (frame pertama, ±50 KB)              |
+| `public/media/login-scene.v2.webm` / `.mp4`   | Video adegan login (VP9 + H.264 fallback, tanpa audio, 1280×720 24fps, 9,4 detik dengan crossfade 0,6 detik agar loop mulus, ±0,55–0,65 MB), hanya dimuat di desktop landscape |
+| `public/media/login-scene.v2-poster.webp`     | Poster diam video login (frame pertama, ±60 KB)              |
 | `public/logo-esniffer.png`                    | Logo kartu login                                             |
 
 Foto sensor memakai frame 80px, `object-cover`, dan radius pada frame/gambar. Jika gagal dimuat, elemen gambar disembunyikan; tidak ada ilustrasi pengganti khusus. Pratinjau foto wizard memiliki tinggi 64px dan crop `object-cover`. Input unggah wizard menerima JPEG dan PNG.
@@ -884,7 +884,7 @@ Visibilitas tombol merupakan bagian presentasi. Aturan otorisasi sebenarnya teta
 
 Halaman login punya gerak sendiri di `src/features/auth/components/login-motion.module.css`: isi kartu masuk bertahap (fade + geser 8px, 300ms ease-out, jeda 60ms per baris), adegan memudar masuk, lalu video loop memudar menimpa posternya setelah benar-benar berputar (desktop saja). Semuanya hanya `transform`/`opacity` dan berada di dalam `prefers-reduced-motion: no-preference`; spinner login memakai `motion-reduce:animate-none`.
 
-Video login dijaga tetap ringan: `<picture>` membuat ponsel dan tablet portrait tidak mengunduh poster, sedangkan elemen `<video>` baru dipasang setelah `load` + idle, dan hanya bila layar `lg` landscape, tanpa `prefers-reduced-motion: reduce`, dan tanpa mode hemat data (`navigator.connection.saveData`). Video `muted`/`playsInline`/`loop`, dijeda saat tab tersembunyi, dan `/media/*` dikirim dengan `Cache-Control: immutable`; ganti versi di nama berkas (`v1` → `v2`) setiap kali isinya diganti.
+Video login dijaga tetap ringan: `<picture>` membuat ponsel dan tablet portrait tidak mengunduh poster, sedangkan elemen `<video>` baru dipasang setelah `load` + idle, dan hanya bila layar `lg` landscape, tanpa `prefers-reduced-motion: reduce`, dan tanpa mode hemat data (`navigator.connection.saveData`). Video `muted`/`playsInline`/`loop`, dijeda saat tab tersembunyi, dan `/media/*` dikirim dengan `Cache-Control: immutable`; naikkan versi di nama berkas (`v2` → `v3`) setiap kali isinya diganti.
 
 Di luar login, belum ditemukan override aplikasi untuk `prefers-reduced-motion` atau kelas `motion-reduce` pada komponen yang dianalisis. Token durasi khusus produk, transisi modal terpadu, dan aturan easing per jenis interaksi belum tersedia.
 
