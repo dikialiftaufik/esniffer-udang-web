@@ -85,3 +85,6 @@ public/uploads/*
 /deploy/compose.vps.override.yml
 /firmware/**/config.h
 !/deploy/.env.production.example
+
+# Windows
+desktop.ini

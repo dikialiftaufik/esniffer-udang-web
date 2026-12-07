@@ -554,4 +554,38 @@ describe("HTTP API v1: Authentication & Authorization Tests", () => {
       "Cookie lama setelah logout harus menghasilkan 401",
     );
   });
+
+  it("16. Ingat saya menentukan apakah cookie sesi bertahan setelah browser ditutup", async () => {
+    const loginWith = (extra: Record<string, unknown>) =>
+      loginHandler(
+        new Request("http://localhost:3000/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: viewerEmail,
+            password: testPassword,
+            ...extra,
+          }),
+        }),
+      );
+    const sessionCookieOf = (res: Response) =>
+      res.headers
+        .getSetCookie()
+        .find((cookie) => cookie.startsWith("esniffer_session=")) ?? "";
+
+    for (const extra of [{}, { remember: true }]) {
+      const res = await loginWith(extra);
+      assert.strictEqual(res.status, 200);
+      assert.match(sessionCookieOf(res), /Max-Age=\d+/);
+    }
+
+    const forgetful = await loginWith({ remember: false });
+    assert.strictEqual(forgetful.status, 200);
+    const cookie = sessionCookieOf(forgetful);
+    assert.doesNotMatch(cookie, /Max-Age|Expires/);
+    assert.match(cookie, /HttpOnly; SameSite=Lax/);
+
+    const invalid = await loginWith({ remember: "no" });
+    assert.strictEqual(invalid.status, 422);
+  });
 });

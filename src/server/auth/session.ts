@@ -286,15 +286,22 @@ export async function revokeSession(rawToken: string): Promise<boolean> {
 
 /**
  * Builds standard Set-Cookie string for the session token.
+ * `persistent: false` omits Max-Age, so the browser drops the cookie when it
+ * closes. The server-side expiry of the session is the same either way.
  */
-export function buildSessionCookie(rawToken: string, expiresAt: Date): string {
+export function buildSessionCookie(
+  rawToken: string,
+  expiresAt: Date,
+  persistent: boolean = true,
+): string {
   const isProd = process.env.NODE_ENV === "production";
   const maxAge = Math.max(
     0,
     Math.floor((expiresAt.getTime() - Date.now()) / 1000),
   );
   const secureFlag = isProd ? "; Secure" : "";
-  return `${SESSION_COOKIE_NAME}=${rawToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secureFlag}`;
+  const lifetime = persistent ? `; Max-Age=${maxAge}` : "";
+  return `${SESSION_COOKIE_NAME}=${rawToken}; Path=/; HttpOnly; SameSite=Lax${lifetime}${secureFlag}`;
 }
 
 /**
