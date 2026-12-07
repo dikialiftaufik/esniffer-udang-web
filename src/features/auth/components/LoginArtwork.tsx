@@ -9,11 +9,11 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 const BLANK_GIF =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
-/** Nama berversi: ganti `v1` bila isi berkas berubah, karena cache-nya immutable. */
+/** Nama berversi: naikkan versinya (`v2` → `v3`) bila isi berkas berubah, karena cache-nya immutable. */
 const MEDIA = {
-  poster: "/media/login-scene.v1-poster.webp",
-  webm: "/media/login-scene.v1.webm",
-  mp4: "/media/login-scene.v1.mp4",
+  poster: "/media/login-scene.v2-poster.webp",
+  webm: "/media/login-scene.v2.webm",
+  mp4: "/media/login-scene.v2.mp4",
 };
 
 type NetworkInformation = { saveData?: boolean };

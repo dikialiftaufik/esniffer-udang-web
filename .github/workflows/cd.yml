@@ -166,9 +166,27 @@ jobs:
             echo "=== [3/6] Pulling updated container images ==="
             APP_IMAGE="ghcr.io/${REPO_NAME}"
             MIGRATION_IMAGE="ghcr.io/${REPO_NAME}-migration"
-            
-            docker pull "${APP_IMAGE}:${IMAGE_TAG}"
-            docker pull "${MIGRATION_IMAGE}:${IMAGE_TAG}"
+
+            # Koneksi VPS ke ghcr.io kadang timeout sesaat ("context deadline
+            # exceeded"). Ulangi pull dengan jeda yang makin panjang; layer yang
+            # sudah terunduh tidak diunduh ulang.
+            pull_with_retry() {
+              attempt=1
+              max_attempts=4
+              until docker pull "$1"; do
+                if [ "${attempt}" -ge "${max_attempts}" ]; then
+                  echo "Error: gagal pull $1 setelah ${max_attempts} percobaan" >&2
+                  return 1
+                fi
+                delay=$((attempt * 15))
+                echo "Pull $1 gagal (percobaan ${attempt}/${max_attempts}); ulangi dalam ${delay} detik..."
+                sleep "${delay}"
+                attempt=$((attempt + 1))
+              done
+            }
+
+            pull_with_retry "${APP_IMAGE}:${IMAGE_TAG}"
+            pull_with_retry "${MIGRATION_IMAGE}:${IMAGE_TAG}"
 
             echo "=== [4/6] Updating deployment environment variables ==="
             # Update APP_IMAGE and APP_TAG in deploy/.env.production
