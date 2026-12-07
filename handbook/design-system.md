@@ -210,7 +210,7 @@ Warna yang ditulis literal sebagai HEX di source code diberi penanda **literal**
 | Surface panel utama      | `bg-white/10`                                                   | Header, kartu utama, panel grafik, form                          |
 | Surface panel sekunder   | `bg-white/5`                                                    | Kartu metrik sekunder, empty state, tombol ghost                 |
 | Hover surface            | `bg-white/15` atau `bg-white/10`                                | Kartu batch, sensor, tombol netral                               |
-| Surface input            | `bg-black/25`                                                   | Login dan wizard batch                                           |
+| Surface input            | `bg-black/25`                                                   | Wizard batch; login memakai `bg-slate-100` (tema terang)         |
 | Surface input perangkat  | `bg-black/40`                                                   | Form tambah chamber dan filter riwayat                           |
 | Menu dan dialog tertentu | **Literal** `linear-gradient(180deg, #24407f 0%, #16295c 100%)` | Menu akun, dropdown notifikasi, konfirmasi, dialog foto/sesi     |
 | Modal perangkat/riwayat  | `bg-slate-900`                                                  | Tambah chamber dan tabel riwayat                                 |
@@ -229,7 +229,7 @@ Latar halaman menggunakan arah `bg-gradient-to-br`. Orb biru dan cyan di belakan
 | `cyan-400`     | `oklch(78.9% 0.154 211.53)`  | `#00D3F2`  | Focus ring, border aktif, orb             |
 | `cyan-500`     | `oklch(71.5% 0.143 215.221)` | `#00B8DB`  | Tombol, pilihan aktif, indikator Live     |
 | `blue-500`     | `oklch(62.3% 0.214 259.815)` | `#2B7FFF`  | Orb dan hover gradasi                     |
-| `blue-600`     | `oklch(54.6% 0.245 262.881)` | `#155DFC`  | Ujung gradasi tombol login dan monogram   |
+| `blue-600`     | `oklch(54.6% 0.245 262.881)` | `#155DFC`  | Ujung gradasi monogram                    |
 | `emerald-200`  | `oklch(90.5% 0.093 164.15)`  | `#A4F4CF`  | Teks tombol pencatatan                    |
 | `emerald-300`  | `oklch(84.5% 0.143 164.978)` | `#5EE9B5`  | Teks sukses, Online, complete             |
 | `emerald-400`  | `oklch(76.5% 0.177 163.223)` | `#00D492`  | Progress bar, focus ring form, dot Online |
@@ -280,7 +280,7 @@ Warna akhir surface transparan bergantung pada latar, orb, dan blur di belakangn
 | Kelas yang banyak dipakai komponen | `font-mono` untuk judul, label, angka, tombol, dan metadata                                                                         |
 | Alias Tailwind                     | `--font-sans → --font-geist-sans`; `--font-mono → --font-geist-mono`                                                                |
 | Pemuatan Geist                     | Tidak ditemukan import/penerapan `next/font` atau definisi variabel Geist pada layout yang dianalisis                               |
-| Hasil computed style browser       | Body, brand, judul login, input login, dan tombol login menggunakan `Arial, Helvetica, sans-serif`                                  |
+| Hasil computed style browser       | Body, brand, dan dashboard menggunakan `Arial, Helvetica, sans-serif`; shell `/login` memuat IBM Plex Sans 400/600/700 lewat `next/font` |
 | Pengecualian eksplisit             | Tooltip dan legend Recharts menggunakan `fontFamily: 'monospace'`; elemen seperti `code` juga dapat memiliki font bawaan tersendiri |
 
 Dengan demikian, **Geist dan Geist Mono belum dapat disebut sebagai font aktif aplikasi**. Banyak kelas `font-mono` menyatakan maksud styling, tetapi aliasnya belum terselesaikan sehingga pada elemen yang diperiksa font mengikuti Arial. Pemeriksaan ulang computed style diperlukan jika font diubah kemudian.
@@ -301,7 +301,7 @@ Konversi berikut menggunakan root font 16px pada lingkungan pemeriksaan.
 | `text-lg`     | 18px / 1.125rem | 28px                                     | Heading grafik, satuan metrik mobile            |
 | `text-xl`     | 20px / 1.25rem  | 28px                                     | Heading halaman mobile, panel ekspor            |
 | `text-2xl`    | 24px / 1.5rem   | 32px                                     | Brand dan heading halaman desktop               |
-| `text-3xl`    | 30px / 1.875rem | 36px                                     | Judul login “Masuk Sesi”                        |
+| `text-[28px]` | 28px / 1.75rem  | 36px                                     | Judul login “Masuk” (bold 700)                  |
 | `text-4xl`    | 36px / 2.25rem  | 40px                                     | Angka metrik mobile                             |
 | `text-5xl`    | 48px / 3rem     | 48px                                     | Angka metrik mulai breakpoint `md`              |
 
@@ -314,7 +314,7 @@ Ukuran arbitrary 9–13px tidak memiliki satu line-height komponen yang seragam.
 | Bobot normal      | `font-normal` = 400 / inherited | Body dan sebagian deskripsi            |
 | Medium / semibold | 500 / 600                       | Email akun, label, navigasi            |
 | Bold              | 700                             | Tombol, label, metadata penting        |
-| Extrabold / black | 800 / 900                       | Judul login / brand dan angka metrik   |
+| Extrabold / black | 800 / 900                       | Brand dan angka metrik                 |
 | Tracking tight    | `-0.025em`                      | Nilai metrik besar                     |
 | Tracking wide     | `0.025em`                       | Label metrik, judul wizard             |
 | Tracking wider    | `0.05em`                        | Tombol, badge, heading grafik          |
@@ -352,8 +352,8 @@ Tailwind menetapkan `--spacing: 0.25rem`, setara 4px pada root 16px. Nilai yang 
 | `4`                | 16px   | Gutter mobile, padding kartu sensor           |
 | `5`                | 20px   | Padding kartu batch/detail dan form mobile    |
 | `6`                | 24px   | Gap section/dashboard dan padding panel utama |
-| `8`                | 32px   | Gutter desktop dan padding login              |
-| `12`               | 48px   | Padding vertikal halaman login                |
+| `8`                | 32px   | Gutter desktop dan padding kartu login (`sm`) |
+| `12`               | 48px   | Padding vertikal besar                        |
 | `16`               | 64px   | Ruang loading tertentu                        |
 
 Tidak semua nilai berbasis kelipatan 4px: kode juga memiliki ukuran arbitrary serta utility pecahan seperti `py-0.2`. Dokumen ini tidak menyatakan seluruh aplikasi sudah mengikuti satu skala spacing secara ketat.
@@ -400,7 +400,7 @@ Gap antarbagian utama adalah 24px (`gap-6`). Header berada dalam alur halaman no
 | Base              | Di bawah 640px | Dashboard satu kolom; grid sensor dua kolom                              |
 | `sm`              | 640px          | Label IoT dan detail profil muncul; beberapa form menjadi dua/tiga kolom |
 | `md`              | 768px          | Padding global 32px; dashboard empat kolom; sensor empat kolom           |
-| `lg`              | 1024px         | Informasi last seen tampil; penyesuaian padding login                    |
+| `lg`              | 1024px         | Informasi last seen tampil; login menjadi bingkai dua kolom (landscape) |
 | `xl`              | 1280px         | Tersedia dari Tailwind; bukan perpindahan layout utama aplikasi          |
 | `2xl`             | 1536px         | Tersedia dari Tailwind; container tetap dibatasi 1440px                  |
 
@@ -413,7 +413,7 @@ Gap antarbagian utama adalah 24px (`gap-6`). Header berada dalam alur halaman no
 | Daftar batch      | 1 kolom                           | 2 kolom pada `md`                                      |
 | Wizard batch      | Maksimum 768px (`max-w-3xl`)      | Field umumnya 2 kolom pada `sm`; beberapa grup 3 kolom |
 | Detail batch      | Maksimum 896px (`max-w-4xl`)      | Data pasangan label–nilai sampai 3 kolom pada `md`     |
-| Login             | Lebar penuh hingga maksimum 448px | Tetap terpusat dengan padding tambahan halaman         |
+| Login             | Kartu maksimum 440px              | Satu kolom mobile-first; ilustrasi di kolom kanan hanya `lg` landscape |
 | Foto wizard       | 3 kolom                           | 4 kolom pada `sm`                                      |
 | Foto detail batch | 3 kolom                           | 5 kolom pada `sm`                                      |
 
@@ -464,7 +464,7 @@ Tidak semua kartu memakai seluruh resep tersebut. Kartu detail batch dan wizard 
 | `rounded-lg`   | 8px                     | Monogram, thumbnail, tombol kecil    |
 | `rounded-xl`   | 12px                    | Input, tombol, kelompok navigasi     |
 | `rounded-2xl`  | 16px                    | Kartu, header, dropdown, dialog      |
-| `rounded-3xl`  | 24px                    | Login, modal riwayat, tambah chamber |
+| `rounded-3xl`  | 24px                    | Modal riwayat, tambah chamber        |
 | `rounded-full` | Bentuk kapsul/lingkaran | Dot, spinner, badge tertentu         |
 
 ### 9.3 Bayangan dan blur
@@ -472,10 +472,10 @@ Tidak semua kartu memakai seluruh resep tersebut. Kartu detail batch dan wizard 
 | Efek               | Nilai/kelas                                         | Konteks                                |
 | ------------------ | --------------------------------------------------- | -------------------------------------- |
 | Bayangan panel     | `0 8px 32px 0 rgba(0,0,0,0.3)`                      | Header, metrik, grafik, sensor, ekspor |
-| Bayangan login     | `0 8px 32px 0 rgba(0,0,0,0.37)`                     | Kartu login                            |
+| Bayangan login     | `shadow-xl shadow-slate-900/10`                      | Kartu login                            |
 | Bayangan dropdown  | `0 20px 60px -10px rgba(0,0,0,0.7)`                 | Menu akun dan notifikasi               |
 | Elevation tambahan | `shadow-sm`, `shadow-md`, `shadow-lg`, `shadow-2xl` | Tombol, pilihan aktif, modal           |
-| Blur panel         | `backdrop-blur-md/lg/xl` = 12/16/24px               | Status/panel/login                     |
+| Blur panel         | `backdrop-blur-md/lg/xl` = 12/16/24px               | Status/panel                           |
 | Blur overlay       | `backdrop-blur-sm` = 8px                            | Riwayat dan tambah chamber             |
 | Blur orb           | `blur-[120px]`                                      | Latar dekoratif                        |
 
@@ -508,6 +508,7 @@ Tidak semua kartu memakai seluruh resep tersebut. Kartu detail batch dan wizard 
 - Frame monogram berukuran 32px, radius 8px, gradasi `from-cyan-500 to-blue-600` ke arah kanan atas.
 - Wordmark `E-Sniffer` berukuran 20px dan menjadi 24px pada `md`, bobot 900, tracking 0.1em.
 - Label `IoT Telemetry` berukuran 10px, uppercase, tersembunyi di bawah `sm`.
+- Halaman login memakai logo gambar `public/logo-esniffer.png` (lebar tampil 137px, `alt="E-Sniffer"`).
 - `src/app/favicon.ico` menyediakan favicon. `LOGO_PROMPT.md` bukan sumber logo yang dirender header.
 
 Belum ada pedoman resmi clear space, ukuran minimum logo lintas media, atau varian logo terang/gelap yang terpisah.
@@ -516,7 +517,7 @@ Belum ada pedoman resmi clear space, ukuran minimum logo lintas media, atau vari
 
 Ikon UI menggunakan SVG inline dengan pola `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, stroke umumnya 2, serta ujung/sambungan membulat. Sebagian ikon menggunakan stroke 2.5.
 
-`src/components/ui/icons.tsx` menyediakan `PencilIcon`, `RepeatIcon`, dan `CameraIcon`. Ikon lain seperti lonceng, unduh, tutup, mata, tambah, dan spinner masih didefinisikan pada komponen pemakainya.
+`src/components/ui/icons.tsx` menyediakan `PencilIcon`, `RepeatIcon`, `GalleryIcon`, `CameraIcon`, `EyeIcon`, dan `EyeOffIcon`. Ikon lain seperti lonceng, unduh, tutup, tambah, dan spinner masih didefinisikan pada komponen pemakainya.
 
 Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks; ikon dekoratif diberi `aria-hidden`; tombol ikon memiliki nama aksi melalui teks atau `aria-label`.
 
@@ -530,10 +531,12 @@ Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks
 | `public/dht22.png`                            | Foto perangkat DHT-22                                        |
 | Foto unggahan batch/sesi                      | Dokumentasi pengadaan, kelompok sampel, dan tahap pengukuran |
 | `public/assets/Better Call Saul Ringtone.mp3` | Audio notifikasi kesiapan sesi                               |
+| `public/login-illustration.webp`              | Ilustrasi login, hanya diunduh di desktop landscape          |
+| `public/logo-esniffer.png`                    | Logo kartu login                                             |
 
 Foto sensor memakai frame 80px, `object-cover`, dan radius pada frame/gambar. Jika gagal dimuat, elemen gambar disembunyikan; tidak ada ilustrasi pengganti khusus. Pratinjau foto wizard memiliki tinggi 64px dan crop `object-cover`. Input unggah wizard menerima JPEG dan PNG.
 
-Aset SVG bawaan template Next.js (`next.svg`, `vercel.svg`, `globe.svg`, `file.svg`, `window.svg`) sudah dihapus karena tidak pernah dirender aplikasi; `public/` kini hanya berisi aset yang dipakai (foto modul sensor, audio notifikasi, dan `.gitkeep` folder upload).
+Aset SVG bawaan template Next.js (`next.svg`, `vercel.svg`, `globe.svg`, `file.svg`, `window.svg`) sudah dihapus karena tidak pernah dirender aplikasi; `public/` kini hanya berisi aset yang dipakai (foto modul sensor, audio notifikasi, aset login, dan `.gitkeep` folder upload). Aset login adalah versi web dari berkas sumber yang lebih besar dan tidak di-commit.
 
 ## 11. Katalog komponen
 
@@ -560,14 +563,15 @@ Belum ada satu komponen `Button` bersama. Varian berikut merangkum pola yang tel
 
 | Varian/konteks        | Default                                                    | Hover                   | Focus / disabled                                       |
 | --------------------- | ---------------------------------------------------------- | ----------------------- | ------------------------------------------------------ |
-| Utama login/perangkat | Gradasi cyan-500 → blue-600; teks putih                    | Cyan-400 → blue-500     | Login ring cyan dan offset slate; disabled opacity 50% |
+| Utama login           | `bg-teal-700`, hover `teal-800`; teks putih               | —                       | Outline fokus teal-700; saat mengirim opacity 70%      |
+| Utama perangkat       | Gradasi cyan-500 → blue-600; teks putih                    | Cyan-400 → blue-500     | Ring cyan; disabled opacity 50%                        |
 | Utama pencatatan      | Emerald-500/20, border emerald-500/40, teks emerald-200    | Emerald-500/30          | Wizard ring emerald; disabled opacity 50%              |
 | Ekspor                | Gradasi emerald/teal transparan, border emerald            | Alpha gradasi meningkat | Label proses dan spinner; disabled opacity 50%         |
 | Netral/ghost          | Putih 5–10%, border putih 10–20%, teks putih 60–90%        | Putih 10–15%            | Ring putih/cyan sesuai pemakai                         |
 | Destructive           | Rose-500/15 hingga /25, border rose, teks rose-100/200/300 | Alpha rose meningkat    | Disabled opacity 50% pada banyak aksi                  |
 | Ikon sesi             | 42px, putih 5%, border putih 15%                           | Putih 10%               | Ring cyan; tooltip/title dan label aksi                |
 
-Padding umum tombol adalah `px-4 py-2`, radius 12px, ukuran teks 12–14px. Wizard memakai tombol utama penuh dengan `py-3`. Label uppercase digunakan pada login dan ekspor, tetapi bukan seluruh tombol.
+Padding umum tombol adalah `px-4 py-2`, radius 12px, ukuran teks 12–14px. Wizard memakai tombol utama penuh dengan `py-3`. Label uppercase digunakan pada ekspor, tetapi bukan seluruh tombol; login memakai sentence case.
 
 State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _selected_ pada tab/navigation memiliki warna tersendiri dan tidak sama dengan state tekan tombol.
 
@@ -694,7 +698,7 @@ Helper text atau pesan error
 | Input focus   | Border emerald-400/60 dan ring emerald-400/50 2px                               |
 | Invalid       | Border rose-400/60, ring rose-300/50, pesan 11px rose-300                       |
 
-Login menggunakan padding lebih besar (`px-4 py-3`), border putih 20%, dan focus ring cyan. Form perangkat memiliki beberapa field lebih padat dengan padding 6–8px serta focus border cyan. Form edit detail batch memakai input 14px dan focus border emerald, tetapi belum seluruh ring mengikuti wizard.
+Login (tema terang) memakai input tinggi 44px, teks 16px agar Safari iOS tidak memperbesar halaman, border slate, focus ring teal, serta pesan wajib-isi di bawah field (`aria-invalid`, `aria-describedby`). Form perangkat memiliki beberapa field lebih padat dengan padding 6–8px serta focus border cyan. Form edit detail batch memakai input 14px dan focus border emerald, tetapi belum seluruh ring mengikuti wizard.
 
 ### 12.2 Jenis kontrol
 
@@ -834,7 +838,7 @@ Hasil keberhasilan mutasi, seluruh error, dan notifikasi otomatis tidak dipicu s
 | Halaman                | Susunan dan pola penting                                                                                                                                |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                    | Loading autentikasi → login bila belum masuk; pengguna terautentikasi diarahkan ke chamber aktif pertama; empty/error state bila chamber tidak tersedia |
-| `/login`               | Header brand, kartu login terpusat, email, password/toggle, error autentikasi, tombol penuh, footer                                                     |
+| `/login`               | Logo, judul “Masuk”, email, kata sandi/toggle, “Ingat saya”, petunjuk “Lupa kata sandi?”, error autentikasi, tombol penuh, footer; ilustrasi dekoratif di desktop |
 | `/chamber/[chamberId]` | Status chamber → banner kondisi → metrik/grafik/ekspor → empat kartu sensor → footer                                                                    |
 | `/batches`             | Heading dan aksi → section menurut sumber/pasar → kartu batch → seleksi/hapus untuk ADMIN                                                               |
 | `/batches/new`         | Heading/progres → banner draf bila ada → tab tiga langkah → form aktif → action bar sticky                                                              |
@@ -877,7 +881,9 @@ Visibilitas tombol merupakan bagian presentasi. Aturan otorisasi sebenarnya teta
 | Chevron menu   | `rotate-180`                       | Menandai menu terbuka                   |
 | Grafik         | Animasi garis dimatikan            | Menjaga pembaruan data tanpa tween seri |
 
-Belum ditemukan override aplikasi untuk `prefers-reduced-motion` atau kelas `motion-reduce` pada komponen yang dianalisis. Token durasi khusus produk, transisi modal terpadu, dan aturan easing per jenis interaksi belum tersedia.
+Halaman login punya gerak sendiri di `src/features/auth/components/login-motion.module.css`: isi kartu masuk bertahap (fade + geser 8px, 300ms ease-out, jeda 60ms per baris), ilustrasi memudar masuk, dan partikel aroma yang naik dari nampan udang ke alat (desktop saja). Semuanya hanya `transform`/`opacity` dan berada di dalam `prefers-reduced-motion: no-preference`; spinner login memakai `motion-reduce:animate-none`.
+
+Di luar login, belum ditemukan override aplikasi untuk `prefers-reduced-motion` atau kelas `motion-reduce` pada komponen yang dianalisis. Token durasi khusus produk, transisi modal terpadu, dan aturan easing per jenis interaksi belum tersedia.
 
 ## 17. Accessibility
 
@@ -913,7 +919,7 @@ Belum dilakukan pengukuran rasio kontras untuk seluruh kondisi komposit, audit p
 
 ### 18.1 Gaya bahasa yang digunakan
 
-Bahasa utama bersifat langsung dan operasional: “Masuk Sesi”, “Batch baru”, “Tabel Riwayat”, “Batal”, “Coba lagi”, “Simpan”, dan “Lanjut ke …”. Instruksi form menjelaskan waktu, unit, atau metode pengukuran di dekat field.
+Bahasa utama bersifat langsung dan operasional: “Masuk”, “Batch baru”, “Tabel Riwayat”, “Batal”, “Coba lagi”, “Simpan”, dan “Lanjut ke …”. Instruksi form menjelaskan waktu, unit, atau metode pengukuran di dekat field.
 
 Istilah teknis yang tetap terlihat meliputi Chamber, Live, Poller OK, Degraded (Cached), Fresh, Stale, Unknown Time, open, complete, incomplete, raw, dan cleaning. Kapitalisasi dan istilah belum sepenuhnya seragam antarhalaman.
 
@@ -1022,7 +1028,7 @@ Nama berikut adalah **usulan**, bukan variabel yang saat ini sudah tersedia:
 | `--radius-panel`      | 16px                                   |
 | `--space-section`     | 24px                                   |
 
-Jangan langsung mengganti seluruh variasi lokal dengan kandidat ini. Sejumlah perbedaan memang terkait konteks, seperti tombol login bergradasi, input pencatatan berfokus emerald, dan modal solid untuk tabel yang padat.
+Jangan langsung mengganti seluruh variasi lokal dengan kandidat ini. Sejumlah perbedaan memang terkait konteks, seperti login bertema terang, input pencatatan berfokus emerald, dan modal solid untuk tabel yang padat.
 
 ## 21. Pemeliharaan dan referensi sumber
 
@@ -1045,7 +1051,8 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/app/layout.tsx](../src/app/layout.tsx)                                                           | Shell, latar, orb, padding, header/footer, skip link |
 | [src/app/globals.css](../src/app/globals.css)                                                         | Token dasar, alias font, body, media query dark      |
 | [src/features/chambers/pages/LandingPage.tsx](../src/features/chambers/pages/LandingPage.tsx)         | Pengarahan awal dan empty/error/loading              |
-| [src/features/auth/pages/LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx)                     | Login, field, fokus, tombol gradasi                  |
+| [src/features/auth/pages/LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx)                     | Login: bingkai, kolom ilustrasi, breakpoint          |
+| [src/features/auth/components/LoginForm.tsx](../src/features/auth/components/LoginForm.tsx)           | Field, validasi, fokus, tombol teal                  |
 | [src/features/chambers/pages/ChamberPage.tsx](../src/features/chambers/pages/ChamberPage.tsx)         | Grid monitoring, badge status, pemetaan sensor       |
 | [src/features/batches/pages/BatchesPage.tsx](../src/features/batches/pages/BatchesPage.tsx)           | Daftar batch, pengelompokan, kartu, seleksi          |
 | [src/features/batches/pages/NewBatchPage.tsx](../src/features/batches/pages/NewBatchPage.tsx)         | Wizard, konstanta gaya, validasi UI, draf, upload    |
