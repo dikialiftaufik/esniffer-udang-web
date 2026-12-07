@@ -400,7 +400,7 @@ Gap antarbagian utama adalah 24px (`gap-6`). Header berada dalam alur halaman no
 | Base              | Di bawah 640px | Dashboard satu kolom; grid sensor dua kolom                              |
 | `sm`              | 640px          | Label IoT dan detail profil muncul; beberapa form menjadi dua/tiga kolom |
 | `md`              | 768px          | Padding global 32px; dashboard empat kolom; sensor empat kolom           |
-| `lg`              | 1024px         | Informasi last seen tampil; login menjadi bingkai dua kolom (landscape) |
+| `lg`              | 1024px         | Informasi last seen tampil; login menjadi bingkai dengan video latar (landscape) |
 | `xl`              | 1280px         | Tersedia dari Tailwind; bukan perpindahan layout utama aplikasi          |
 | `2xl`             | 1536px         | Tersedia dari Tailwind; container tetap dibatasi 1440px                  |
 
@@ -413,7 +413,7 @@ Gap antarbagian utama adalah 24px (`gap-6`). Header berada dalam alur halaman no
 | Daftar batch      | 1 kolom                           | 2 kolom pada `md`                                      |
 | Wizard batch      | Maksimum 768px (`max-w-3xl`)      | Field umumnya 2 kolom pada `sm`; beberapa grup 3 kolom |
 | Detail batch      | Maksimum 896px (`max-w-4xl`)      | Data pasangan label–nilai sampai 3 kolom pada `md`     |
-| Login             | Kartu maksimum 440px              | Satu kolom mobile-first; ilustrasi di kolom kanan hanya `lg` landscape |
+| Login             | Kartu maksimum 440px              | Satu kolom mobile-first; video adegan full-bleed di belakang kartu hanya `lg` landscape |
 | Foto wizard       | 3 kolom                           | 4 kolom pada `sm`                                      |
 | Foto detail batch | 3 kolom                           | 5 kolom pada `sm`                                      |
 
@@ -531,7 +531,8 @@ Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks
 | `public/dht22.png`                            | Foto perangkat DHT-22                                        |
 | Foto unggahan batch/sesi                      | Dokumentasi pengadaan, kelompok sampel, dan tahap pengukuran |
 | `public/assets/Better Call Saul Ringtone.mp3` | Audio notifikasi kesiapan sesi                               |
-| `public/login-illustration.webp`              | Ilustrasi login, hanya diunduh di desktop landscape          |
+| `public/media/login-scene.v1.webm` / `.mp4`   | Video adegan login (VP9 + H.264 fallback, tanpa audio, 1280×720, ±0,25–0,3 MB), hanya dimuat di desktop landscape |
+| `public/media/login-scene.v1-poster.webp`     | Poster diam video login (frame pertama, ±50 KB)              |
 | `public/logo-esniffer.png`                    | Logo kartu login                                             |
 
 Foto sensor memakai frame 80px, `object-cover`, dan radius pada frame/gambar. Jika gagal dimuat, elemen gambar disembunyikan; tidak ada ilustrasi pengganti khusus. Pratinjau foto wizard memiliki tinggi 64px dan crop `object-cover`. Input unggah wizard menerima JPEG dan PNG.
@@ -838,7 +839,7 @@ Hasil keberhasilan mutasi, seluruh error, dan notifikasi otomatis tidak dipicu s
 | Halaman                | Susunan dan pola penting                                                                                                                                |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                    | Loading autentikasi → login bila belum masuk; pengguna terautentikasi diarahkan ke chamber aktif pertama; empty/error state bila chamber tidak tersedia |
-| `/login`               | Logo, judul “Masuk”, email, kata sandi/toggle, “Ingat saya”, petunjuk “Lupa kata sandi?”, error autentikasi, tombol penuh, footer; ilustrasi dekoratif di desktop |
+| `/login`               | Logo, judul “Masuk”, email, kata sandi/toggle, “Ingat saya”, petunjuk “Lupa kata sandi?”, error autentikasi, tombol penuh, footer; video dekoratif di desktop |
 | `/chamber/[chamberId]` | Status chamber → banner kondisi → metrik/grafik/ekspor → empat kartu sensor → footer                                                                    |
 | `/batches`             | Heading dan aksi → section menurut sumber/pasar → kartu batch → seleksi/hapus untuk ADMIN                                                               |
 | `/batches/new`         | Heading/progres → banner draf bila ada → tab tiga langkah → form aktif → action bar sticky                                                              |
@@ -881,7 +882,9 @@ Visibilitas tombol merupakan bagian presentasi. Aturan otorisasi sebenarnya teta
 | Chevron menu   | `rotate-180`                       | Menandai menu terbuka                   |
 | Grafik         | Animasi garis dimatikan            | Menjaga pembaruan data tanpa tween seri |
 
-Halaman login punya gerak sendiri di `src/features/auth/components/login-motion.module.css`: isi kartu masuk bertahap (fade + geser 8px, 300ms ease-out, jeda 60ms per baris), ilustrasi memudar masuk, dan partikel aroma yang naik dari nampan udang ke alat (desktop saja). Semuanya hanya `transform`/`opacity` dan berada di dalam `prefers-reduced-motion: no-preference`; spinner login memakai `motion-reduce:animate-none`.
+Halaman login punya gerak sendiri di `src/features/auth/components/login-motion.module.css`: isi kartu masuk bertahap (fade + geser 8px, 300ms ease-out, jeda 60ms per baris), adegan memudar masuk, lalu video loop memudar menimpa posternya setelah benar-benar berputar (desktop saja). Semuanya hanya `transform`/`opacity` dan berada di dalam `prefers-reduced-motion: no-preference`; spinner login memakai `motion-reduce:animate-none`.
+
+Video login dijaga tetap ringan: `<picture>` membuat ponsel dan tablet portrait tidak mengunduh poster, sedangkan elemen `<video>` baru dipasang setelah `load` + idle, dan hanya bila layar `lg` landscape, tanpa `prefers-reduced-motion: reduce`, dan tanpa mode hemat data (`navigator.connection.saveData`). Video `muted`/`playsInline`/`loop`, dijeda saat tab tersembunyi, dan `/media/*` dikirim dengan `Cache-Control: immutable`; ganti versi di nama berkas (`v1` → `v2`) setiap kali isinya diganti.
 
 Di luar login, belum ditemukan override aplikasi untuk `prefers-reduced-motion` atau kelas `motion-reduce` pada komponen yang dianalisis. Token durasi khusus produk, transisi modal terpadu, dan aturan easing per jenis interaksi belum tersedia.
 
@@ -1051,7 +1054,7 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/app/layout.tsx](../src/app/layout.tsx)                                                           | Shell, latar, orb, padding, header/footer, skip link |
 | [src/app/globals.css](../src/app/globals.css)                                                         | Token dasar, alias font, body, media query dark      |
 | [src/features/chambers/pages/LandingPage.tsx](../src/features/chambers/pages/LandingPage.tsx)         | Pengarahan awal dan empty/error/loading              |
-| [src/features/auth/pages/LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx)                     | Login: bingkai, kolom ilustrasi, breakpoint          |
+| [src/features/auth/pages/LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx)                     | Login: bingkai, lapisan video, breakpoint            |
 | [src/features/auth/components/LoginForm.tsx](../src/features/auth/components/LoginForm.tsx)           | Field, validasi, fokus, tombol teal                  |
 | [src/features/chambers/pages/ChamberPage.tsx](../src/features/chambers/pages/ChamberPage.tsx)         | Grid monitoring, badge status, pemetaan sensor       |
 | [src/features/batches/pages/BatchesPage.tsx](../src/features/batches/pages/BatchesPage.tsx)           | Daftar batch, pengelompokan, kartu, seleksi          |

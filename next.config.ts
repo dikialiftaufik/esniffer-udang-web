@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
       },
+      {
+        // Aset di /media diberi nama berversi (mis. login-scene.v1.webm), jadi
+        // aman di-cache selamanya oleh browser dan CDN.
+        source: '/media/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
     ];
   },
 };

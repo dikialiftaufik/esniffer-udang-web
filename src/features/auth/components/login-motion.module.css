@@ -3,31 +3,14 @@
  * dalam `no-preference`, sehingga pengguna reduced-motion mendapat halaman diam.
  */
 
-/* Panggung berukuran sama dengan gambar setelah "cover", supaya partikel tetap
-   menempel pada nampan udang di ukuran layar apa pun. */
-.viewport {
-  container-type: size;
-}
-
-.stage {
-  --w: max(100cqw, calc(100cqh * 1280 / 1714));
-  --h: calc(var(--w) * 1714 / 1280);
-  position: absolute;
-  width: var(--w);
-  height: var(--h);
-  left: calc((100cqw - var(--w)) * 0.5);
-  top: calc((100cqh - var(--h)) * 0.31);
-  container-type: size;
-}
-
-.scent {
-  position: absolute;
-  width: 1.4cqw;
-  height: 1.4cqw;
-  border-radius: 9999px;
-  background: var(--color-teal-100);
-  box-shadow: 0 0 1.8cqw 0.45cqw var(--color-teal-400);
+/* Video baru terlihat setelah benar-benar berputar, menimpa poster diam di
+   bawahnya tanpa kedip. Bila tidak pernah berputar, poster tetap tampil. */
+.video {
   opacity: 0;
+}
+
+.video[data-playing="true"] {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -40,15 +23,12 @@
     animation: rise 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
-  /* Pada panggung, bukan viewport: skala tidak boleh keluar dari kolomnya. */
-  .stage {
+  .scene {
     animation: appear 600ms ease-out backwards;
   }
 
-  /* Udara dari udang ditarik ke alat: inti dari produk ini. */
-  .scent {
-    animation: drift 4.8s ease-in-out infinite;
-    animation-delay: var(--delay);
+  .video {
+    transition: opacity 400ms ease-out;
   }
 }
 
@@ -63,22 +43,5 @@
   from {
     opacity: 0;
     transform: scale(1.03);
-  }
-}
-
-@keyframes drift {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.6);
-  }
-  25% {
-    opacity: 0.9;
-  }
-  70% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--dx), var(--dy)) scale(0.35);
   }
 }
