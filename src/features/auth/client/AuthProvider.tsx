@@ -30,7 +30,11 @@ interface AuthContextValue {
   user: AuthUser | null;
   csrfToken: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (
+    email: string,
+    password: string,
+    remember?: boolean,
+  ) => Promise<void>;
   /** Throws LogoutError if logout failed on server (5xx or network). */
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -187,13 +191,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [applySessionData]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, remember = true) => {
     const res = await fetch("/api/v1/auth/login", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, remember }),
     });
 
     const body = await res.json();

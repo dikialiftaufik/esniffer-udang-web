@@ -15,7 +15,7 @@ export async function login({ request }: PublicServiceEnv<Record<string, never>>
   const attribution = resolveAttribution(request);
   const deviceId = attribution.deviceId ?? randomUUID();
   const body = await request.json();
-  const { email, password } = body || {};
+  const { email, password, remember } = body || {};
 
   if (
     !email ||
@@ -24,6 +24,9 @@ export async function login({ request }: PublicServiceEnv<Record<string, never>>
     typeof password !== "string"
   ) {
     throw validationError("Email and password must be non-empty strings");
+  }
+  if (remember !== undefined && typeof remember !== "boolean") {
+    throw validationError("Remember must be a boolean");
   }
 
   const normalizedEmail = email.trim().toLowerCase();
@@ -70,10 +73,14 @@ export async function login({ request }: PublicServiceEnv<Record<string, never>>
   });
   const csrfToken = generateCsrfToken(rawToken);
 
-  // Dua cookie: sesi (HttpOnly, 24 jam) dan identitas perangkat (HttpOnly,
-  // 400 hari). Keduanya HttpOnly — tidak ada token yang bisa dibaca JS.
+  // Dua cookie: sesi (HttpOnly, 24 jam; tanpa "Ingat saya" hilang saat browser
+  // ditutup) dan identitas perangkat (HttpOnly, 400 hari). Keduanya HttpOnly — tidak ada token yang bisa dibaca JS.
   const cookies = new Headers();
-  cookies.append("Set-Cookie", buildSessionCookie(rawToken, expiresAt));
+  // Hanya `false` eksplisit yang mengubah perilaku; klien lain tetap sama.
+  cookies.append(
+    "Set-Cookie",
+    buildSessionCookie(rawToken, expiresAt, remember !== false),
+  );
   cookies.append("Set-Cookie", buildDeviceCookie(deviceId));
 
   return jsonResponse(
