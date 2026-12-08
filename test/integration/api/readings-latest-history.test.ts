@@ -230,6 +230,77 @@ describe("HTTP API v1: Latest Reading, Keyset History, and Device Audit Tests", 
     assert.strictEqual(dev.reading.values.mq136Raw.quality, "SENSOR_ERROR");
   });
 
+  it("3b. Sensor yang null pada reading terakhir menyertakan nilai valid terakhir + waktunya", async () => {
+    const seq = await allocateHistorySequence();
+    const measuredAt = new Date();
+
+    const errorReading = await prisma.sensorReading.create({
+      data: {
+        deviceId,
+        chamberId,
+        assignmentId,
+        messageId: `${bootId}:0000000050`,
+        payloadSha256: "c".repeat(64),
+        bootId,
+        sequence: 50n,
+        sampleUptimeMs: 3000n,
+        measuredAt,
+        receivedAt: new Date(),
+        measurementTimeQuality: "SYNCED",
+        historySequence: seq,
+        temperatureC: null,
+        temperatureQuality: "SENSOR_ERROR",
+        humidityPercent: null,
+        humidityQuality: "SENSOR_ERROR",
+        mq137Raw: null,
+        mq137Quality: "SENSOR_ERROR",
+        mq136Raw: null,
+        mq136Quality: "SENSOR_ERROR",
+        mq4Raw: null,
+        mq4Quality: "SENSOR_ERROR",
+        rawPayload: {},
+      },
+    });
+    readingIds.push(errorReading.id);
+
+    const res = await getLatestHandler(
+      new Request(
+        `http://localhost:3000/api/v1/chambers/${chamberCode}/latest`,
+        { method: "GET", headers: { Cookie: adminCookie } },
+      ),
+      { params: Promise.resolve({ chamberId: chamberCode }) },
+    );
+    assert.strictEqual(res.status, 200);
+
+    const values = (await res.json()).data.devices[0].reading.values;
+
+    // Nilai kini tetap null + kualitas error: tidak ada angka palsu.
+    assert.strictEqual(values.temperatureC.value, null);
+    assert.strictEqual(values.temperatureC.quality, "SENSOR_ERROR");
+
+    // Angka valid terakhir dari reading sebelumnya, lengkap dengan waktunya.
+    assert.strictEqual(values.temperatureC.lastValid.value, 26.55);
+    assert.strictEqual(values.humidityPercent.lastValid.value, 75.2);
+    assert.strictEqual(values.mq137Raw.lastValid.value, 1820);
+    assert.strictEqual(values.mq4Raw.lastValid.value, 910);
+    assert.ok(
+      typeof values.temperatureC.lastValid.measuredAt === "string" &&
+        values.temperatureC.lastValid.measuredAt.length > 0,
+    );
+    assert.ok(
+      typeof values.temperatureC.lastValid.ageSeconds === "number" &&
+        values.temperatureC.lastValid.ageSeconds >= 0,
+    );
+
+    // MQ-136 belum pernah punya nilai valid, jadi tidak ada angka yang bisa dipakai.
+    assert.strictEqual(values.mq136Raw.lastValid, null);
+
+    // Hapus lagi: reading ini hanya untuk menguji /latest, sedangkan test
+    // pagination berikutnya menghitung baris dalam jendela waktu yang sama.
+    await prisma.sensorReading.deleteMany({ where: { id: errorReading.id } });
+    readingIds.splice(readingIds.indexOf(errorReading.id), 1);
+  });
+
   it("4. Keyset Pagination pada History: mematuhi watermark dan traversal antar halaman konsisten", async () => {
     // Buat 4 reading tambahan (total 5 known-time readings)
     const baseTime = Date.now() - 60000;

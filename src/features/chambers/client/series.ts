@@ -3,7 +3,7 @@
  * Modul murni (tanpa React) agar mudah diuji dan murah dipanggil tiap tick.
  */
 
-import { WIB_OFFSET_MINUTES, formatWibTime } from "../../../shared/time/datetime.ts";
+import { WIB_OFFSET_MINUTES, formatWibTime, toWibParts } from "../../../shared/time/datetime.ts";
 import type { StreamTick } from "../hooks/useChamberStream.ts";
 
 export const STEP_MS = 500;
@@ -33,6 +33,44 @@ export interface ChartRow {
   mq137: number | null;
   mq136: number | null;
   mq4: number | null;
+}
+
+/** Kolom seri gas pada satu baris grafik. */
+export const SERIES_KEYS = ["mq137", "mq136", "mq4"] as const;
+export type SeriesKey = (typeof SERIES_KEYS)[number];
+
+export interface ChartRowAnalysis {
+  /**
+   * ts titik yang tidak punya tetangga bernilai di kiri maupun kanan. Recharts
+   * tidak menggambar segmen untuk titik seperti itu, jadi ChartPanel wajib
+   * memberinya marker agar pembacaan tunggal (alat mengirim jarang) tetap tampak.
+   */
+  isolated: Record<SeriesKey, Set<number>>;
+  /** Jumlah baris bernilai nyata per seri di jendela; 0 = seri tanpa data. */
+  counts: Record<SeriesKey, number>;
+}
+
+/**
+ * Satu lintasan atas baris grafik: tandai titik terisolasi dan hitung nilai nyata
+ * per seri. Baris penanda gap (semua null) tidak memutus status tetangga seri lain.
+ */
+export function analyzeChartRows(rows: ChartRow[]): ChartRowAnalysis {
+  const isolated: Record<SeriesKey, Set<number>> = {
+    mq137: new Set<number>(),
+    mq136: new Set<number>(),
+    mq4: new Set<number>(),
+  };
+  const counts: Record<SeriesKey, number> = { mq137: 0, mq136: 0, mq4: 0 };
+  for (const key of SERIES_KEYS) {
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i][key] === null) continue;
+      counts[key] += 1;
+      const leftValue = i > 0 ? rows[i - 1][key] : null;
+      const rightValue = i + 1 < rows.length ? rows[i + 1][key] : null;
+      if (leftValue === null && rightValue === null) isolated[key].add(rows[i].ts);
+    }
+  }
+  return { isolated, counts };
 }
 
 export const EMPTY_BUFFER: SeriesBuffer = { ts: [], mq137: [], mq136: [], mq4: [] };
@@ -299,6 +337,31 @@ export function formatAxisTick(ts: number, rangeMs: number): string {
 export function formatTooltipLabel(ts: number): string {
   return formatWibTime(new Date(ts), { fraction: true });
 }
+
+/**
+ * Label waktu tooltip dengan tanggal dan persepuluh detik:
+ * "08/12/2026 14:01:21.5 WIB". Persepuluh detik penting karena data grafik
+ * beresolusi 0,5 dtk — dua pembacaan bisa berada di detik yang sama.
+ */
+export function formatTooltipTimestamp(ts: number): string {
+  const date = new Date(ts);
+  const [year, month, day] = toWibParts(date).date.split("-");
+  return `${day}/${month}/${year} ${formatWibTime(date, { fraction: true })}`;
+}
+
+/** Rentang waktu grafik yang tersedia (tombol rentang). */
+export const TIME_RANGES = ["30s", "1m", "15m", "1h", "6h", "24h"] as const;
+export type TimeRange = (typeof TIME_RANGES)[number];
+
+/** Durasi tiap rentang dalam milidetik. */
+export const RANGE_DURATIONS: Record<TimeRange, number> = {
+  "30s": 30 * 1000,
+  "1m": 60 * 1000,
+  "15m": 15 * 60 * 1000,
+  "1h": 60 * 60 * 1000,
+  "6h": 6 * 60 * 60 * 1000,
+  "24h": 24 * 60 * 60 * 1000,
+};
 
 /** Jarak tick sumbu X per rentang: jam bulat WIB (mis. 24 jam → tiap 3 jam). */
 export const AXIS_STEP_MS: Record<string, number> = {

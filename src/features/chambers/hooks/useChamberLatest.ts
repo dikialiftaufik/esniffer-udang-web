@@ -8,6 +8,16 @@ export interface SensorValue<T = number> {
   value: T | null;
   unit: string;
   quality: string;
+  /**
+   * Nilai valid terakhir untuk kolom yang nilainya null pada reading terakhir.
+   * Dipakai agar dashboard tetap menampilkan angka terakhir yang benar-benar
+   * terukur, dengan label waktunya — bukan mengarang nilai.
+   */
+  lastValid?: {
+    value: number;
+    measuredAt: string;
+    ageSeconds: number;
+  } | null;
 }
 
 export interface LatestReading {
@@ -134,6 +144,10 @@ export function useChamberLatest(
       const reqId = ++activeReqIdRef.current;
       cleanup();
 
+      // Waktu mulai untuk menghitung sisa jeda: selang efektif harus
+      // `initialIntervalMs`, bukan interval + durasi permintaan.
+      const requestStartedAt = Date.now();
+
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
@@ -219,10 +233,16 @@ export function useChamberLatest(
             ? Math.max(backoffRef.current, 5000)
             : backoffRef.current;
           const nextDelay = isHidden ? Math.max(baseDelay, 30000) : baseDelay;
+          // Kurangi durasi permintaan tadi supaya jadwalnya tidak melar
+          // (permintaan 400 ms + jeda 500 ms = data hanya tiap ~0,9 dtk).
+          const wait = Math.max(
+            0,
+            nextDelay - (Date.now() - requestStartedAt),
+          );
 
           timerRef.current = setTimeout(() => {
             void fetchLatestRef.current(false);
-          }, nextDelay);
+          }, wait);
         }
       }
     };

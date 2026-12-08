@@ -3,14 +3,18 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import { useServerNow } from "../../../client/useServerNow";
 import { formatWibDateTime, formatWibTime } from "../../../shared/time/datetime.ts";
 import { useAuth } from "../../auth/client/AuthProvider";
+import { displayCaption, resolveSensorDisplays } from "../client/sensor-display";
+import { GAS_COLORS, SENSOR_COLORS } from "../client/sensor-colors";
 import ChartPanel from "../components/ChartPanel";
 import ExportPanel from "../components/ExportPanel";
 import MetricCard from "../components/MetricCard";
 import SensorCard from "../components/SensorCard";
 import { useChamberLatest } from "../hooks/useChamberLatest";
 import { useChamberStream } from "../hooks/useChamberStream";
+import { useIngestWarning } from "../hooks/useIngestWarning";
 
 const FRESHNESS_THRESHOLD_SECONDS = 15;
 
@@ -63,8 +67,7 @@ export default function Dashboard() {
   const measuredAtRef = useRef<string | null>(null);
 
   // Peringatan alat tanpa pasangan chamber (pesannya ditolak worker).
-  // Dibaca dari endpoint kesehatan ingest agar tidak diam-diam hilang.
-  const [ingestWarn, setIngestWarn] = useState<string | null>(null);
+  const ingestWarn = useIngestWarning();
   const { apiFetch, user } = useAuth();
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -104,40 +107,6 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    let cancelled = false;
-    apiFetch("/api/v1/ingest/health?hours=24")
-      .then(async (res) => {
-        if (!res.ok || cancelled) return;
-        const json = await res.json().catch(() => null);
-        const devices = Array.isArray(json?.data?.devices)
-          ? json.data.devices
-          : [];
-        const senders = Array.isArray(json?.data?.unknownSenders)
-          ? json.data.unknownSenders
-          : [];
-        let dropped = 0;
-        for (const d of devices) {
-          const n = d?.outcomes?.["rejected:ASSIGNMENT_NOT_FOUND"];
-          if (typeof n === "number") dropped += n;
-        }
-        for (const s of senders) {
-          for (const c of Object.values(s?.outcomes ?? {})) {
-            if (typeof c === "number") dropped += c;
-          }
-        }
-        if (!cancelled && dropped > 0) {
-          setIngestWarn(
-            `Ada alat mengirim tanpa pasangan chamber (${dropped} pesan ditolak 24 jam terakhir). Minta teknisi memasangkan alat ke chamber.`,
-          );
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [apiFetch]);
-
-  useEffect(() => {
     // Stop any previous ticker
     if (tickerRef.current) {
       clearInterval(tickerRef.current);
@@ -169,6 +138,23 @@ export default function Dashboard() {
       if (tickerRef.current) clearInterval(tickerRef.current);
     };
   }, [shown?.measuredAt]);
+
+  // Nilai tampil per sensor: nilai kini, atau nilai valid terakhir yang
+  // dilabeli waktunya saat sensor melaporkan error (jangan mengarang angka).
+  // "Sekarang" dari jam server (bukan Date.now saat render) agar umur nilai
+  // valid terakhir dihitung stabil dan tidak melanggar aturan render murni.
+  const nowMs = useServerNow(1000);
+  const display = resolveSensorDisplays({
+    current: shown?.values ?? null,
+    latest: data?.devices?.[0]?.reading?.values ?? null,
+    currentAt: shown?.measuredAt ?? null,
+    nowMs,
+  });
+  const dhtError =
+    shown?.values?.temperatureC?.quality === "SENSOR_ERROR" ||
+    shown?.values?.humidityPercent?.quality === "SENSOR_ERROR";
+  const temperatureCaption = displayCaption(display.temperatureC);
+  const humidityCaption = displayCaption(display.humidityPercent);
 
   // Derived freshness state (client-side, live)
   const liveFreshnessState: "fresh" | "stale" | "unknown" =
@@ -357,6 +343,27 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Banner sensor DHT gagal: jelaskan angka redup, jangan biarkan "--" tanpa sebab */}
+      {dhtError && (
+        <div
+          role="status"
+          className="px-6 py-3 rounded-2xl bg-rose-500/10 backdrop-blur-md border border-rose-500/30 shadow-sm"
+        >
+          <p className="text-xs font-mono text-rose-200">
+            DHT-22 gagal membaca suhu/kelembaban
+            {display.temperatureC.isLastValid && temperatureCaption
+              ? ` — data valid terakhir ${temperatureCaption.replace("Terakhir valid: ", "")}`
+              : ""}
+            .{" "}
+            {display.temperatureC.isLastValid ||
+            display.humidityPercent.isLastValid
+              ? "Angka redup pada kartu adalah nilai valid terakhir, bukan kondisi sekarang."
+              : "Belum ada nilai valid tersimpan, jadi kartu menampilkan --."}{" "}
+            Periksa sensor DHT (VCC/DATA/GND, pull-up).
+          </p>
+        </div>
+      )}
+
       {/* Main Grid: Metrics, Chart, and Export */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 min-h-[550px]">
         {/* Metric Cards */}
@@ -369,22 +376,22 @@ export default function Dashboard() {
                 Sensor Suhu Lingkungan
               </>
             }
-            value={shown?.values?.temperatureC?.value ?? null}
+            value={display.temperatureC.value}
             unit="°C"
             quality={shown?.values?.temperatureC?.quality}
             isPrimary={true}
-            subtitle={
-              shown?.measuredAt
-                ? `Ukur: ${formatWibTime(new Date(shown.measuredAt))}`
-                : undefined
-            }
+            isLastValid={display.temperatureC.isLastValid}
+            unitColor={SENSOR_COLORS.temperature.text}
+            subtitle={temperatureCaption}
           />
           <MetricCard
             title="Kelembaban Udara"
-            value={shown?.values?.humidityPercent?.value ?? null}
+            value={display.humidityPercent.value}
             unit="%RH"
             quality={shown?.values?.humidityPercent?.quality}
-            subtitle="Relative Humidity"
+            isLastValid={display.humidityPercent.isLastValid}
+            unitColor={SENSOR_COLORS.humidity.text}
+            subtitle={humidityCaption ?? "Relative Humidity"}
           />
         </div>
 
@@ -409,38 +416,44 @@ export default function Dashboard() {
           imageSrc="/mq137.png"
           name="MQ-137"
           compound="Amonia (NH₃)"
-          value={shown?.values?.mq137Raw?.value ?? null}
+          value={display.mq137Raw.value}
           unit="raw"
           quality={shown?.values?.mq137Raw?.quality}
-          dotColorClass="bg-[#38bdf8]"
-          compoundColorClass="text-cyan-300"
+          isLastValid={display.mq137Raw.isLastValid}
+          lastValidLabel={displayCaption(display.mq137Raw)}
+          dotColor={GAS_COLORS.mq137.line}
+          unitColor={GAS_COLORS.mq137.text}
         />
         <SensorCard
           imageSrc="/mq136.png"
           name="MQ-136"
           compound="Hidrogen Sulfida (H₂S)"
-          value={shown?.values?.mq136Raw?.value ?? null}
+          value={display.mq136Raw.value}
           unit="raw"
           quality={shown?.values?.mq136Raw?.quality}
-          dotColorClass="bg-[#d8b4fe]"
-          compoundColorClass="text-purple-300"
+          isLastValid={display.mq136Raw.isLastValid}
+          lastValidLabel={displayCaption(display.mq136Raw)}
+          dotColor={GAS_COLORS.mq136.line}
+          unitColor={GAS_COLORS.mq136.text}
         />
         <SensorCard
           imageSrc="/mq4.png"
           name="MQ-4"
           compound="Metana (CH₄)"
-          value={shown?.values?.mq4Raw?.value ?? null}
+          value={display.mq4Raw.value}
           unit="raw"
           quality={shown?.values?.mq4Raw?.quality}
-          dotColorClass="bg-[#a78bfa]"
-          compoundColorClass="text-emerald-300"
+          isLastValid={display.mq4Raw.isLastValid}
+          lastValidLabel={displayCaption(display.mq4Raw)}
+          dotColor={GAS_COLORS.mq4.line}
+          unitColor={GAS_COLORS.mq4.text}
         />
         <SensorCard
           imageSrc="/dht22.png"
           name="DHT-22"
-          compound={`Suhu: ${shown?.values?.temperatureC?.value !== null && shown?.values?.temperatureC?.value !== undefined ? shown.values.temperatureC.value.toFixed(1) : "--"}°C | Kel: ${shown?.values?.humidityPercent?.value !== null && shown?.values?.humidityPercent?.value !== undefined ? shown.values.humidityPercent.value.toFixed(1) : "--"}%`}
-          dotColorClass="bg-white/40"
-          compoundColorClass="text-amber-300"
+          compound={`Suhu: ${display.temperatureC.value !== null ? display.temperatureC.value.toFixed(1) : "--"}°C | Kel: ${display.humidityPercent.value !== null ? display.humidityPercent.value.toFixed(1) : "--"}%`}
+          dotColor={SENSOR_COLORS.temperature.line}
+          unitColor={SENSOR_COLORS.temperature.text}
         />
       </div>
 
