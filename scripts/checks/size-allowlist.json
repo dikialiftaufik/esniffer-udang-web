@@ -49,13 +49,6 @@
     "review": "2026-12-31"
   },
   {
-    "path": "features/chambers/components/ChartPanel.tsx",
-    "max": 600,
-    "reason": "Grafik recharts + legenda + state rentang; pemisahan chart/legend akan mengubah markup yang diuji e2e.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
     "path": "features/batches/model/batch-wizard.ts",
     "max": 600,
     "reason": "Aturan validasi wizard per langkah dalam satu modul murni; sudah diuji unit, pemecahan per langkah direncanakan.",

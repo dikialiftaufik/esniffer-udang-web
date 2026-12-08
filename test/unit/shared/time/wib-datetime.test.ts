@@ -111,3 +111,34 @@ test("rentang jam tahap: jam selesai kosong diberi label, dan tetap WIB lintas h
     else process.env.TZ = originalZone;
   }
 });
+
+test("formatWibTime fraction: persepuluhan detik dipotong, bukan dibulatkan", () => {
+  assert.equal(
+    formatWibTime(new Date("2026-12-08T03:15:30.500Z"), { fraction: true }),
+    "10:15:30.5 WIB",
+  );
+  assert.equal(
+    formatWibTime(new Date("2026-12-08T03:15:59.970Z"), {
+      fraction: true,
+      label: false,
+    }),
+    "10:15:59.9",
+  );
+  assert.equal(
+    formatWibTime(new Date("2026-12-08T03:15:30.000Z"), {
+      fraction: true,
+      label: false,
+    }),
+    "10:15:30.0",
+  );
+});
+test("formatWibTime fraction diabaikan bila seconds false", () => {
+  assert.equal(
+    formatWibTime(new Date("2026-12-08T03:15:30.500Z"), {
+      seconds: false,
+      fraction: true,
+      label: false,
+    }),
+    "10:15",
+  );
+});
