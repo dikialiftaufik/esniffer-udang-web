@@ -25,12 +25,26 @@ export function wibDateTimeLocal(value: Date): string {
   return `${date}T${time.slice(0, 5)}`;
 }
 
+/**
+ * Jam WIB `HH:mm:ss` (atau `HH:mm` bila `seconds` false), berakhiran ` WIB`
+ * bila `label` true. `fraction` (hanya bila `seconds` true) menambah satu digit
+ * persepuluhan detik dengan cara dipotong, bukan dibulatkan: `03:15:59.970Z`
+ * menjadi `10:15:59.9`.
+ */
 export function formatWibTime(
   value: Date,
-  { seconds = true, label = true }: { seconds?: boolean; label?: boolean } = {},
+  {
+    seconds = true,
+    label = true,
+    fraction = false,
+  }: { seconds?: boolean; label?: boolean; fraction?: boolean } = {},
 ): string {
   const { time } = toWibParts(value);
-  return `${seconds ? time : time.slice(0, 5)}${label ? " WIB" : ""}`;
+  const tenth =
+    fraction && seconds
+      ? `.${Math.floor(value.getUTCMilliseconds() / 100)}`
+      : "";
+  return `${seconds ? time : time.slice(0, 5)}${tenth}${label ? " WIB" : ""}`;
 }
 
 /**
