@@ -149,6 +149,11 @@ export async function streamChamber({ request, context, requestId }: ServiceEnv<
           stop();
           return;
         }
+        // Jadwal poll dihitung dari AWAL putaran, bukan setelah query selesai:
+        // tanpa ini, selang efektif = POLL_MS + waktu query DB. Pada server
+        // yang lambat (query ±0,5 dtk) klien hanya menerima tick ~1 dtk,
+        // padahal alat mengirim tiap 0,5 dtk.
+        const startedAt = Date.now();
         try {
           const rows = await prisma.sensorReading.findMany({
             where: {
@@ -195,7 +200,8 @@ export async function streamChamber({ request, context, requestId }: ServiceEnv<
         }
 
         if (!stopped && !abortSignal.aborted) {
-          timer = setTimeout(() => void poll(), POLL_MS);
+          const wait = Math.max(0, POLL_MS - (Date.now() - startedAt));
+          timer = setTimeout(() => void poll(), wait);
         } else {
           stop();
         }
