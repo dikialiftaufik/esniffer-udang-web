@@ -6,12 +6,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   AXIS_STEP_MS,
+  analyzeChartRows,
   axisTicks,
   binMsFor,
   decimate,
   decodeColumns,
   formatAxisTick,
   formatTooltipLabel,
+  formatTooltipTimestamp,
   insertGaps,
   mergeBuffers,
   tickToBuffer,
@@ -273,4 +275,56 @@ test("axisTicks 30 dtk: kelipatan 5 dtk, batas inklusif", () => {
   assert.ok(ticks.every((t) => t % 5000 === 0 && t >= from && t <= from + 30_000));
   assert.equal(ticks.length, 6);
   assert.deepEqual(axisTicks(0, 10_000, 5000), [0, 5000, 10_000]);
+});
+
+test("analyzeChartRows: titik tanpa tetangga ditandai terisolasi, nilai berurutan tidak", () => {
+  const rows: ChartRow[] = [
+    { ts: 0, mq137: null, mq136: null, mq4: null },
+    { ts: 500, mq137: 450, mq136: null, mq4: 300 },
+    { ts: 1000, mq137: null, mq136: null, mq4: null },
+    { ts: 1500, mq137: 460, mq136: null, mq4: 310 },
+    { ts: 2000, mq137: 470, mq136: null, mq4: 320 },
+    { ts: 2500, mq137: null, mq136: null, mq4: null },
+    { ts: 3000, mq137: 480, mq136: null, mq4: 330 },
+  ];
+  const { isolated, counts } = analyzeChartRows(rows);
+  // 500 dan 3000 diapit baris null sehingga wajib diberi marker; 1500 & 2000 bersambung.
+  assert.deepEqual([...isolated.mq137].sort((a, b) => a - b), [500, 3000]);
+  assert.deepEqual([...isolated.mq4].sort((a, b) => a - b), [500, 3000]);
+  assert.equal(counts.mq137, 4);
+  assert.equal(counts.mq137, counts.mq4);
+  assert.equal(isolated.mq136.size, 0);
+  assert.equal(counts.mq136, 0);
+});
+
+test("analyzeChartRows: deret rapat tidak menandai satu titik pun", () => {
+  const rows = Array.from({ length: 120 }, (_, n) => row(n * 500, 400 + n));
+  const { isolated, counts } = analyzeChartRows(rows);
+  assert.equal(isolated.mq137.size, 0);
+  assert.equal(counts.mq137, 120);
+});
+
+test("analyzeChartRows: jendela semua-null tidak punya nilai & tidak ada marker", () => {
+  const rows = Array.from({ length: 40 }, (_, n) => row(n * 500, null));
+  const { isolated, counts } = analyzeChartRows(rows);
+  assert.equal(counts.mq137 + counts.mq136 + counts.mq4, 0);
+  assert.equal(isolated.mq137.size + isolated.mq136.size + isolated.mq4.size, 0);
+});
+
+test("analyzeChartRows: satu pembacaan tunggal di jendela tetap ditandai", () => {
+  const rows = [row(0, null), row(500, 512), row(1000, null)];
+  const { isolated, counts } = analyzeChartRows(rows);
+  assert.deepEqual([...isolated.mq137], [500]);
+  assert.equal(counts.mq137, 1);
+});
+
+test("formatTooltipTimestamp: tanggal WIB + persepuluh detik (data 0,5 dtk)", () => {
+  assert.equal(
+    formatTooltipTimestamp(Date.parse("2026-12-08T07:01:21.500Z")),
+    "08/12/2026 14:01:21.5 WIB",
+  );
+  assert.equal(
+    formatTooltipTimestamp(Date.parse("2026-12-08T16:59:59.900Z")),
+    "08/12/2026 23:59:59.9 WIB",
+  );
 });

@@ -260,14 +260,19 @@ Warna akhir surface transparan bergantung pada latar, orb, dan blur di belakangn
 
 ### 5.5 Warna seri sensor
 
-| Sensor                          | Garis grafik dan dot kartu, literal | Label/satuan kartu dan tabel    |
-| ------------------------------- | ----------------------------------- | ------------------------------- |
-| MQ-137 / amonia (NH₃)           | `#38BDF8`                           | `text-cyan-300`                 |
-| MQ-136 / hidrogen sulfida (H₂S) | `#D8B4FE`                           | `text-purple-300`               |
-| MQ-4 / metana (CH₄)             | `#A78BFA`                           | `text-emerald-300`              |
-| DHT-22 / suhu dan kelembaban    | `bg-white/40` pada dot              | `text-amber-300` pada ringkasan |
+Satu warna per sensor (palet Okabe-Ito, aman buta warna), dipakai sama di garis grafik, dot kartu, legenda, dan label satuan. Sumber tunggal: `src/features/chambers/client/sensor-colors.ts`.
 
-**Perbedaan yang perlu dipertahankan dalam pembacaan kondisi sekarang:** MQ-4 memakai violet pada grafik/dot, tetapi emerald pada satuan dan tabel. Palette sensor belum sepenuhnya konsisten lintas representasi.
+| Sensor                          | Garis grafik dan dot kartu          | Teks label/satuan (permukaan gelap) | Varian garis tema gelap |
+| ------------------------------- | ----------------------------------- | ----------------------------------- | ----------------------- |
+| MQ-137 / amonia (NH₃)           | `#D4579A` (Pink)                    | `#F0B0CE`                           | `#D985B3`               |
+| MQ-136 / hidrogen sulfida (H₂S) | `#B87500` (Orange)                  | `#FFC24D`                           | `#E69F00`               |
+| MQ-4 / metana (CH₄)             | `#00996F` (Bluish green)            | `#4FD1A8`                           | `#009E73`               |
+| DHT-22 / suhu                   | `#9A4300` (Vermilion) pada dot      | `#FF9A5C`                           | `#D55E00`               |
+| DHT-22 / kelembaban             | `#0072B2` (Blue) pada dot           | `#7CC0EE`                           | `#1F86C7`               |
+
+Warna `line` hanya lolos ±3:1 terhadap surface gelap — batas komponen grafis, bukan batas teks. Karena itu teks kecil (legenda, satuan, label) memakai kolom “teks label/satuan” yang berjarak ≥4,5:1. Bila garis perlu kontras lebih tinggi di permukaan gelap, ganti ke `onDark` di modul warna (satu tempat). Warna sensor tidak dipakai untuk status; sensor bermasalah tetap memakai warna status (§14).
+
+**Konsistensi yang diperbaiki:** sebelumnya MQ-4 memakai violet pada grafik tetapi emerald pada satuan, dan tiap sensor memakai keluarga warna berbeda antar representasi. Sekarang satu warna per sensor untuk semua representasi.
 
 ## 6. Font dan typography
 
@@ -748,22 +753,23 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 | Properti       | Implementasi                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------- |
 | Library / tipe | Recharts, `LineChart`, garis `type="linear"`                                                            |
-| Seri           | MQ-137, MQ-136, MQ-4                                                                                    |
+| Seri           | MQ-137, MQ-136, MQ-4; warna garis = identitas sensor (§5.5), legenda memakai nama `MQ-136 · H₂S`         |
 | Satuan         | Nilai mentah ADC, ditulis `raw`; tidak diberi satuan ppm                                                |
 | Preset rentang | `30s`, `1m`, `15m`, `1h`, `6h`, `24h`; default `1h`                                                     |
-| Resolusi       | Data 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk`                     |
+| Resolusi       | Data 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk` + jam tik terakhir   |
+| Polling live   | SSE poll 0,5 dtk **tanpa drift**: jeda dihitung dari awal putaran, bukan setelah query selesai          |
 | Decimation     | M4 per kolom piksel bila baris > 2 × lebar plot: ≤ ±8 baris/kolom + penanda gap; lonjakan tetap tampak  |
 | Sumbu X        | `ts` numerik, `scale="time"`, domain = jendela; tick jam bulat WIB (`axisTicks`); `HH:mm:ss` / `HH:mm`  |
 | Lebar grafik   | Mengikuti `ResponsiveContainer`; lebar plot diukur `ResizeObserver` untuk decimation                    |
-| Tebal garis    | 2.5px                                                                                                   |
-| Titik          | Dot normal disembunyikan; active dot radius 5px                                                         |
+| Tebal garis    | 2.5px, ujung dan sambungan membulat                                                                     |
+| Titik          | Dot normal disembunyikan. Titik **terisolasi** (kedua tetangganya null) digambar r=3,5 warna seri dengan garis tepi `#0f172a`; active dot r=5px |
 | Grid           | Horizontal; dash `3 3`; warna literal `#ffffff15`                                                       |
 | Axis           | Warna literal `#ffffff60`, font 11px; axis/tick line disembunyikan                                      |
-| Legend         | Atas kanan, monospace 11px                                                                              |
-| Tooltip        | Monospace 12px, radius 12px, border putih 20%, latar slate 95%; label `HH:mm:ss.S WIB`                  |
-| Nilai tooltip  | Dua desimal dengan suffix `raw`                                                                         |
+| Legend         | Atas kanan, monospace 11px; teks memakai warna “teks label/satuan” sensor; seri tanpa nilai diredupkan 45% + ` · tanpa data` |
+| Tooltip        | Komponen `ChartTooltip`: lebar 212px, radius 10px, padding 8×14, latar inverse `#E8EEF6`, border `#B9C6D6`; baris 1 tanggal + jam + persepuluh detik WIB (11px, `#475569`), lalu satu baris per sensor (dot warna seri, nama, nilai 13px bold, suffix `raw`); muncul saat hover **dan** fokus keyboard (`accessibilityLayer`) |
+| Crosshair      | Garis bidik putus-putus `#E8EEF6` opasitas 35% (`cursor` tooltip)                                       |
 | Animasi seri   | `isAnimationActive={false}`                                                                             |
-| Data kosong    | `connectNulls={false}`; jarak > 2 dtk jadi baris null; deret baris semua-null diringkas jadi satu       |
+| Data kosong    | `connectNulls={false}`; jarak > 2 dtk jadi baris null; deret baris semua-null diringkas jadi satu. Jendela tanpa nilai memakai pesan state (`chartNotice`), bukan kanvas kosong |
 
 Suffix `15` dan `60` pada warna HEX delapan digit di atas adalah alpha HEX, **bukan** opacity 15% dan 60%. `#ffffff15` sekitar 8.2% putih dan `#ffffff60` sekitar 37.6% putih.
 
@@ -771,7 +777,9 @@ Suffix `15` dan `60` pada warna HEX delapan digit di atas adalah alpha HEX, **bu
 
 Status **Live** menunjukkan jendela waktu grafik yang mengikuti waktu berjalan. Status **Riwayat** menunjukkan jendela historis yang disematkan. Live tidak menjamin perangkat sedang ONLINE; status koneksi perangkat disajikan pada badge yang berbeda.
 
-Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan data terakhir”. Jika fetch gagal, UI menampilkan pesan dan aksi coba lagi. Keterangan di bawah grafik menjelaskan bahwa `--` berarti tidak ada data dan garis terputus berarti tidak ada kiriman alat.
+Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan data terakhir”. Jika fetch gagal, UI menampilkan pesan dan aksi coba lagi. Keterangan di bawah grafik menjelaskan bahwa `--` berarti tidak ada data, garis terputus berarti tidak ada kiriman alat, dan titik tunggal berarti alat hanya mengirim satu pembacaan di sekitar waktu itu.
+
+Bila alat mengirim baris tetapi seluruh sensor melaporkan error, grafik diganti pesan state (“semua sensor melaporkan error (tanpa nilai)”) — bukan kanvas kosong tanpa penjelasan. Legenda menandai seri yang tidak punya nilai pada rentang itu.
 
 ### 13.3 Format angka, unit, dan nilai kosong
 
@@ -779,7 +787,8 @@ Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan d
 | -------------------------- | --------------------------------------------------- |
 | MetricCard suhu/kelembaban | `toFixed(1)`, contoh `27.5`; unit `°C` dan `%RH`    |
 | SensorCard gas             | `toFixed(2)`, contoh `450.00 raw`                   |
-| Tooltip grafik             | Dua desimal, suffix `raw`; label `HH:mm:ss.S WIB`   |
+| Tooltip grafik             | Dua desimal, suffix `raw`; label `DD/MM/YYYY HH:mm:ss.S WIB` |
+| Nilai valid terakhir       | Angka redup + `Terakhir valid: HH:mm:ss WIB` + badge kualitas; hanya bila nilai kini null dan nilai valid ≤24 jam |
 | Tabel telemetri            | Umumnya satu desimal dan rata kanan                 |
 | Detail pencatatan batch    | `Intl.NumberFormat('id-ID')`, maksimum satu desimal |
 | Tabel suhu/berat sesi      | `Intl.NumberFormat('id-ID')`, maksimum dua desimal  |

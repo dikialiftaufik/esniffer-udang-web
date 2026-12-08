@@ -8,6 +8,14 @@ export interface MetricCardProps {
   isPrimary?: boolean;
   quality?: string | null;
   badge?: React.ReactNode;
+  /**
+   * Angka yang tampil berasal dari pembacaan valid terakhir, bukan pembacaan
+   * kini (sensor sedang error). Angka diredupkan agar tidak terbaca sebagai
+   * kondisi sekarang; badge kualitas tetap menjelaskan penyebabnya.
+   */
+  isLastValid?: boolean;
+  /** Warna teks unit mengikuti identitas sensor (design system §5.2). */
+  unitColor?: string;
 }
 
 export default function MetricCard({
@@ -18,6 +26,8 @@ export default function MetricCard({
   isPrimary = false,
   quality,
   badge,
+  isLastValid = false,
+  unitColor,
 }: MetricCardProps) {
   // Format null / undefined as '--' placeholder, NEVER 0
   const displayValue =
@@ -71,11 +81,20 @@ export default function MetricCard({
       <div
         className={`flex items-baseline justify-center gap-1.5 my-auto ${isPrimary ? "py-4" : "py-2"}`}
       >
-        <span className="text-4xl md:text-5xl font-black font-mono drop-shadow-lg text-white tracking-tight">
+        <span
+          className={`text-4xl md:text-5xl font-black font-mono drop-shadow-lg tracking-tight ${
+            isLastValid ? "text-white/45" : "text-white"
+          }`}
+        >
           {displayValue}
         </span>
         {unit && (
-          <span className="text-lg md:text-xl font-bold font-mono text-cyan-300/80 drop-shadow">
+          <span
+            className={`text-lg md:text-xl font-bold font-mono drop-shadow ${
+              isLastValid ? "opacity-50" : ""
+            } ${unitColor ? "" : "text-cyan-300/80"}`}
+            style={unitColor ? { color: unitColor } : undefined}
+          >
             {unit}
           </span>
         )}

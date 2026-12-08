@@ -5,8 +5,12 @@ export interface SensorCardProps {
   value?: number | string | null;
   unit?: string;
   quality?: string | null;
-  dotColorClass: string;
-  compoundColorClass: string;
+  dotColor: string;
+  unitColor: string;
+  /** Angka berasal dari pembacaan valid terakhir (sensor sedang error). */
+  isLastValid?: boolean;
+  /** Label waktu nilai valid terakhir, mis. "Terakhir valid: 14:00:05 WIB". */
+  lastValidLabel?: string | null;
 }
 
 export default function SensorCard({
@@ -16,8 +20,10 @@ export default function SensorCard({
   value,
   unit,
   quality,
-  dotColorClass,
-  compoundColorClass,
+  dotColor,
+  unitColor,
+  isLastValid = false,
+  lastValidLabel = null,
 }: SensorCardProps) {
   // Determine display value: null/undefined renders as '--'
   const hasExplicitValue = value !== undefined;
@@ -53,7 +59,11 @@ export default function SensorCard({
       </div>
 
       <div className="flex items-center gap-2 mb-1">
-        <span className={`w-2.5 h-2.5 rounded-full ${dotColorClass}`} />
+        <span
+          aria-hidden="true"
+          className="w-2.5 h-2.5 rounded-full"
+          style={{ backgroundColor: dotColor }}
+        />
         <span className="font-black text-sm font-mono text-white tracking-wider">
           {name}
         </span>
@@ -62,12 +72,19 @@ export default function SensorCard({
       {hasExplicitValue ? (
         <div className="flex flex-col items-center">
           <div className="flex items-baseline gap-1">
-            <span className="text-base font-black font-mono text-white">
+            <span
+              className={`text-base font-black font-mono ${
+                isLastValid ? "text-white/45" : "text-white"
+              }`}
+            >
               {displayVal}
             </span>
             {unit && (
               <span
-                className={`text-xs font-mono font-semibold uppercase ${compoundColorClass}`}
+                className={`text-xs font-mono font-semibold uppercase ${
+                  isLastValid ? "opacity-50" : ""
+                }`}
+                style={{ color: unitColor }}
               >
                 {unit}
               </span>
@@ -78,12 +95,18 @@ export default function SensorCard({
               {compound}
             </span>
           )}
+          {isLastValid && lastValidLabel && (
+            <span className="text-[9px] font-mono text-white/50 tracking-wider mt-0.5">
+              {lastValidLabel}
+            </span>
+          )}
           {renderQualityBadge()}
         </div>
       ) : (
         <div className="flex flex-col items-center">
           <span
-            className={`text-[11px] font-mono ${compoundColorClass} font-semibold uppercase tracking-wide`}
+            className="text-[11px] font-mono font-semibold uppercase tracking-wide"
+            style={{ color: unitColor }}
           >
             {compound}
           </span>
@@ -93,3 +116,4 @@ export default function SensorCard({
     </div>
   );
 }
+

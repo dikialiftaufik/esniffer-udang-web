@@ -3,21 +3,28 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { formatWibDateTime } from "../../../shared/time/datetime.ts";
-import { AXIS_STEP_MS, axisTicks, formatAxisTick, formatTooltipLabel, toChartRows } from "../client/series";
+  AXIS_STEP_MS,
+  RANGE_DURATIONS,
+  SERIES_KEYS,
+  TIME_RANGES,
+  analyzeChartRows,
+  axisTicks,
+  formatTooltipLabel,
+  toChartRows,
+  type TimeRange,
+} from "../client/series";
+import { chartNotice } from "../client/chart-notice";
 import type { StreamTick } from "../hooks/useChamberStream";
 import { useChartSeries } from "../hooks/useChartSeries";
+import ChartCanvas from "./ChartCanvas";
+import { SERIES_LABELS } from "./GasSeriesLines";
+import {
+  ChartFetchError,
+  ChartLoading,
+  ChartNoticeView,
+} from "./ChartStateViews";
 
-export type TimeRange = "30s" | "1m" | "15m" | "1h" | "6h" | "24h";
+export type { TimeRange };
 
 interface ChartPanelProps {
   chamberId: string;
@@ -33,15 +40,6 @@ interface ChartPanelProps {
   /** Tick terbaru dari SSE 0,5 dtk; digabung ke buffer series selama live. */
   streamTick?: StreamTick | null;
 }
-
-const RANGE_DURATIONS: Record<TimeRange, number> = {
-  "30s": 30 * 1000,
-  "1m": 60 * 1000,
-  "15m": 15 * 60 * 1000,
-  "1h": 60 * 60 * 1000,
-  "6h": 6 * 60 * 60 * 1000,
-  "24h": 24 * 60 * 60 * 1000,
-};
 
 export default function ChartPanel({
   chamberId,
@@ -107,9 +105,32 @@ export default function ChartPanel({
       plotWidthPx > 0 ? toChartRows(buffer, { ...windowMs, plotWidthPx }) : [],
     [buffer, windowMs, plotWidthPx],
   );
+  // Titik terisolasi + jumlah nilai nyata per seri: menentukan marker mana yang
+  // wajib digambar dan seri mana yang tidak punya data pada jendela ini.
+  const analysis = useMemo(() => analyzeChartRows(rows), [rows]);
+  const missingSeries = SERIES_KEYS.filter((key) => analysis.counts[key] === 0);
   // Tick sumbu X di jam bulat WIB, bukan di titik acak hasil pembagian Recharts.
   const { fromMs, toMs } = windowMs;
-  const ticks = useMemo(() => axisTicks(fromMs, toMs, AXIS_STEP_MS[activeRange]), [fromMs, toMs, activeRange]);
+  const ticks = useMemo(
+    () => axisTicks(fromMs, toMs, AXIS_STEP_MS[activeRange]),
+    [fromMs, toMs, activeRange],
+  );
+
+  const notice = chartNotice({
+    hasRows: rows.length > 0,
+    hasValues: missingSeries.length < SERIES_KEYS.length,
+    pinned: pinnedWindow !== null,
+    lastMeasuredAt,
+    rangeLabel: activeRange,
+  });
+
+  // Waktu pembacaan terbaru (persepuluh detik) supaya cadence 0,5 dtk terlihat.
+  const newestTickAt = streamTick?.measuredAt ?? lastMeasuredAt;
+  const newestTickMs = newestTickAt ? Date.parse(newestTickAt) : Number.NaN;
+  const newestTickLabel =
+    !pinnedWindow && Number.isFinite(newestTickMs)
+      ? formatTooltipLabel(newestTickMs)
+      : null;
 
   const handleRangeChange = (newRange: TimeRange) => {
     if (newRange === activeRange) return;
@@ -145,27 +166,26 @@ export default function ChartPanel({
           <span className="text-[10px] font-mono text-white/60 tracking-wider">
             Nilai sensor gas mentah (ADC): MQ-137, MQ-136, MQ-4 · Waktu WIB ·
             Resolusi 0,5 dtk
+            {newestTickLabel ? ` · tik ${newestTickLabel}` : ""}
           </span>
         </div>
 
         <div className="flex items-center gap-3">
           {/* Time range buttons */}
           <div className="flex items-center p-1 rounded-xl bg-black/25 border border-white/10 backdrop-blur-md">
-            {(["30s", "1m", "15m", "1h", "6h", "24h"] as TimeRange[]).map(
-              (r) => (
-                <button
-                  key={r}
-                  onClick={() => handleRangeChange(r)}
-                  className={`px-2.5 py-1 min-h-[44px] rounded-lg text-xs font-mono font-bold transition-all ${
-                    activeRange === r
-                      ? "bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 shadow-sm"
-                      : "text-white/50 hover:text-white"
-                  }`}
-                >
-                  {r}
-                </button>
-              ),
-            )}
+            {TIME_RANGES.map((r) => (
+              <button
+                key={r}
+                onClick={() => handleRangeChange(r)}
+                className={`px-2.5 py-1 min-h-[44px] rounded-lg text-xs font-mono font-bold transition-all ${
+                  activeRange === r
+                    ? "bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 shadow-sm"
+                    : "text-white/50 hover:text-white"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
           </div>
 
           {/* Live / Riwayat Indicator: hanya mode jendela (pinned) yang tampil Riwayat.
@@ -199,179 +219,24 @@ export default function ChartPanel({
         className="flex-1 w-full min-h-[320px] sm:min-h-[220px]"
       >
         {(isLoading || plotWidthPx <= 0) && rows.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-white/50 font-mono text-sm">
-            <div className="flex items-center gap-2">
-              <svg
-                className="animate-spin h-5 w-5 text-cyan-400"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8v8H4z"
-                />
-              </svg>
-              <span>Memuat data deret waktu...</span>
-            </div>
-          </div>
+          <ChartLoading />
         ) : error && rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-rose-300/80 font-mono text-xs gap-2 p-4 text-center">
-            <svg
-              className="w-8 h-8 text-rose-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-            <span>{error}</span>
-            <button
-              onClick={retry}
-              className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg text-white font-mono text-xs"
-            >
-              Coba Lagi
-            </button>
-          </div>
-        ) : rows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-white/40 font-mono text-sm gap-3 p-4 text-center">
-            {pinnedWindow ? (
-              <>
-                <span>Tidak ada data sensor di jendela data terakhir ini.</span>
-                <button
-                  onClick={() => setPinned(null)}
-                  className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg text-white font-mono text-xs"
-                >
-                  Kembali live
-                </button>
-              </>
-            ) : lastMeasuredAt ? (
-              <>
-                <span>
-                  Tidak ada data sensor pada rentang {activeRange}. Data
-                  terakhir tercatat{" "}
-                  {formatWibDateTime(new Date(lastMeasuredAt), true)}.
-                </span>
-                <button
-                  onClick={pinToLastData}
-                  className="px-3 py-1 min-h-[44px] bg-white/10 hover:bg-white/20 rounded-lg text-white font-mono text-xs"
-                >
-                  Tampilkan data terakhir
-                </button>
-              </>
-            ) : (
-              <span>Tidak ada data sensor pada rentang {activeRange}.</span>
-            )}
-          </div>
+          <ChartFetchError message={error} onRetry={retry} />
+        ) : notice ? (
+          <ChartNoticeView
+            notice={notice}
+            onPinLast={pinToLastData}
+            onUnpin={() => setPinned(null)}
+          />
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart
-              data={rows}
-              margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
-            >
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="#ffffff15"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="ts"
-                type="number"
-                scale="time"
-                domain={[windowMs.fromMs, windowMs.toMs]}
-                ticks={ticks}
-                tickFormatter={(v: number) => formatAxisTick(v, rangeMs)}
-                stroke="#ffffff60"
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-                dy={5}
-                interval="preserveStartEnd"
-                minTickGap={
-                  activeRange === "30s" || activeRange === "1m" ? 30 : 5
-                }
-              />
-              <YAxis
-                stroke="#ffffff60"
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: "rgba(15, 23, 42, 0.95)",
-                  border: "1px solid rgba(255, 255, 255, 0.2)",
-                  borderRadius: "12px",
-                  fontFamily: "monospace",
-                  fontSize: "12px",
-                }}
-                itemStyle={{ color: "#fff", fontWeight: "bold" }}
-                labelFormatter={(v: unknown) => formatTooltipLabel(Number(v))}
-                formatter={(val: unknown, name: unknown) => [
-                  val !== null && val !== undefined && typeof val === "number"
-                    ? `${val.toFixed(2)} raw`
-                    : "-- (null)",
-                  String(name ?? ""),
-                ]}
-              />
-              <Legend
-                verticalAlign="top"
-                align="right"
-                wrapperStyle={{
-                  fontSize: "11px",
-                  fontFamily: "monospace",
-                  paddingBottom: "8px",
-                }}
-              />
-              {/* CRITICAL: connectNulls={false} ensures null values create disconnected gaps */}
-              <Line
-                type="linear"
-                dataKey="mq137"
-                stroke="#38bdf8"
-                strokeWidth={2.5}
-                dot={false}
-                activeDot={{ r: 5 }}
-                name="MQ-137 (mentah)"
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-              <Line
-                type="linear"
-                dataKey="mq136"
-                stroke="#d8b4fe"
-                strokeWidth={2.5}
-                dot={false}
-                activeDot={{ r: 5 }}
-                name="MQ-136 (mentah)"
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-              <Line
-                type="linear"
-                dataKey="mq4"
-                stroke="#a78bfa"
-                strokeWidth={2.5}
-                dot={false}
-                activeDot={{ r: 5 }}
-                name="MQ-4 (mentah)"
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <ChartCanvas
+            rows={rows}
+            analysis={analysis}
+            windowMs={windowMs}
+            ticks={ticks}
+            activeRange={activeRange}
+            rangeMs={rangeMs}
+          />
         )}
       </div>
 
@@ -390,8 +255,15 @@ export default function ChartPanel({
         </div>
       ) : (
         <p className="mt-3 text-[10px] font-mono text-white/40">
+          {notice === null && missingSeries.length > 0
+            ? `Tanpa data pada rentang ${activeRange}: ${missingSeries
+                .map((key) => SERIES_LABELS[key])
+                .join(", ")}. `
+            : ""}
           -- berarti tidak ada data. Garis terputus berarti tidak ada kiriman
-          alat.
+          alat; titik tunggal berarti alat hanya mengirim satu pembacaan di
+          sekitar waktu itu. Arahkan kursor atau Tab ke grafik untuk nilai tiap
+          sensor.
         </p>
       )}
     </div>
