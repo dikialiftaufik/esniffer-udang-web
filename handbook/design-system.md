@@ -280,7 +280,7 @@ Warna akhir surface transparan bergantung pada latar, orb, dan blur di belakangn
 | Kelas yang banyak dipakai komponen | `font-mono` untuk judul, label, angka, tombol, dan metadata                                                                         |
 | Alias Tailwind                     | `--font-sans → --font-geist-sans`; `--font-mono → --font-geist-mono`                                                                |
 | Pemuatan Geist                     | Tidak ditemukan import/penerapan `next/font` atau definisi variabel Geist pada layout yang dianalisis                               |
-| Hasil computed style browser       | Body, brand, dan dashboard menggunakan `Arial, Helvetica, sans-serif`; shell `/login` memuat IBM Plex Sans 400/600/700 lewat `next/font` |
+| Hasil computed style browser       | Body, brand, dan dashboard menggunakan `Arial, Helvetica, sans-serif`; shell `/login` memuat IBM Plex Sans 400/600/700 lewat `next/font/local` (`src/app/(auth)/fonts/`) |
 | Pengecualian eksplisit             | Tooltip dan legend Recharts menggunakan `fontFamily: 'monospace'`; elemen seperti `code` juga dapat memiliki font bawaan tersendiri |
 
 Dengan demikian, **Geist dan Geist Mono belum dapat disebut sebagai font aktif aplikasi**. Banyak kelas `font-mono` menyatakan maksud styling, tetapi aliasnya belum terselesaikan sehingga pada elemen yang diperiksa font mengikuti Arial. Pemeriksaan ulang computed style diperlukan jika font diubah kemudian.

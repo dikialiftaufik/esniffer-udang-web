@@ -1,9 +1,12 @@
-import { IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { AuthProvider } from "../../features/auth/client/AuthProvider";
 
-const plex = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
+// Disimpan di repo (subset latin, variable 100–700, lisensi OFL di ./fonts)
+// agar build tidak bergantung pada Google Fonts yang kadang gagal di CI.
+const plex = localFont({
+  src: "./fonts/ibm-plex-sans-latin.woff2",
+  weight: "100 700",
+  style: "normal",
   display: "swap",
 });
 
