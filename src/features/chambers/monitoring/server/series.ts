@@ -17,8 +17,16 @@ const ALLOWED_METRICS: Record<string, string> = {
   mq4Raw: "mq4_raw",
 };
 
+// Batas jumlah bucket per format. Format kolom ringkas (tanpa MIN/MAX/COUNT),
+// jadi muat 24 jam pada bucket 500 ms; format objek tetap 1000.
+const MAX_BUCKETS = { objects: 1000, columns: 172_800 } as const;
+
+// Origin date_bin di SQL (2000-01-01Z), dipakai juga di JS untuk startMs.
+const BIN_ORIGIN_MS = Date.UTC(2000, 0, 1);
+
 const BUCKET_INTERVALS: Record<string, { interval: string; seconds: number }> =
   {
+    "500ms": { interval: "500 milliseconds", seconds: 0.5 },
     "5s": { interval: "5 seconds", seconds: 5 },
     "30s": { interval: "30 seconds", seconds: 30 },
     "1m": { interval: "1 minute", seconds: 60 },
@@ -67,6 +75,14 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
   const toDate = parseIsoDate(rawTo, "to", true)!;
   validateTimeRange(fromDate, toDate, MAX_RANGE_MS);
 
+  const rawFormat = (url.searchParams.get("format") || "objects").toLowerCase();
+  if (rawFormat !== "objects" && rawFormat !== "columns") {
+    throw validationError(
+      `Invalid format "${rawFormat}". Allowed values: objects, columns`,
+    );
+  }
+  const format: "objects" | "columns" = rawFormat;
+
   // Resolve bucket
   const rawBucket = (url.searchParams.get("bucket") || "auto").toLowerCase();
   const rangeSeconds = Math.floor(
@@ -78,15 +94,17 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
   const bucketConfig = BUCKET_INTERVALS[chosenBucketKey];
   if (!bucketConfig) {
     throw validationError(
-      `Invalid bucket "${rawBucket}". Allowed values: 5s, 30s, 1m, 5m, 15m, 1h, 6h, 24h, auto`,
+      `Invalid bucket "${rawBucket}". Allowed values: 500ms, 5s, 30s, 1m, 5m, 15m, 1h, 6h, 24h, auto`,
     );
   }
 
-  // Check max buckets constraint (<= 1000 buckets)
-  const expectedBuckets = rangeSeconds / bucketConfig.seconds;
-  if (expectedBuckets > 1000) {
+  // Batas jumlah bucket; dihitung dari milidetik agar bucket 500 ms akurat.
+  const stepMs = bucketConfig.seconds * 1000;
+  const maxBuckets = MAX_BUCKETS[format];
+  const expectedBuckets = (toDate.getTime() - fromDate.getTime()) / stepMs;
+  if (expectedBuckets > maxBuckets) {
     throw validationError(
-      `Time range produces ${Math.ceil(expectedBuckets)} buckets for interval "${chosenBucketKey}", which exceeds the maximum limit of 1000 buckets. Use a larger bucket or "auto".`,
+      `Time range produces ${Math.ceil(expectedBuckets)} buckets for interval "${chosenBucketKey}", which exceeds the maximum limit of ${maxBuckets} buckets. Use a larger bucket or "auto".`,
     );
   }
 
@@ -123,18 +141,25 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
   // If all values in a bucket are null, AVG/MIN/MAX return NULL.
   const selectParts: string[] = [
     `date_bin(INTERVAL '${bucketConfig.interval}', measured_at, TIMESTAMP '2000-01-01 00:00:00Z') AS bucket_start`,
-    `COUNT(*) AS total_count`,
   ];
 
-  for (const m of requestedMetrics) {
-    const col = ALLOWED_METRICS[m];
-    selectParts.push(
-      `AVG(${col}) AS "${m}_avg"`,
-      `MIN(${col}) AS "${m}_min"`,
-      `MAX(${col}) AS "${m}_max"`,
-      `COUNT(${col}) AS "${m}_valid"`,
-      `(COUNT(*) - COUNT(${col})) AS "${m}_invalid"`,
-    );
+  if (format === "columns") {
+    // Format kolom: hanya rata-rata per metrik (tanpa MIN/MAX/COUNT).
+    for (const m of requestedMetrics) {
+      selectParts.push(`AVG(${ALLOWED_METRICS[m]}) AS "${m}_avg"`);
+    }
+  } else {
+    selectParts.push(`COUNT(*) AS total_count`);
+    for (const m of requestedMetrics) {
+      const col = ALLOWED_METRICS[m];
+      selectParts.push(
+        `AVG(${col}) AS "${m}_avg"`,
+        `MIN(${col}) AS "${m}_min"`,
+        `MAX(${col}) AS "${m}_max"`,
+        `COUNT(${col}) AS "${m}_valid"`,
+        `(COUNT(*) - COUNT(${col})) AS "${m}_invalid"`,
+      );
+    }
   }
 
   const deviceFilterSql = deviceUuid
@@ -155,6 +180,39 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
     GROUP BY bucket_start
     ORDER BY bucket_start ASC;
   `);
+
+  if (format === "columns") {
+    // bin pertama jendela = date_bin(from) dengan origin yang sama dengan SQL
+    const startMs =
+      BIN_ORIGIN_MS +
+      Math.floor((fromDate.getTime() - BIN_ORIGIN_MS) / stepMs) * stepMs;
+    const columns: Record<string, unknown> = {
+      startMs,
+      stepMs,
+      i: rawRows.map((row) =>
+        Math.round(
+          ((row.bucket_start as Date).getTime() - startMs) / stepMs,
+        ),
+      ),
+    };
+    for (const m of requestedMetrics) {
+      columns[m] = rawRows.map((row) => {
+        const avg = row[`${m}_avg`];
+        return avg !== null && avg !== undefined
+          ? Math.round(Number(avg) * 100) / 100
+          : null;
+      });
+    }
+    return jsonResponse(columns, {
+      chamber: { id: chamber.id, code: chamber.code, name: chamber.name },
+      bucket: chosenBucketKey,
+      bucketMs: stepMs,
+      from: fromDate.toISOString(),
+      to: toDate.toISOString(),
+      bucketCount: rawRows.length,
+      format: "columns",
+    });
+  }
 
   const buckets = rawRows.map((row) => {
     const start =
