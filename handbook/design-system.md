@@ -531,8 +531,8 @@ Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks
 | `public/dht22.png`                            | Foto perangkat DHT-22                                        |
 | Foto unggahan batch/sesi                      | Dokumentasi pengadaan, kelompok sampel, dan tahap pengukuran |
 | `public/assets/Better Call Saul Ringtone.mp3` | Audio notifikasi kesiapan sesi                               |
-| `public/media/login-scene.v2.webm` / `.mp4`   | Video adegan login (VP9 + H.264 fallback, tanpa audio, 1280×720 24fps, 9,4 detik dengan crossfade 0,6 detik agar loop mulus, ±0,55–0,65 MB), hanya dimuat di desktop landscape |
-| `public/media/login-scene.v2-poster.webp`     | Poster diam video login (frame pertama, ±60 KB)              |
+| `public/media/login-scene.v3-720*` / `v3-1080*` | Video adegan login, dua resolusi × tiga codec (AV1 `-av1.mp4`, VP9 `.webm`, H.264 `.mp4`), tanpa audio, 24fps, 9,4 detik dengan crossfade 0,6 detik agar loop mulus. 720p ±0,43–0,54 MB, 1080p ±1,0–1,3 MB; hanya dimuat di desktop landscape |
+| `public/media/login-scene.v3-{720,1080}-poster.webp` | Poster diam video login (frame pertama; 64 KB / 111 KB, dipilih lewat `srcset`) |
 | `public/logo-esniffer.png`                    | Logo kartu login                                             |
 
 Foto sensor memakai frame 80px, `object-cover`, dan radius pada frame/gambar. Jika gagal dimuat, elemen gambar disembunyikan; tidak ada ilustrasi pengganti khusus. Pratinjau foto wizard memiliki tinggi 64px dan crop `object-cover`. Input unggah wizard menerima JPEG dan PNG.
@@ -884,7 +884,9 @@ Visibilitas tombol merupakan bagian presentasi. Aturan otorisasi sebenarnya teta
 
 Halaman login punya gerak sendiri di `src/features/auth/components/login-motion.module.css`: isi kartu masuk bertahap (fade + geser 8px, 300ms ease-out, jeda 60ms per baris), adegan memudar masuk, lalu video loop memudar menimpa posternya setelah benar-benar berputar (desktop saja). Semuanya hanya `transform`/`opacity` dan berada di dalam `prefers-reduced-motion: no-preference`; spinner login memakai `motion-reduce:animate-none`.
 
-Video login dijaga tetap ringan: `<picture>` membuat ponsel dan tablet portrait tidak mengunduh poster, sedangkan elemen `<video>` baru dipasang setelah `load` + idle, dan hanya bila layar `lg` landscape, tanpa `prefers-reduced-motion: reduce`, dan tanpa mode hemat data (`navigator.connection.saveData`). Video `muted`/`playsInline`/`loop`, dijeda saat tab tersembunyi, dan `/media/*` dikirim dengan `Cache-Control: immutable`; naikkan versi di nama berkas (`v2` → `v3`) setiap kali isinya diganti.
+Video login dijaga tetap ringan: `<picture>` membuat ponsel dan tablet portrait tidak mengunduh poster, sedangkan elemen `<video>` baru dipasang setelah `load` + idle, dan hanya bila layar `lg` landscape, tanpa `prefers-reduced-motion: reduce`, dan tanpa mode hemat data (`navigator.connection.saveData`). Video `muted`/`playsInline`/`loop`, dijeda saat tab tersembunyi, dan `/media/*` dikirim dengan `Cache-Control: immutable`; naikkan versi di nama berkas (`v3` → `v4`) setiap kali isinya diganti.
+
+Resolusi video mengikuti layar supaya tetap tajam saat diperbesar tanpa membebani layar kecil. Varian 720p dipakai bila cukup; 1080p dipasang bila piksel fisik area adegan (ukuran kontainer setelah `object-cover` × `devicePixelRatio`, termasuk zoom browser) melebihi 1280 × 1,1. Pilihan hanya naik, tidak pernah turun, dan tetap 720p di jaringan `2g`/`3g`. Di tiap varian browser memilih `<source>` pertama yang didukung: AV1 (string codec lengkap, mis. `av01.0.08M.08`, agar browser tanpa dekoder AV1 tidak mengunduhnya) → VP9 → H.264. Poster memakai `srcset` 1280w/1920w. Ketajaman maksimum tetap dibatasi video sumber (1080p hasil generator AI); zoom di atas itu butuh sumber beresolusi lebih tinggi. Semua aset dibuat ulang dengan `node scripts/media/encode-login-scene.mjs <video-sumber> <vN>` (butuh ffmpeg).
 
 Di luar login, belum ditemukan override aplikasi untuk `prefers-reduced-motion` atau kelas `motion-reduce` pada komponen yang dianalisis. Token durasi khusus produk, transisi modal terpadu, dan aturan easing per jenis interaksi belum tersedia.
 
