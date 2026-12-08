@@ -66,6 +66,9 @@ export function useChartSeries({
   const fullAbortRef = useRef<AbortController | null>(null);
   const incAbortRef = useRef<AbortController | null>(null);
   const loadedChamberRef = useRef<string | null>(null);
+  // Data dijamin utuh sampai titik ini: diisi toMs muat penuh, hanya dimajukan
+  // fetch (bukan tick SSE) agar celah saat muat lambat / SSE putus ter-backfill.
+  const contiguousUntilRef = useRef<number | null>(null);
 
   const fetchColumns = useCallback(
     async (fromMs: number, toMs: number, signal: AbortSignal) => {
@@ -112,7 +115,14 @@ export function useChartSeries({
       try {
         const next = await fetchColumns(fromMs, toMs, controller.signal);
         if (controller.signal.aborted || gen !== fullGenRef.current) return;
-        setBuffer(next);
+        contiguousUntilRef.current = toMs;
+        // Pertahankan baris tick yang masuk selama request berjalan.
+        setBuffer((prev) =>
+          mergeBuffers(
+            next,
+            trimBuffer(prev, (lastTs(next) ?? toMs) + 1, Infinity),
+          ),
+        );
         setError(null);
       } catch (err: unknown) {
         if (controller.signal.aborted || gen !== fullGenRef.current) return;
@@ -142,18 +152,19 @@ export function useChartSeries({
 
     const now = serverNowMs();
     const range = rangeMsRef.current;
-    const last = lastTs(bufferRef.current);
-    const fromMs = last === null ? now - range : last - OVERLAP_MS;
+    const contiguous = contiguousUntilRef.current;
+    const fromMs = contiguous === null ? now - range : contiguous - OVERLAP_MS;
     try {
       const incoming = await fetchColumns(fromMs, now, controller.signal);
       // Muat penuh baru dimulai setelah request ini → hasilnya usang.
       if (controller.signal.aborted || gen !== fullGenRef.current) return;
-      const end = serverNowMs();
+      contiguousUntilRef.current = now;
+      // Batas atas Infinity: tick berstempel sedikit di depan jam server tetap ikut.
       setBuffer((prev) =>
         trimBuffer(
           mergeBuffers(prev, incoming),
-          end - rangeMsRef.current,
-          end,
+          serverNowMs() - rangeMsRef.current,
+          Infinity,
         ),
       );
     } catch {
@@ -205,7 +216,7 @@ export function useChartSeries({
     if (incoming.ts.length === 0) return;
     const now = serverNowMs();
     setBuffer((prev) =>
-      trimBuffer(mergeBuffers(prev, incoming), now - rangeMsRef.current, now),
+      trimBuffer(mergeBuffers(prev, incoming), now - rangeMsRef.current, Infinity),
     );
   }, [streamTick]);
 
