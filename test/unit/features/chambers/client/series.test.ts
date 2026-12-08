@@ -5,6 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  AXIS_STEP_MS,
+  axisTicks,
   binMsFor,
   decimate,
   decodeColumns,
@@ -249,3 +251,26 @@ test("toChartRows menyimpan pembacaan nyata terakhir sebelum gap", () => {
   assert.deepEqual(out, decimate(insertGaps(rows), binMsFor(400_000, 2)));
 });
 
+test("axisTicks 24 jam: kelipatan 3 jam WIB (00/03/06…), di dalam batas dan naik", () => {
+  const from = Date.parse("2026-12-07T05:17:00Z");
+  const to = from + 86_400_000;
+  const ticks = axisTicks(from, to, AXIS_STEP_MS["24h"]);
+  assert.equal(ticks.length, 8);
+  for (const t of ticks) {
+    assert.ok(t >= from && t <= to);
+    const wibHour = new Date(t + 7 * 3_600_000).getUTCHours();
+    assert.equal(wibHour % 3, 0);
+    assert.equal(t % 3_600_000, 0);
+  }
+  for (let k = 1; k < ticks.length; k++) assert.ok(ticks[k] > ticks[k - 1]);
+  assert.equal(formatAxisTick(ticks[0], 86_400_000), "15:00");
+});
+
+test("axisTicks 30 dtk: kelipatan 5 dtk, batas inklusif", () => {
+  const from = 1_000_002_500;
+  const ticks = axisTicks(from, from + 30_000, AXIS_STEP_MS["30s"]);
+  assert.equal(ticks[0], 1_000_005_000);
+  assert.ok(ticks.every((t) => t % 5000 === 0 && t >= from && t <= from + 30_000));
+  assert.equal(ticks.length, 6);
+  assert.deepEqual(axisTicks(0, 10_000, 5000), [0, 5000, 10_000]);
+});

@@ -13,11 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatWibDateTime } from "../../../shared/time/datetime.ts";
-import {
-  formatAxisTick,
-  formatTooltipLabel,
-  toChartRows,
-} from "../client/series";
+import { AXIS_STEP_MS, axisTicks, formatAxisTick, formatTooltipLabel, toChartRows } from "../client/series";
 import type { StreamTick } from "../hooks/useChamberStream";
 import { useChartSeries } from "../hooks/useChartSeries";
 
@@ -111,6 +107,9 @@ export default function ChartPanel({
       plotWidthPx > 0 ? toChartRows(buffer, { ...windowMs, plotWidthPx }) : [],
     [buffer, windowMs, plotWidthPx],
   );
+  // Tick sumbu X di jam bulat WIB, bukan di titik acak hasil pembagian Recharts.
+  const { fromMs, toMs } = windowMs;
+  const ticks = useMemo(() => axisTicks(fromMs, toMs, AXIS_STEP_MS[activeRange]), [fromMs, toMs, activeRange]);
 
   const handleRangeChange = (newRange: TimeRange) => {
     if (newRange === activeRange) return;
@@ -293,6 +292,7 @@ export default function ChartPanel({
                 type="number"
                 scale="time"
                 domain={[windowMs.fromMs, windowMs.toMs]}
+                ticks={ticks}
                 tickFormatter={(v: number) => formatAxisTick(v, rangeMs)}
                 stroke="#ffffff60"
                 fontSize={11}

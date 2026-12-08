@@ -752,8 +752,8 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 | Satuan         | Nilai mentah ADC, ditulis `raw`; tidak diberi satuan ppm                                                |
 | Preset rentang | `30s`, `1m`, `15m`, `1h`, `6h`, `24h`; default `1h`                                                     |
 | Resolusi       | Data 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk`                     |
-| Decimation     | M4 per kolom piksel (min, maks, pertama, terakhir) bila baris > 2 × lebar plot; lonjakan tetap tampak   |
-| Sumbu X        | `dataKey="ts"`, `type="number"`, `scale="time"`, domain = jendela; tick `HH:mm:ss` (≤ 15m) atau `HH:mm` |
+| Decimation     | M4 per kolom piksel bila baris > 2 × lebar plot: ≤ ±8 baris/kolom + penanda gap; lonjakan tetap tampak  |
+| Sumbu X        | `ts` numerik, `scale="time"`, domain = jendela; tick jam bulat WIB (`axisTicks`); `HH:mm:ss` / `HH:mm`  |
 | Lebar grafik   | Mengikuti `ResponsiveContainer`; lebar plot diukur `ResizeObserver` untuk decimation                    |
 | Tebal garis    | 2.5px                                                                                                   |
 | Titik          | Dot normal disembunyikan; active dot radius 5px                                                         |
@@ -763,7 +763,7 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 | Tooltip        | Monospace 12px, radius 12px, border putih 20%, latar slate 95%; label `HH:mm:ss.S WIB`                  |
 | Nilai tooltip  | Dua desimal dengan suffix `raw`                                                                         |
 | Animasi seri   | `isAnimationActive={false}`                                                                             |
-| Data kosong    | `connectNulls={false}`; jarak antarbaris > 2 dtk menjadi baris null sehingga garis terputus             |
+| Data kosong    | `connectNulls={false}`; jarak > 2 dtk jadi baris null; deret baris semua-null diringkas jadi satu       |
 
 Suffix `15` dan `60` pada warna HEX delapan digit di atas adalah alpha HEX, **bukan** opacity 15% dan 60%. `#ffffff15` sekitar 8.2% putih dan `#ffffff60` sekitar 37.6% putih.
 

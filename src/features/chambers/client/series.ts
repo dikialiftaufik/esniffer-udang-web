@@ -3,7 +3,7 @@
  * Modul murni (tanpa React) agar mudah diuji dan murah dipanggil tiap tick.
  */
 
-import { formatWibTime } from "../../../shared/time/datetime.ts";
+import { WIB_OFFSET_MINUTES, formatWibTime } from "../../../shared/time/datetime.ts";
 import type { StreamTick } from "../hooks/useChamberStream.ts";
 
 export const STEP_MS = 500;
@@ -300,3 +300,23 @@ export function formatTooltipLabel(ts: number): string {
   return formatWibTime(new Date(ts), { fraction: true });
 }
 
+/** Jarak tick sumbu X per rentang: jam bulat WIB (mis. 24 jam → tiap 3 jam). */
+export const AXIS_STEP_MS: Record<string, number> = {
+  "30s": 5_000,
+  "1m": 10_000,
+  "15m": 120_000,
+  "1h": 600_000,
+  "6h": 3_600_000,
+  "24h": 10_800_000,
+};
+
+/** Tick sumbu X: kelipatan stepMs sejajar jam WIB di dalam [fromMs, toMs]. */
+export function axisTicks(fromMs: number, toMs: number, stepMs: number): number[] {
+  const off = WIB_OFFSET_MINUTES * 60_000;
+  const ticks: number[] = [];
+  if (!(stepMs > 0)) return ticks;
+  for (let t = Math.ceil((fromMs + off) / stepMs) * stepMs - off; t <= toMs; t += stepMs) {
+    ticks.push(t);
+  }
+  return ticks;
+}
