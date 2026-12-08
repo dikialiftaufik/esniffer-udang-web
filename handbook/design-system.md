@@ -745,22 +745,25 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 
 **Sumber:** `src/features/chambers/components/ChartPanel.tsx`.
 
-| Properti       | Implementasi                                                         |
-| -------------- | -------------------------------------------------------------------- |
-| Library / tipe | Recharts, `LineChart`, garis `type="monotone"`                       |
-| Seri           | MQ-137, MQ-136, MQ-4                                                 |
-| Satuan         | Nilai mentah ADC, ditulis `raw`; tidak diberi satuan ppm             |
-| Preset rentang | `30s`, `1m`, `15m`, `1h`, `6h`, `24h`; default `1h`                  |
-| Lebar grafik   | Mengikuti `ResponsiveContainer`                                      |
-| Tebal garis    | 2.5px                                                                |
-| Titik          | Dot normal disembunyikan; active dot radius 5px                      |
-| Grid           | Horizontal; dash `3 3`; warna literal `#ffffff15`                    |
-| Axis           | Warna literal `#ffffff60`, font 11px; axis/tick line disembunyikan   |
-| Legend         | Atas kanan, monospace 11px                                           |
-| Tooltip        | Monospace 12px, radius 12px, border putih 20%, latar slate 95%       |
-| Nilai tooltip  | Dua desimal dengan suffix `raw`                                      |
-| Animasi seri   | `isAnimationActive={false}`                                          |
-| Data kosong    | `connectNulls={false}`; garis tidak disambungkan melewati nilai null |
+| Properti       | Implementasi                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Library / tipe | Recharts, `LineChart`, garis `type="linear"`                                                            |
+| Seri           | MQ-137, MQ-136, MQ-4                                                                                    |
+| Satuan         | Nilai mentah ADC, ditulis `raw`; tidak diberi satuan ppm                                                |
+| Preset rentang | `30s`, `1m`, `15m`, `1h`, `6h`, `24h`; default `1h`                                                     |
+| Resolusi       | Data 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk`                     |
+| Decimation     | M4 per kolom piksel (min, maks, pertama, terakhir) bila baris > 2 × lebar plot; lonjakan tetap tampak   |
+| Sumbu X        | `dataKey="ts"`, `type="number"`, `scale="time"`, domain = jendela; tick `HH:mm:ss` (≤ 15m) atau `HH:mm` |
+| Lebar grafik   | Mengikuti `ResponsiveContainer`; lebar plot diukur `ResizeObserver` untuk decimation                    |
+| Tebal garis    | 2.5px                                                                                                   |
+| Titik          | Dot normal disembunyikan; active dot radius 5px                                                         |
+| Grid           | Horizontal; dash `3 3`; warna literal `#ffffff15`                                                       |
+| Axis           | Warna literal `#ffffff60`, font 11px; axis/tick line disembunyikan                                      |
+| Legend         | Atas kanan, monospace 11px                                                                              |
+| Tooltip        | Monospace 12px, radius 12px, border putih 20%, latar slate 95%; label `HH:mm:ss.S WIB`                  |
+| Nilai tooltip  | Dua desimal dengan suffix `raw`                                                                         |
+| Animasi seri   | `isAnimationActive={false}`                                                                             |
+| Data kosong    | `connectNulls={false}`; jarak antarbaris > 2 dtk menjadi baris null sehingga garis terputus             |
 
 Suffix `15` dan `60` pada warna HEX delapan digit di atas adalah alpha HEX, **bukan** opacity 15% dan 60%. `#ffffff15` sekitar 8.2% putih dan `#ffffff60` sekitar 37.6% putih.
 
@@ -776,7 +779,7 @@ Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan d
 | -------------------------- | --------------------------------------------------- |
 | MetricCard suhu/kelembaban | `toFixed(1)`, contoh `27.5`; unit `°C` dan `%RH`    |
 | SensorCard gas             | `toFixed(2)`, contoh `450.00 raw`                   |
-| Tooltip grafik             | Dua desimal, suffix `raw`                           |
+| Tooltip grafik             | Dua desimal, suffix `raw`; label `HH:mm:ss.S WIB`   |
 | Tabel telemetri            | Umumnya satu desimal dan rata kanan                 |
 | Detail pencatatan batch    | `Intl.NumberFormat('id-ID')`, maksimum satu desimal |
 | Tabel suhu/berat sesi      | `Intl.NumberFormat('id-ID')`, maksimum dua desimal  |

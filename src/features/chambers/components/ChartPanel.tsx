@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -12,19 +12,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatWibDateTime, formatWibTime } from "../../../shared/time/datetime.ts";
-import { useAuth } from "../../auth/client/AuthProvider";
+import { formatWibDateTime } from "../../../shared/time/datetime.ts";
+import {
+  formatAxisTick,
+  formatTooltipLabel,
+  toChartRows,
+} from "../client/series";
 import type { StreamTick } from "../hooks/useChamberStream";
+import { useChartSeries } from "../hooks/useChartSeries";
 
 export type TimeRange = "30s" | "1m" | "15m" | "1h" | "6h" | "24h";
-
-interface SensorChartPoint {
-  time: string;
-  rawTimestamp: string;
-  mq137: number | null;
-  mq136: number | null;
-  mq4: number | null;
-}
 
 interface ChartPanelProps {
   chamberId: string;
@@ -37,7 +34,7 @@ interface ChartPanelProps {
    * pemanggil lama tidak rusak.
    */
   isStale?: boolean;
-  /** Tick terbaru dari SSE 0,5 dtk. Ditempel sebagai ekor mentah sampai refresh bucket berikutnya. */
+  /** Tick terbaru dari SSE 0,5 dtk; digabung ke buffer series selama live. */
   streamTick?: StreamTick | null;
 }
 
@@ -58,7 +55,6 @@ export default function ChartPanel({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { apiFetch } = useAuth();
 
   // Legacy URL compatibility
   const resolvedChamberId =
@@ -69,24 +65,7 @@ export default function ChartPanel({
   const activeRange: TimeRange = RANGE_DURATIONS[rangeParam]
     ? rangeParam
     : "1h";
-
-  const [chartData, setChartData] = useState<SensorChartPoint[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-
-  /**
-   * Ekor mentah dari SSE: titik tick yang lebih baru dari bucket terakhir.
-   * Dikosongkan tiap refresh series (bucket yang benar mengambil alih).
-   * Maksimal 120 titik agar DOM SVG tidak membengkak. Pembaruan memakai
-   * pola render-phase berpenjaga (sekali per tick baru).
-   */
-  const [tailState, setTailState] = useState<{
-    at: string | null;
-    points: SensorChartPoint[];
-  }>({
-    at: null,
-    points: [],
-  });
+  const rangeMs = RANGE_DURATIONS[activeRange];
 
   /**
    * Jendela data terakhir yang disematkan (mode riwayat): {chamberId, from, to}
@@ -99,7 +78,39 @@ export default function ChartPanel({
     to: string;
   } | null>(null);
 
-  const isMountedRef = useRef(true);
+  const pinnedWindow =
+    pinned !== null && pinned.chamberId === resolvedChamberId ? pinned : null;
+
+  const { buffer, windowMs, isLoading, error, retry } = useChartSeries({
+    chamberId: resolvedChamberId,
+    rangeMs,
+    pinned: pinnedWindow
+      ? { from: pinnedWindow.from, to: pinnedWindow.to }
+      : null,
+    streamTick,
+  });
+
+  // Lebar plot (px) untuk decimation; 0 = belum terukur.
+  const chartBodyRef = useRef<HTMLDivElement | null>(null);
+  const [plotWidthPx, setPlotWidthPx] = useState(0);
+  useEffect(() => {
+    const el = chartBodyRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = Math.floor(entries[0]?.contentRect.width ?? 0);
+      setPlotWidthPx((prev) => (prev === width ? prev : width));
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // Baris grafik baru dihitung setelah lebar plot terukur (lebar 0 membuat
+  // semua titik jatuh ke satu kolom M4).
+  const rows = useMemo(
+    () =>
+      plotWidthPx > 0 ? toChartRows(buffer, { ...windowMs, plotWidthPx }) : [],
+    [buffer, windowMs, plotWidthPx],
+  );
 
   const handleRangeChange = (newRange: TimeRange) => {
     if (newRange === activeRange) return;
@@ -113,161 +124,16 @@ export default function ChartPanel({
   const pinToLastData = () => {
     if (!lastMeasuredAt) return;
     const end = new Date(lastMeasuredAt).getTime();
-    const from = new Date(end - RANGE_DURATIONS[activeRange]).toISOString();
-    setIsLoading(true);
+    const from = new Date(end - rangeMs).toISOString();
     setPinned({ chamberId: resolvedChamberId, from, to: lastMeasuredAt });
   };
 
-  const [retryCount, setRetryCount] = useState(0);
-
-  // Trigger fetch on chamberId or range change
-  useEffect(() => {
-    isMountedRef.current = true;
-    let isCancelled = false;
-
-    const loadSeries = async () => {
-      if (!resolvedChamberId) return;
-
-      const usePinned =
-        pinned && pinned.chamberId === resolvedChamberId ? pinned : null;
-      const durationMs = RANGE_DURATIONS[activeRange];
-      const now = new Date();
-      const from = new Date(now.getTime() - durationMs);
-      const windowFrom = usePinned ? usePinned.from : from.toISOString();
-      const windowTo = usePinned ? usePinned.to : now.toISOString();
-
-      try {
-        const query = new URLSearchParams({
-          from: windowFrom,
-          to: windowTo,
-          bucket: "auto",
-          metrics: "mq137Raw,mq136Raw,mq4Raw",
-        });
-
-        const res = await apiFetch(
-          `/api/v1/chambers/${encodeURIComponent(resolvedChamberId)}/series?${query.toString()}`,
-        );
-
-        if (!res.ok) {
-          throw new Error(`Failed to load series (HTTP ${res.status})`);
-        }
-
-        const json = await res.json();
-        if (isCancelled || !isMountedRef.current) return;
-
-        interface SeriesBucket {
-          bucketStart: string;
-          totalCount: number;
-          metrics: {
-            mq137Raw?: { avg: number | null };
-            mq136Raw?: { avg: number | null };
-            mq4Raw?: { avg: number | null };
-          };
-        }
-
-        const buckets: SeriesBucket[] = Array.isArray(json.data)
-          ? json.data
-          : [];
-
-        const points: SensorChartPoint[] = buckets.map((b) => {
-          const d = new Date(b.bucketStart);
-          const timeStr = formatWibTime(d, {
-            seconds:
-              activeRange === "30s" ||
-              activeRange === "1m" ||
-              activeRange === "15m",
-            label: false,
-          });
-
-          return {
-            time: timeStr,
-            rawTimestamp: b.bucketStart,
-            mq137: b.metrics?.mq137Raw?.avg ?? null,
-            mq136: b.metrics?.mq136Raw?.avg ?? null,
-            mq4: b.metrics?.mq4Raw?.avg ?? null,
-          };
-        });
-
-        setChartData(points);
-        setTailState((prev) => ({ at: prev.at, points: [] }));
-        setFetchError(null);
-      } catch (err: unknown) {
-        if (isCancelled || !isMountedRef.current) return;
-        const msg =
-          err instanceof Error ? err.message : "Gagal menarik data deret waktu";
-        setFetchError(msg);
-      } finally {
-        if (!isCancelled && isMountedRef.current) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    void loadSeries();
-
-    // Refresh every 10 seconds for live mode without UI flicker.
-    // Jendela tersemat (mode riwayat) statis: tidak perlu refresh.
-    const intervalId = setInterval(() => {
-      if (pinned) return;
-      if (typeof document !== "undefined" && !document.hidden && !isCancelled) {
-        void loadSeries();
-      }
-    }, 10000);
-
-    return () => {
-      isCancelled = true;
-      isMountedRef.current = false;
-      clearInterval(intervalId);
-    };
-  }, [resolvedChamberId, activeRange, apiFetch, retryCount, pinned]);
-
-  // Tempel tick SSE sebagai ekor mentah (diabaikan saat jendela tersemat).
-  const pinnedWindow =
-    pinned !== null && pinned.chamberId === resolvedChamberId ? pinned : null;
   // Alat kembali online selagi jendela tersemat: tick lebih baru dari
   // jendela berarti data live mengalir lagi, lepas pin agar status
   // kembali Live sendiri tanpa perlu tombol.
   if (pinnedWindow && streamTick && streamTick.measuredAt > pinnedWindow.to) {
     setPinned(null);
   }
-  if (streamTick && streamTick.measuredAt !== tailState.at && !pinnedWindow) {
-    const tickTime = new Date(streamTick.measuredAt).getTime();
-    if (!Number.isNaN(tickTime)) {
-      const d = new Date(streamTick.measuredAt);
-      const point: SensorChartPoint = {
-        time: formatWibTime(d, {
-          seconds:
-            activeRange === "30s" ||
-            activeRange === "1m" ||
-            activeRange === "15m",
-          label: false,
-        }),
-        rawTimestamp: streamTick.measuredAt,
-        mq137: streamTick.values.mq137Raw.value,
-        mq136: streamTick.values.mq136Raw.value,
-        mq4: streamTick.values.mq4Raw.value,
-      };
-      setTailState((prev) => {
-        if (prev.at === streamTick.measuredAt) return prev;
-        const next = prev.points.some(
-          (p) => p.rawTimestamp === point.rawTimestamp,
-        )
-          ? prev.points
-          : [...prev.points, point];
-        const trimmed =
-          next.length > 120 ? next.slice(next.length - 120) : next;
-        return { at: streamTick.measuredAt, points: trimmed };
-      });
-    }
-  }
-
-  const mergedData = [
-    ...chartData,
-    ...tailState.points.filter((p) => {
-      if (chartData.length === 0) return true;
-      return p.rawTimestamp > chartData[chartData.length - 1].rawTimestamp;
-    }),
-  ];
 
   return (
     <div className="md:col-span-2 bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl flex flex-col shadow-[0_8px_32px_0_rgba(0,0,0,0.3)] p-6">
@@ -278,7 +144,8 @@ export default function ChartPanel({
             Pergerakan Sensor Gas Aktif
           </h2>
           <span className="text-[10px] font-mono text-white/60 tracking-wider">
-            Nilai sensor gas mentah (ADC): MQ-137, MQ-136, MQ-4 · Waktu WIB
+            Nilai sensor gas mentah (ADC): MQ-137, MQ-136, MQ-4 · Waktu WIB ·
+            Resolusi 0,5 dtk
           </span>
         </div>
 
@@ -328,8 +195,11 @@ export default function ChartPanel({
       </div>
 
       {/* Chart Body — layar sempit dapat sedikit tinggi ekstra agar tetap terbaca */}
-      <div className="flex-1 w-full min-h-[320px] sm:min-h-[220px]">
-        {isLoading && mergedData.length === 0 ? (
+      <div
+        ref={chartBodyRef}
+        className="flex-1 w-full min-h-[320px] sm:min-h-[220px]"
+      >
+        {(isLoading || plotWidthPx <= 0) && rows.length === 0 ? (
           <div className="flex items-center justify-center h-full text-white/50 font-mono text-sm">
             <div className="flex items-center gap-2">
               <svg
@@ -354,7 +224,7 @@ export default function ChartPanel({
               <span>Memuat data deret waktu...</span>
             </div>
           </div>
-        ) : fetchError && mergedData.length === 0 ? (
+        ) : error && rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-rose-300/80 font-mono text-xs gap-2 p-4 text-center">
             <svg
               className="w-8 h-8 text-rose-400"
@@ -369,17 +239,17 @@ export default function ChartPanel({
                 d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
               />
             </svg>
-            <span>{fetchError}</span>
+            <span>{error}</span>
             <button
-              onClick={() => setRetryCount((c) => c + 1)}
+              onClick={retry}
               className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg text-white font-mono text-xs"
             >
               Coba Lagi
             </button>
           </div>
-        ) : mergedData.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-white/40 font-mono text-sm gap-3 p-4 text-center">
-            {pinned && pinned.chamberId === resolvedChamberId ? (
+            {pinnedWindow ? (
               <>
                 <span>Tidak ada data sensor di jendela data terakhir ini.</span>
                 <button
@@ -410,7 +280,7 @@ export default function ChartPanel({
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
-              data={mergedData}
+              data={rows}
               margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
             >
               <CartesianGrid
@@ -419,7 +289,11 @@ export default function ChartPanel({
                 vertical={false}
               />
               <XAxis
-                dataKey="time"
+                dataKey="ts"
+                type="number"
+                scale="time"
+                domain={[windowMs.fromMs, windowMs.toMs]}
+                tickFormatter={(v: number) => formatAxisTick(v, rangeMs)}
                 stroke="#ffffff60"
                 fontSize={11}
                 tickLine={false}
@@ -445,6 +319,7 @@ export default function ChartPanel({
                   fontSize: "12px",
                 }}
                 itemStyle={{ color: "#fff", fontWeight: "bold" }}
+                labelFormatter={(v: unknown) => formatTooltipLabel(Number(v))}
                 formatter={(val: unknown, name: unknown) => [
                   val !== null && val !== undefined && typeof val === "number"
                     ? `${val.toFixed(2)} raw`
@@ -463,7 +338,7 @@ export default function ChartPanel({
               />
               {/* CRITICAL: connectNulls={false} ensures null values create disconnected gaps */}
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="mq137"
                 stroke="#38bdf8"
                 strokeWidth={2.5}
@@ -474,7 +349,7 @@ export default function ChartPanel({
                 isAnimationActive={false}
               />
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="mq136"
                 stroke="#d8b4fe"
                 strokeWidth={2.5}
@@ -485,7 +360,7 @@ export default function ChartPanel({
                 isAnimationActive={false}
               />
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="mq4"
                 stroke="#a78bfa"
                 strokeWidth={2.5}
@@ -501,7 +376,7 @@ export default function ChartPanel({
       </div>
 
       {/* Footer: legenda baca + bar mode riwayat */}
-      {pinned && pinned.chamberId === resolvedChamberId ? (
+      {pinnedWindow ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2">
           <span className="text-[11px] font-mono text-amber-200">
             Jendela data terakhir (bukan live).
