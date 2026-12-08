@@ -1,0 +1,326 @@
+/**
+ * Buffer kolom 0,5 dtk untuk grafik sensor + decimation M4 per piksel.
+ * Modul murni (tanpa React) agar mudah diuji dan murah dipanggil tiap tick.
+ */
+
+import { formatWibTime } from "../../../shared/time/datetime.ts";
+import type { StreamTick } from "../hooks/useChamberStream.ts";
+
+export const STEP_MS = 500;
+/** Jarak antar-baris di atas ini dianggap putus data (jitter 1,5 dtk tidak). */
+export const GAP_MS = 2000;
+
+/** Bentuk `data` API series format=columns. */
+export interface SeriesColumnsDto {
+  startMs: number;
+  stepMs: number;
+  i: number[];
+  mq137Raw?: (number | null)[];
+  mq136Raw?: (number | null)[];
+  mq4Raw?: (number | null)[];
+}
+
+/** ts naik ketat, kelipatan STEP_MS; keempat array sama panjang. */
+export interface SeriesBuffer {
+  ts: number[];
+  mq137: (number | null)[];
+  mq136: (number | null)[];
+  mq4: (number | null)[];
+}
+
+export interface ChartRow {
+  ts: number;
+  mq137: number | null;
+  mq136: number | null;
+  mq4: number | null;
+}
+
+export const EMPTY_BUFFER: SeriesBuffer = { ts: [], mq137: [], mq136: [], mq4: [] };
+
+const SENSORS = ["mq137", "mq136", "mq4"] as const;
+
+export function decodeColumns(dto: SeriesColumnsDto): SeriesBuffer {
+  const n = dto.i.length;
+  const ts = new Array<number>(n);
+  for (let k = 0; k < n; k++) ts[k] = dto.startMs + dto.i[k] * dto.stepMs;
+  const col = (c?: (number | null)[]) =>
+    Array.from({ length: n }, (_, k) => c?.[k] ?? null);
+  return {
+    ts,
+    mq137: col(dto.mq137Raw),
+    mq136: col(dto.mq136Raw),
+    mq4: col(dto.mq4Raw),
+  };
+}
+
+export function tickToBuffer(tick: StreamTick): SeriesBuffer {
+  const ms = Date.parse(tick.measuredAt);
+  if (!Number.isFinite(ms)) return { ts: [], mq137: [], mq136: [], mq4: [] };
+  return {
+    ts: [Math.floor(ms / STEP_MS) * STEP_MS],
+    mq137: [tick.values.mq137Raw.value],
+    mq136: [tick.values.mq136Raw.value],
+    mq4: [tick.values.mq4Raw.value],
+  };
+}
+
+export function lastTs(buf: SeriesBuffer): number | null {
+  return buf.ts.length ? buf.ts[buf.ts.length - 1] : null;
+}
+
+function copyBuffer(b: SeriesBuffer): SeriesBuffer {
+  return { ts: b.ts.slice(), mq137: b.mq137.slice(), mq136: b.mq136.slice(), mq4: b.mq4.slice() };
+}
+
+/** Gabung per ts; ts sama → nilai incoming menang; hasil urut naik. */
+export function mergeBuffers(base: SeriesBuffer, incoming: SeriesBuffer): SeriesBuffer {
+  const m = incoming.ts.length;
+  if (m === 0) return base;
+  const baseLast = lastTs(base);
+  let sorted = true;
+  for (let k = 1; k < m; k++) {
+    if (incoming.ts[k] <= incoming.ts[k - 1]) { sorted = false; break; }
+  }
+  // Jalur cepat: semua incoming berada setelah ujung base.
+  if (sorted && (baseLast === null || incoming.ts[0] > baseLast)) {
+    const out = copyBuffer(base);
+    for (let k = 0; k < m; k++) {
+      out.ts.push(incoming.ts[k]);
+      out.mq137.push(incoming.mq137[k]);
+      out.mq136.push(incoming.mq136[k]);
+      out.mq4.push(incoming.mq4[k]);
+    }
+    return out;
+  }
+  const order = Array.from({ length: m }, (_, k) => k).sort(
+    (a, b) => incoming.ts[a] - incoming.ts[b],
+  );
+  const out: SeriesBuffer = { ts: [], mq137: [], mq136: [], mq4: [] };
+  const pushBase = (k: number) => {
+    out.ts.push(base.ts[k]);
+    out.mq137.push(base.mq137[k]);
+    out.mq136.push(base.mq136[k]);
+    out.mq4.push(base.mq4[k]);
+  };
+  const pushInc = (k: number) => {
+    out.ts.push(incoming.ts[k]);
+    out.mq137.push(incoming.mq137[k]);
+    out.mq136.push(incoming.mq136[k]);
+    out.mq4.push(incoming.mq4[k]);
+  };
+  let a = 0;
+  let b = 0;
+  while (a < base.ts.length || b < m) {
+    if (b >= m) { pushBase(a++); continue; }
+    const incTs = incoming.ts[order[b]];
+    if (a >= base.ts.length || incTs < base.ts[a]) {
+      pushInc(order[b++]);
+    } else if (incTs === base.ts[a]) {
+      a++; // ditimpa incoming
+    } else {
+      pushBase(a++);
+    }
+  }
+  // Buang duplikat ts di dalam incoming sendiri (yang terakhir menang).
+  for (let k = out.ts.length - 1; k > 0; k--) {
+    if (out.ts[k] === out.ts[k - 1]) {
+      for (const arr of [out.ts, out.mq137, out.mq136, out.mq4] as unknown[][]) {
+        arr.splice(k - 1, 1);
+      }
+    }
+  }
+  return out;
+}
+
+function lowerBound(ts: number[], x: number): number {
+  let lo = 0;
+  let hi = ts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (ts[mid] < x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Ambil baris dengan fromMs ≤ ts ≤ toMs. */
+export function trimBuffer(buf: SeriesBuffer, fromMs: number, toMs: number): SeriesBuffer {
+  const lo = lowerBound(buf.ts, fromMs);
+  const hi = lowerBound(buf.ts, toMs + 1);
+  if (lo === 0 && hi === buf.ts.length) return buf;
+  return {
+    ts: buf.ts.slice(lo, hi),
+    mq137: buf.mq137.slice(lo, hi),
+    mq136: buf.mq136.slice(lo, hi),
+    mq4: buf.mq4.slice(lo, hi),
+  };
+}
+
+/** Sisipkan baris null di prev.ts + 1 bila jarak melebihi gapMs. */
+export function insertGaps(rows: ChartRow[], gapMs: number = GAP_MS): ChartRow[] {
+  const out: ChartRow[] = [];
+  for (let k = 0; k < rows.length; k++) {
+    if (k > 0 && rows[k].ts - rows[k - 1].ts > gapMs) {
+      out.push({ ts: rows[k - 1].ts + 1, mq137: null, mq136: null, mq4: null });
+    }
+    out.push(rows[k]);
+  }
+  return out;
+}
+
+/**
+ * M4: per kolom (sejajar epoch) simpan baris pertama, terakhir, serta
+ * min/max tiap sensor, plus baris penanda gap (semua null).
+ */
+export function decimate(rows: ChartRow[], binMs: number): ChartRow[] {
+  const out: ChartRow[] = [];
+  let keep: number[] = [];
+  let col = NaN;
+  const minV = [0, 0, 0];
+  const maxV = [0, 0, 0];
+  const minI = [-1, -1, -1];
+  const maxI = [-1, -1, -1];
+
+  const flush = () => {
+    if (keep.length === 0) return;
+    for (let s = 0; s < 3; s++) {
+      if (minI[s] >= 0) keep.push(minI[s], maxI[s]);
+    }
+    keep.sort((a, b) => a - b);
+    let prev = -1;
+    for (const idx of keep) {
+      if (idx !== prev) out.push(rows[idx]);
+      prev = idx;
+    }
+    keep = [];
+    minI.fill(-1);
+    maxI.fill(-1);
+  };
+
+  for (let idx = 0; idx < rows.length; idx++) {
+    const r = rows[idx];
+    const k = Math.floor(r.ts / binMs);
+    if (k !== col) {
+      flush();
+      col = k;
+      keep.push(idx); // baris pertama
+    }
+    let allNull = true;
+    for (let s = 0; s < 3; s++) {
+      const v = r[SENSORS[s]];
+      if (v === null) continue;
+      allNull = false;
+      if (minI[s] < 0 || v < minV[s]) { minV[s] = v; minI[s] = idx; }
+      if (maxI[s] < 0 || v > maxV[s]) { maxV[s] = v; maxI[s] = idx; }
+    }
+    if (allNull) keep.push(idx);
+    // baris terakhir kolom: diperbarui terus, dibuang bila kolom berganti
+    if (idx === rows.length - 1 || Math.floor(rows[idx + 1].ts / binMs) !== k) {
+      keep.push(idx);
+    }
+  }
+  flush();
+  return out;
+}
+
+export function binMsFor(rangeMs: number, plotWidthPx: number): number {
+  return Math.ceil(rangeMs / Math.max(plotWidthPx, 1) / STEP_MS) * STEP_MS;
+}
+
+/**
+ * Jalur cepat toChartRows untuk buffer besar: M4 langsung di kolom tanpa
+ * membuat objek baris untuk setiap titik. Hasilnya sama dengan
+ * decimate(insertGaps(rows)). Kunci i = baris nyata, i - 0,5 = baris gap
+ * yang disisipkan tepat sebelum baris i.
+ */
+function decimateBuffer(t: SeriesBuffer, binMs: number): ChartRow[] {
+  const cols = [t.mq137, t.mq136, t.mq4];
+  const out: ChartRow[] = [];
+  let keep: number[] = [];
+  let col = NaN;
+  const minV = [0, 0, 0];
+  const maxV = [0, 0, 0];
+  const minI = [-1, -1, -1];
+  const maxI = [-1, -1, -1];
+
+  const flush = () => {
+    for (let s = 0; s < 3; s++) {
+      if (minI[s] >= 0) keep.push(minI[s], maxI[s]);
+    }
+    keep.sort((a, b) => a - b);
+    let prev = -1;
+    for (const key of keep) {
+      if (key === prev) continue;
+      prev = key;
+      if (Number.isInteger(key)) {
+        out.push({ ts: t.ts[key], mq137: t.mq137[key], mq136: t.mq136[key], mq4: t.mq4[key] });
+      } else {
+        out.push({ ts: t.ts[key - 0.5] + 1, mq137: null, mq136: null, mq4: null });
+      }
+    }
+    keep = [];
+    minI.fill(-1);
+    maxI.fill(-1);
+  };
+  const enter = (ts: number, key: number) => {
+    const k = Math.floor(ts / binMs);
+    if (k !== col) {
+      if (keep.length) flush();
+      col = k;
+      keep.push(key); // pertama di kolom
+    }
+  };
+
+  const n = t.ts.length;
+  for (let i = 0; i < n; i++) {
+    const gapBefore = i > 0 && t.ts[i] - t.ts[i - 1] > GAP_MS;
+    if (gapBefore) {
+      enter(t.ts[i - 1] + 1, i - 0.5);
+      keep.push(i - 0.5); // penanda gap
+    }
+    enter(t.ts[i], i);
+    let allNull = true;
+    for (let s = 0; s < 3; s++) {
+      const v = cols[s][i];
+      if (v === null) continue;
+      allNull = false;
+      if (minI[s] < 0 || v < minV[s]) { minV[s] = v; minI[s] = i; }
+      if (maxI[s] < 0 || v > maxV[s]) { maxV[s] = v; maxI[s] = i; }
+    }
+    if (allNull) keep.push(i);
+    // baris terakhir kolom; baris berikutnya bisa berupa gap sintetis (ts + 1)
+    const nextTs =
+      i === n - 1 ? NaN : t.ts[i + 1] - t.ts[i] > GAP_MS ? t.ts[i] + 1 : t.ts[i + 1];
+    if (i === n - 1 || Math.floor(nextTs / binMs) !== col) keep.push(i);
+  }
+  if (keep.length) flush();
+  return out;
+}
+
+/** = decimate(insertGaps(trimBuffer(...))); decimation dilewati bila baris ≤ 2 × lebar plot. */
+export function toChartRows(
+  buf: SeriesBuffer,
+  window: { fromMs: number; toMs: number; plotWidthPx: number },
+): ChartRow[] {
+  const t = trimBuffer(buf, window.fromMs, window.toMs);
+  const n = t.ts.length;
+  if (n > 2 * window.plotWidthPx) {
+    const binMs = binMsFor(window.toMs - window.fromMs, window.plotWidthPx);
+    return decimateBuffer(t, binMs);
+  }
+  const rows: ChartRow[] = new Array(n);
+  for (let k = 0; k < n; k++) {
+    rows[k] = { ts: t.ts[k], mq137: t.mq137[k], mq136: t.mq136[k], mq4: t.mq4[k] };
+  }
+  return insertGaps(rows);
+}
+
+/** ≤ 15 menit → HH:mm:ss, selain itu HH:mm (tanpa " WIB"). */
+export function formatAxisTick(ts: number, rangeMs: number): string {
+  return formatWibTime(new Date(ts), { seconds: rangeMs <= 15 * 60_000, label: false });
+}
+
+/** Contoh: "10:15:30.5 WIB". */
+export function formatTooltipLabel(ts: number): string {
+  return formatWibTime(new Date(ts), { fraction: true });
+}

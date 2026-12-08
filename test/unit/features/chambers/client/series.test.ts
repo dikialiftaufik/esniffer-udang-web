@@ -1,0 +1,171 @@
+/**
+ * Pengujian buffer kolom 0,5 dtk dan decimation M4 untuk grafik sensor.
+ */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  binMsFor,
+  decimate,
+  decodeColumns,
+  formatAxisTick,
+  formatTooltipLabel,
+  insertGaps,
+  mergeBuffers,
+  tickToBuffer,
+  toChartRows,
+  type ChartRow,
+  type SeriesBuffer,
+} from "../../../../../src/features/chambers/client/series.ts";
+import type { StreamTick } from "../../../../../src/features/chambers/hooks/useChamberStream.ts";
+
+const row = (ts: number, v: number | null = 1): ChartRow => ({
+  ts,
+  mq137: v,
+  mq136: v,
+  mq4: v,
+});
+
+function bufOf(pairs: [number, number | null][]): SeriesBuffer {
+  return {
+    ts: pairs.map(([t]) => t),
+    mq137: pairs.map(([, v]) => v),
+    mq136: pairs.map(([, v]) => v),
+    mq4: pairs.map(([, v]) => v),
+  };
+}
+
+function bufFromRows(rows: ChartRow[]): SeriesBuffer {
+  return {
+    ts: rows.map((r) => r.ts),
+    mq137: rows.map((r) => r.mq137),
+    mq136: rows.map((r) => r.mq136),
+    mq4: rows.map((r) => r.mq4),
+  };
+}
+
+function fakeTick(measuredAt: string, v: number): StreamTick {
+  const cell = (value: number) => ({ value, unit: "raw", quality: "OK" });
+  return {
+    historySequence: "1",
+    device: { id: "d", mqttDeviceId: "m", name: "n" },
+    measuredAt,
+    receivedAt: measuredAt,
+    measurementTimeQuality: "SYNCED",
+    values: {
+      temperatureC: cell(0),
+      humidityPercent: cell(0),
+      mq137Raw: cell(v),
+      mq136Raw: cell(v),
+      mq4Raw: cell(v),
+    },
+  };
+}
+
+test("decodeColumns: indeks bin menjadi ts epoch ms, null tetap null", () => {
+  const buf = decodeColumns({
+    startMs: 1_000_000,
+    stepMs: 500,
+    i: [0, 3],
+    mq137Raw: [10, null],
+    mq136Raw: [1, 2],
+    mq4Raw: [3, 4],
+  });
+  assert.deepEqual(buf.ts, [1_000_000, 1_001_500]);
+  assert.deepEqual(buf.mq137, [10, null]);
+});
+
+test("tickToBuffer: measuredAt .487 disnap ke bin .000", () => {
+  const buf = tickToBuffer(fakeTick("2026-12-08T03:15:30.487Z", 7));
+  assert.deepEqual(buf.ts, [Date.parse("2026-12-08T03:15:30.000Z")]);
+});
+
+test("tickToBuffer: tanggal tak valid menghasilkan buffer kosong", () => {
+  assert.deepEqual(tickToBuffer(fakeTick("bukan-tanggal", 7)).ts, []);
+});
+
+test("mergeBuffers: ts sama ditimpa incoming, tidak ganda, urut naik", () => {
+  const out = mergeBuffers(
+    bufOf([[0, 1], [500, 1]]),
+    bufOf([[500, 9], [1500, 2], [1000, 3]]),
+  );
+  assert.deepEqual(out.ts, [0, 500, 1000, 1500]);
+  assert.deepEqual(out.mq137, [1, 9, 3, 2]);
+});
+
+test("mergeBuffers: jalur cepat menambah di ujung", () => {
+  const out = mergeBuffers(bufOf([[0, 1]]), bufOf([[500, 2], [1000, 3]]));
+  assert.deepEqual(out.ts, [0, 500, 1000]);
+  assert.deepEqual(out.mq4, [1, 2, 3]);
+});
+
+test("insertGaps jitter: jarak 1,5 dtk tidak memutus garis", () => {
+  assert.equal(insertGaps([row(0), row(1500), row(2000)]).length, 3);
+});
+
+test("insertGaps offline: jarak 10 dtk menyisipkan satu baris null", () => {
+  const out = insertGaps([row(0), row(10_000)]);
+  assert.equal(out.length, 3);
+  assert.equal(out[1].mq137, null);
+  assert.equal(out[1].ts, 1);
+});
+
+test("decimate spike: satu lonjakan di antara 120 pembacaan tetap ada", () => {
+  const rows = Array.from({ length: 120 }, (_, n) =>
+    row(n * 500, n === 57 ? 4000 : 100),
+  );
+  const out = decimate(rows, 60_000);
+  assert.ok(out.some((r) => r.mq137 === 4000));
+  assert.ok(out.length <= 12); // satu kolom: first, last, min/max × 3 sensor
+});
+
+test("decimate mempertahankan baris null penanda gap", () => {
+  const out = decimate(
+    insertGaps([row(0), row(500), row(30_000), row(30_500)]),
+    60_000,
+  );
+  assert.ok(out.some((r) => r.mq137 === null));
+});
+
+test("decimate stabil saat jendela bergeser 0,5 dtk: kolom yang sama menghasilkan baris yang sama", () => {
+  const rows = Array.from({ length: 2000 }, (_, n) =>
+    row(n * 500, Math.sin(n) * 100),
+  );
+  const a = toChartRows(bufFromRows(rows), {
+    fromMs: 0,
+    toMs: 999_500,
+    plotWidthPx: 100,
+  });
+  const b = toChartRows(bufFromRows(rows), {
+    fromMs: 500,
+    toMs: 1_000_000,
+    plotWidthPx: 100,
+  });
+  const mid = (xs: ChartRow[]) =>
+    xs.filter((r) => r.ts >= 100_000 && r.ts < 900_000);
+  assert.deepEqual(mid(a), mid(b));
+});
+
+test("toChartRows tanpa decimation bila baris ≤ 2 × lebar plot", () => {
+  const rows = Array.from({ length: 60 }, (_, n) => row(n * 500));
+  assert.equal(
+    toChartRows(bufFromRows(rows), {
+      fromMs: 0,
+      toMs: 30_000,
+      plotWidthPx: 800,
+    }).length,
+    60,
+  );
+});
+
+test("binMsFor: 24 jam di 1440 px → 60 dtk; 30 dtk di 800 px → 500 ms", () => {
+  assert.equal(binMsFor(86_400_000, 1440), 60_000);
+  assert.equal(binMsFor(30_000, 800), 500);
+});
+
+test("formatTooltipLabel & formatAxisTick", () => {
+  const ts = Date.parse("2026-12-08T03:15:30.500Z");
+  assert.equal(formatTooltipLabel(ts), "10:15:30.5 WIB");
+  assert.equal(formatAxisTick(ts, 15 * 60_000), "10:15:30");
+  assert.equal(formatAxisTick(ts, 3_600_000), "10:15");
+});
