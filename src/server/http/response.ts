@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { logger } from "../logging/logger.ts";
 import { nowMs } from "../runtime/clock.ts";
 import { HttpError } from "./errors.ts";
@@ -77,6 +79,36 @@ export function jsonResponse<T>(
     status,
     headers,
   });
+}
+
+const gzipAsync = promisify(gzip);
+/** Body lebih kecil dari ini tidak sepadan dikompres. */
+const GZIP_MIN_BYTES = 1024;
+
+/**
+ * Seperti jsonResponse, tetapi body dikompres gzip bila klien mengirim
+ * `Accept-Encoding: gzip` dan body > ~1 KB. Hanya untuk respons besar tanpa
+ * rahasia (mis. series format=columns 24 jam ±4,6 MB): `next start` tidak
+ * mengompres route handler dan nginx sengaja tanpa gzip (risiko BREACH, SSE).
+ */
+export async function gzipJsonResponse<T>(
+  request: Request,
+  data: T,
+  meta?: Record<string, unknown>,
+): Promise<Response> {
+  const plain = jsonResponse(data, meta);
+  const accepts = /\bgzip\b/i.test(request.headers.get("accept-encoding") ?? "");
+  if (!accepts) return plain;
+  const json = Buffer.from(await plain.arrayBuffer());
+  if (json.length <= GZIP_MIN_BYTES) {
+    return new Response(new Uint8Array(json), { status: plain.status, headers: plain.headers });
+  }
+  const body = await gzipAsync(json, { level: 6 });
+  const headers = new Headers(plain.headers);
+  headers.set("Content-Encoding", "gzip");
+  headers.append("Vary", "Accept-Encoding");
+  headers.set("Content-Length", String(body.length));
+  return new Response(new Uint8Array(body), { status: plain.status, headers });
 }
 
 /**

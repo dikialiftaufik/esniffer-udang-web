@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import { after, before, describe, it } from "node:test";
 import { GET as getExportHandler } from "../../../src/app/api/v1/chambers/[chamberId]/export/route.ts";
 import { GET as getHistoryHandler } from "../../../src/app/api/v1/chambers/[chamberId]/history/route.ts";
@@ -370,6 +371,46 @@ describe("HTTP API v1: Time-Bucket Series & Safe CSV Export Tests", () => {
     assert.strictEqual(tooLong.status, 422);
     const body = await tooLong.json();
     assert.ok(body.error.message.includes("maximum limit of 172800 buckets"));
+  });
+
+  it("5b. format=columns dikompres gzip bila klien menerima gzip, JSON polos bila tidak", async () => {
+    const t = new Date("2026-09-21T03:00:00.000Z");
+    for (let k = 0; k < 120; k++) {
+      await seedReadingAt(new Date(t.getTime() + k * 500 + 100), 1000 + k);
+    }
+    const query = new URLSearchParams({
+      from: t.toISOString(),
+      to: new Date(t.getTime() + 60_000).toISOString(),
+      bucket: "500ms",
+      format: "columns",
+      metrics: "mq137Raw,mq136Raw,mq4Raw",
+    });
+    const call = (headers: Record<string, string>) =>
+      getSeriesHandler(
+        new Request(
+          `http://localhost:3000/api/v1/chambers/${chamberCode}/series?${query}`,
+          { method: "GET", headers: { Cookie: adminCookie, ...headers } },
+        ),
+        { params: Promise.resolve({ chamberId: chamberCode }) },
+      );
+
+    const plain = await call({});
+    assert.strictEqual(plain.status, 200);
+    assert.strictEqual(plain.headers.get("content-encoding"), null);
+    const plainBody = await plain.json();
+    assert.strictEqual(plainBody.data.i.length, 120);
+    assert.deepStrictEqual(plainBody.data.mq137Raw.slice(0, 2), [1000, 1001]);
+
+    const zipped = await call({ "Accept-Encoding": "gzip, deflate, br" });
+    assert.strictEqual(zipped.status, 200);
+    assert.strictEqual(zipped.headers.get("content-encoding"), "gzip");
+    assert.ok(zipped.headers.get("vary")?.includes("Accept-Encoding"));
+    assert.ok(zipped.headers.get("x-server-time"));
+    assert.strictEqual(zipped.headers.get("cache-control"), "no-store, private");
+    const raw = Buffer.from(await zipped.arrayBuffer());
+    assert.strictEqual(Number(zipped.headers.get("content-length")), raw.length);
+    const unzipped = JSON.parse(gunzipSync(raw).toString("utf8"));
+    assert.deepStrictEqual(unzipped, plainBody);
   });
 
   it("6. format objek tetap dibatasi 1000 bucket untuk bucket 500ms", async () => {

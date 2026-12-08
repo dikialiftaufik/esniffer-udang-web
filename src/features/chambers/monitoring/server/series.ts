@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { notFound, validationError } from "../../../../server/http/errors.ts";
-import { jsonResponse } from "../../../../server/http/response.ts";
+import { gzipJsonResponse, jsonResponse } from "../../../../server/http/response.ts";
 import { parseIsoDate, validateTimeRange } from "../../../../server/http/validation.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
@@ -203,7 +203,8 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
           : null;
       });
     }
-    return jsonResponse(columns, {
+    // 24 jam ≈ 4,6 MB JSON: kompres gzip (format objek tetap polos).
+    return gzipJsonResponse(request, columns, {
       chamber: { id: chamber.id, code: chamber.code, name: chamber.name },
       bucket: chosenBucketKey,
       bucketMs: stepMs,
