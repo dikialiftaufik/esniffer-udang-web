@@ -169,3 +169,42 @@ test("formatTooltipLabel & formatAxisTick", () => {
   assert.equal(formatAxisTick(ts, 15 * 60_000), "10:15:30");
   assert.equal(formatAxisTick(ts, 3_600_000), "10:15");
 });
+
+function gappyRows(): ChartRow[] {
+  const rows: ChartRow[] = [];
+  let t = 0;
+  for (let k = 0; k < 6000; k++) {
+    t += k % 700 === 0 ? 5000 + (k % 3) * 20_000 : 500;
+    const nullRow = k % 331 === 0;
+    rows.push({
+      ts: t,
+      mq137: nullRow ? null : Math.sin(k) * 100,
+      mq136: nullRow ? null : k % 7,
+      mq4: nullRow ? null : k % 5,
+    });
+  }
+  return rows;
+}
+
+test("toChartRows setara decimate(insertGaps) pada data bergap dan baris null", () => {
+  const rows = gappyRows();
+  const toMs = rows[rows.length - 1].ts;
+  const w = { fromMs: 0, toMs, plotWidthPx: 100 };
+  assert.ok(rows.length > 2 * w.plotWidthPx);
+  assert.deepEqual(
+    toChartRows(bufFromRows(rows), w),
+    decimate(insertGaps(rows), binMsFor(toMs, 100)),
+  );
+});
+
+test("toChartRows mempertahankan penanda gap saat decimation berlaku", () => {
+  const rows = Array.from({ length: 400 }, (_, n) => row(n * 500 + (n >= 200 ? 100_000 : 0)));
+  const out = toChartRows(bufFromRows(rows), {
+    fromMs: 0,
+    toMs: 400_000,
+    plotWidthPx: 50,
+  });
+  assert.ok(rows.length > 100);
+  assert.ok(out.length < rows.length);
+  assert.ok(out.some((r) => r.mq137 === null && r.ts === 199 * 500 + 1));
+});

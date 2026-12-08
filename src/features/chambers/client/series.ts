@@ -37,8 +37,6 @@ export interface ChartRow {
 
 export const EMPTY_BUFFER: SeriesBuffer = { ts: [], mq137: [], mq136: [], mq4: [] };
 
-const SENSORS = ["mq137", "mq136", "mq4"] as const;
-
 export function decodeColumns(dto: SeriesColumnsDto): SeriesBuffer {
   const n = dto.i.length;
   const ts = new Array<number>(n);
@@ -169,71 +167,13 @@ export function insertGaps(rows: ChartRow[], gapMs: number = GAP_MS): ChartRow[]
 }
 
 /**
- * M4: per kolom (sejajar epoch) simpan baris pertama, terakhir, serta
- * min/max tiap sensor, plus baris penanda gap (semua null).
+ * Inti M4 (satu-satunya): per kolom (sejajar epoch) simpan baris pertama,
+ * terakhir, min/max tiap sensor, plus baris penanda gap (semua null).
+ * Bekerja langsung di kolom tanpa membuat objek per titik. Bila `withGaps`,
+ * baris gap disisipkan inline seperti insertGaps. Kunci i = baris nyata,
+ * i - 0,5 = baris gap sintetis tepat sebelum baris i.
  */
-export function decimate(rows: ChartRow[], binMs: number): ChartRow[] {
-  const out: ChartRow[] = [];
-  let keep: number[] = [];
-  let col = NaN;
-  const minV = [0, 0, 0];
-  const maxV = [0, 0, 0];
-  const minI = [-1, -1, -1];
-  const maxI = [-1, -1, -1];
-
-  const flush = () => {
-    if (keep.length === 0) return;
-    for (let s = 0; s < 3; s++) {
-      if (minI[s] >= 0) keep.push(minI[s], maxI[s]);
-    }
-    keep.sort((a, b) => a - b);
-    let prev = -1;
-    for (const idx of keep) {
-      if (idx !== prev) out.push(rows[idx]);
-      prev = idx;
-    }
-    keep = [];
-    minI.fill(-1);
-    maxI.fill(-1);
-  };
-
-  for (let idx = 0; idx < rows.length; idx++) {
-    const r = rows[idx];
-    const k = Math.floor(r.ts / binMs);
-    if (k !== col) {
-      flush();
-      col = k;
-      keep.push(idx); // baris pertama
-    }
-    let allNull = true;
-    for (let s = 0; s < 3; s++) {
-      const v = r[SENSORS[s]];
-      if (v === null) continue;
-      allNull = false;
-      if (minI[s] < 0 || v < minV[s]) { minV[s] = v; minI[s] = idx; }
-      if (maxI[s] < 0 || v > maxV[s]) { maxV[s] = v; maxI[s] = idx; }
-    }
-    if (allNull) keep.push(idx);
-    // baris terakhir kolom: diperbarui terus, dibuang bila kolom berganti
-    if (idx === rows.length - 1 || Math.floor(rows[idx + 1].ts / binMs) !== k) {
-      keep.push(idx);
-    }
-  }
-  flush();
-  return out;
-}
-
-export function binMsFor(rangeMs: number, plotWidthPx: number): number {
-  return Math.ceil(rangeMs / Math.max(plotWidthPx, 1) / STEP_MS) * STEP_MS;
-}
-
-/**
- * Jalur cepat toChartRows untuk buffer besar: M4 langsung di kolom tanpa
- * membuat objek baris untuk setiap titik. Hasilnya sama dengan
- * decimate(insertGaps(rows)). Kunci i = baris nyata, i - 0,5 = baris gap
- * yang disisipkan tepat sebelum baris i.
- */
-function decimateBuffer(t: SeriesBuffer, binMs: number): ChartRow[] {
+function m4(t: SeriesBuffer, binMs: number, withGaps: boolean): ChartRow[] {
   const cols = [t.mq137, t.mq136, t.mq4];
   const out: ChartRow[] = [];
   let keep: number[] = [];
@@ -270,10 +210,9 @@ function decimateBuffer(t: SeriesBuffer, binMs: number): ChartRow[] {
       keep.push(key); // pertama di kolom
     }
   };
-
   const n = t.ts.length;
+  let gapBefore = false;
   for (let i = 0; i < n; i++) {
-    const gapBefore = i > 0 && t.ts[i] - t.ts[i - 1] > GAP_MS;
     if (gapBefore) {
       enter(t.ts[i - 1] + 1, i - 0.5);
       keep.push(i - 0.5); // penanda gap
@@ -289,15 +228,36 @@ function decimateBuffer(t: SeriesBuffer, binMs: number): ChartRow[] {
     }
     if (allNull) keep.push(i);
     // baris terakhir kolom; baris berikutnya bisa berupa gap sintetis (ts + 1)
-    const nextTs =
-      i === n - 1 ? NaN : t.ts[i + 1] - t.ts[i] > GAP_MS ? t.ts[i] + 1 : t.ts[i + 1];
+    gapBefore = withGaps && i + 1 < n && t.ts[i + 1] - t.ts[i] > GAP_MS;
+    const nextTs = i === n - 1 ? NaN : gapBefore ? t.ts[i] + 1 : t.ts[i + 1];
     if (i === n - 1 || Math.floor(nextTs / binMs) !== col) keep.push(i);
   }
   if (keep.length) flush();
   return out;
 }
 
-/** = decimate(insertGaps(trimBuffer(...))); decimation dilewati bila baris ≤ 2 × lebar plot. */
+/** M4 atas baris yang sudah (atau tidak perlu) berisi penanda gap. */
+export function decimate(rows: ChartRow[], binMs: number): ChartRow[] {
+  return m4(
+    {
+      ts: rows.map((r) => r.ts),
+      mq137: rows.map((r) => r.mq137),
+      mq136: rows.map((r) => r.mq136),
+      mq4: rows.map((r) => r.mq4),
+    },
+    binMs,
+    false,
+  );
+}
+
+export function binMsFor(rangeMs: number, plotWidthPx: number): number {
+  return Math.ceil(rangeMs / Math.max(plotWidthPx, 1) / STEP_MS) * STEP_MS;
+}
+
+/**
+ * Trim ke jendela, sisipkan gap, lalu M4 per piksel. Decimation dilewati
+ * bila baris ≤ 2 × lebar plot; hasilnya setara decimate(insertGaps(rows)).
+ */
 export function toChartRows(
   buf: SeriesBuffer,
   window: { fromMs: number; toMs: number; plotWidthPx: number },
@@ -306,7 +266,7 @@ export function toChartRows(
   const n = t.ts.length;
   if (n > 2 * window.plotWidthPx) {
     const binMs = binMsFor(window.toMs - window.fromMs, window.plotWidthPx);
-    return decimateBuffer(t, binMs);
+    return m4(t, binMs, true);
   }
   const rows: ChartRow[] = new Array(n);
   for (let k = 0; k < n; k++) {
