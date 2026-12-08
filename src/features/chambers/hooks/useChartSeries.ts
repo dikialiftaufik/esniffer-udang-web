@@ -20,6 +20,8 @@ import type { StreamTick } from "./useChamberStream";
 const INCREMENTAL_INTERVAL_MS = 10_000;
 /** Tumpang tindih fetch inkremental agar baris yang terlambat masuk tertimpa. */
 const OVERLAP_MS = 5000;
+/** Batas atas trim: tick dari jam perangkat yang sedikit di depan tetap ikut. */
+const FUTURE_SLACK_MS = 60_000;
 
 interface UseChartSeriesArgs {
   chamberId: string;
@@ -109,9 +111,10 @@ export function useChartSeries({
       }
       setIsLoading(true);
       setError(null);
-      const fromMs =
-        pinnedFrom !== null ? Date.parse(pinnedFrom) : serverNowMs() - rangeMs;
-      const toMs = pinnedTo !== null ? Date.parse(pinnedTo) : serverNowMs();
+      // Satu bacaan jam: dua panggilan bisa berselisih 1 ms → > 172.800 bin (422).
+      const now = serverNowMs();
+      const fromMs = pinnedFrom !== null ? Date.parse(pinnedFrom) : now - rangeMs;
+      const toMs = pinnedTo !== null ? Date.parse(pinnedTo) : now;
       try {
         const next = await fetchColumns(fromMs, toMs, controller.signal);
         if (controller.signal.aborted || gen !== fullGenRef.current) return;
@@ -153,18 +156,23 @@ export function useChartSeries({
     const now = serverNowMs();
     const range = rangeMsRef.current;
     const contiguous = contiguousUntilRef.current;
-    const fromMs = contiguous === null ? now - range : contiguous - OVERLAP_MS;
+    // Dijepit ke jendela: setelah tidur panjang jangan minta > rentang (422).
+    const fromMs = Math.max(
+      contiguous === null ? -Infinity : contiguous - OVERLAP_MS,
+      now - range,
+    );
     try {
       const incoming = await fetchColumns(fromMs, now, controller.signal);
       // Muat penuh baru dimulai setelah request ini → hasilnya usang.
       if (controller.signal.aborted || gen !== fullGenRef.current) return;
       contiguousUntilRef.current = now;
-      // Batas atas Infinity: tick berstempel sedikit di depan jam server tetap ikut.
+      setError(null); // galat muat penuh sebelumnya sudah terpulihkan
+      const t = serverNowMs();
       setBuffer((prev) =>
         trimBuffer(
           mergeBuffers(prev, incoming),
-          serverNowMs() - rangeMsRef.current,
-          Infinity,
+          t - rangeMsRef.current,
+          t + FUTURE_SLACK_MS,
         ),
       );
     } catch {
@@ -216,7 +224,11 @@ export function useChartSeries({
     if (incoming.ts.length === 0) return;
     const now = serverNowMs();
     setBuffer((prev) =>
-      trimBuffer(mergeBuffers(prev, incoming), now - rangeMsRef.current, Infinity),
+      trimBuffer(
+        mergeBuffers(prev, incoming),
+        now - rangeMsRef.current,
+        now + FUTURE_SLACK_MS,
+      ),
     );
   }, [streamTick]);
 
