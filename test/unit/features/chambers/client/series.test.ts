@@ -208,3 +208,44 @@ test("toChartRows mempertahankan penanda gap saat decimation berlaku", () => {
   assert.ok(out.length < rows.length);
   assert.ok(out.some((r) => r.mq137 === null && r.ts === 199 * 500 + 1));
 });
+
+test("toChartRows: 172.800 baris semua-null di 1400 px diringkas ≤ 1 baris per kolom, garis tetap putus", () => {
+  const n = 172_800;
+  const nulls: SeriesBuffer = {
+    ts: Array.from({ length: n }, (_, k) => k * 500),
+    mq137: new Array(n).fill(null),
+    mq136: new Array(n).fill(null),
+    mq4: new Array(n).fill(null),
+  };
+  const out = toChartRows(nulls, { fromMs: 0, toMs: n * 500, plotWidthPx: 1400 });
+  assert.ok(out.length <= 1400 + 4, `panjang ${out.length}`);
+  assert.ok(out.some((r) => r.mq137 === null && r.mq136 === null && r.mq4 === null));
+});
+
+test("decimate: kolom campuran dengan deret semua-null tetap menyimpan satu null + first/last/min/max nilai nyata", () => {
+  const vals: (number | null)[] = [5, 9, 1, 7, null, null, null, null, null, null, 3, 8, 2];
+  const rows = vals.map((v, k) => row(k * 500, v));
+  const out = decimate(rows, 100_000);
+  const nulls = out.filter((r) => r.mq137 === null);
+  assert.equal(nulls.length, 1);
+  const kept = out.filter((r) => r.mq137 !== null).map((r) => r.mq137);
+  for (const v of [5, 9, 1, 2]) assert.ok(kept.includes(v), `nilai ${v} hilang`);
+  assert.deepEqual(
+    toChartRows(bufFromRows(rows), { fromMs: 0, toMs: 100_000, plotWidthPx: 2 }),
+    out,
+  );
+});
+
+test("toChartRows menyimpan pembacaan nyata terakhir sebelum gap", () => {
+  // satu kolom 200 dtk; 6 bukan first/last/min/max kolom, tapi terakhir sebelum gap
+  const vals = [5, 9, 1, 7, 6];
+  const rows = [
+    ...vals.map((v, k) => row(k * 500, v)),
+    ...Array.from({ length: 10 }, (_, k) => row(50_000 + k * 500, 4)),
+  ];
+  const w = { fromMs: 0, toMs: 400_000, plotWidthPx: 2 };
+  const out = toChartRows(bufFromRows(rows), w);
+  assert.ok(out.some((r) => r.ts === 2000 && r.mq137 === 6));
+  assert.deepEqual(out, decimate(insertGaps(rows), binMsFor(400_000, 2)));
+});
+

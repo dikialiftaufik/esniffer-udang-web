@@ -172,6 +172,9 @@ export function insertGaps(rows: ChartRow[], gapMs: number = GAP_MS): ChartRow[]
  * Bekerja langsung di kolom tanpa membuat objek per titik. Bila `withGaps`,
  * baris gap disisipkan inline seperti insertGaps. Kunci i = baris nyata,
  * i - 0,5 = baris gap sintetis tepat sebelum baris i.
+ * Baris nyata di tepi deret null (sebelum/sesudah gap atau baris semua-null)
+ * selalu disimpan, dan satu deret baris semua-null beruntun diringkas jadi
+ * satu baris null (garis tetap putus, tanpa ribuan baris null ke Recharts).
  */
 function m4(t: SeriesBuffer, binMs: number, withGaps: boolean): ChartRow[] {
   const cols = [t.mq137, t.mq136, t.mq4];
@@ -182,6 +185,9 @@ function m4(t: SeriesBuffer, binMs: number, withGaps: boolean): ChartRow[] {
   const maxV = [0, 0, 0];
   const minI = [-1, -1, -1];
   const maxI = [-1, -1, -1];
+  let lastOutNull = false;
+  const isNullRow = (i: number) =>
+    t.mq137[i] === null && t.mq136[i] === null && t.mq4[i] === null;
 
   const flush = () => {
     for (let s = 0; s < 3; s++) {
@@ -192,11 +198,14 @@ function m4(t: SeriesBuffer, binMs: number, withGaps: boolean): ChartRow[] {
     for (const key of keep) {
       if (key === prev) continue;
       prev = key;
-      if (Number.isInteger(key)) {
-        out.push({ ts: t.ts[key], mq137: t.mq137[key], mq136: t.mq136[key], mq4: t.mq4[key] });
-      } else {
-        out.push({ ts: t.ts[key - 0.5] + 1, mq137: null, mq136: null, mq4: null });
-      }
+      const r: ChartRow = Number.isInteger(key)
+        ? { ts: t.ts[key], mq137: t.mq137[key], mq136: t.mq136[key], mq4: t.mq4[key] }
+        : { ts: t.ts[key - 0.5] + 1, mq137: null, mq136: null, mq4: null };
+      const isNull = r.mq137 === null && r.mq136 === null && r.mq4 === null;
+      // satu baris null per deret null beruntun (lintas kolom)
+      if (isNull && lastOutNull) continue;
+      lastOutNull = isNull;
+      out.push(r);
     }
     keep = [];
     minI.fill(-1);
@@ -212,10 +221,12 @@ function m4(t: SeriesBuffer, binMs: number, withGaps: boolean): ChartRow[] {
   };
   const n = t.ts.length;
   let gapBefore = false;
+  let prevNull = false; // baris sebelumnya (nyata atau gap sintetis) semua null
   for (let i = 0; i < n; i++) {
     if (gapBefore) {
       enter(t.ts[i - 1] + 1, i - 0.5);
       keep.push(i - 0.5); // penanda gap
+      prevNull = true;
     }
     enter(t.ts[i], i);
     let allNull = true;
@@ -226,11 +237,15 @@ function m4(t: SeriesBuffer, binMs: number, withGaps: boolean): ChartRow[] {
       if (minI[s] < 0 || v < minV[s]) { minV[s] = v; minI[s] = i; }
       if (maxI[s] < 0 || v > maxV[s]) { maxV[s] = v; maxI[s] = i; }
     }
-    if (allNull) keep.push(i);
+    // null: cukup baris pertama deret; nyata: pertama sesudah deret null
+    if (allNull ? !prevNull : prevNull) keep.push(i);
+    prevNull = allNull;
     // baris terakhir kolom; baris berikutnya bisa berupa gap sintetis (ts + 1)
     gapBefore = withGaps && i + 1 < n && t.ts[i + 1] - t.ts[i] > GAP_MS;
     const nextTs = i === n - 1 ? NaN : gapBefore ? t.ts[i] + 1 : t.ts[i + 1];
-    if (i === n - 1 || Math.floor(nextTs / binMs) !== col) keep.push(i);
+    // akhir deret nyata (sebelum gap / baris semua-null) juga dianggap "terakhir"
+    const endsRun = !allNull && (gapBefore || (i + 1 < n && isNullRow(i + 1)));
+    if (i === n - 1 || endsRun || Math.floor(nextTs / binMs) !== col) keep.push(i);
   }
   if (keep.length) flush();
   return out;
@@ -284,3 +299,4 @@ export function formatAxisTick(ts: number, rangeMs: number): string {
 export function formatTooltipLabel(ts: number): string {
   return formatWibTime(new Date(ts), { fraction: true });
 }
+
