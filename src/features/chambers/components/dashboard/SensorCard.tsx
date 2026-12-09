@@ -96,7 +96,7 @@ export default function SensorCard({
   return (
     <li
       ref={cardRef}
-      className={`${meta.colorClass} relative flex min-w-0 cursor-pointer flex-col rounded-2xl border border-t-4 bg-[var(--t)] p-4 text-[var(--tx)] ${
+      className={`${meta.colorClass} relative flex min-w-0 cursor-pointer flex-col rounded-2xl border border-t-4 bg-[var(--t)] p-4 text-[var(--tx)] min-[1280px]:max-[1699px]:px-3 ${
         selected
           ? "border-[color:var(--c)] shadow-[0_0_0_2px_var(--c)]"
           : "border-[var(--bd)] hover:border-[color:var(--c)]"
@@ -118,21 +118,26 @@ export default function SensorCard({
         </span>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+      {/* Nilai dan badge satu baris (desain 1440/1920). Pada 5 kolom yang sempit
+          (1280–1699 px) ukuran dirapatkan; lebih sempit lagi badge turun ke baris berikutnya. */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 min-[1280px]:max-[1699px]:gap-x-1">
         <span className={`flex items-baseline gap-1 whitespace-nowrap ${view.isLastValid ? "opacity-60" : ""}`}>
-          <b className="text-[32px] max-[760px]:text-[28px] font-bold leading-[1.1] tracking-[-0.02em]">
+          <b className="text-[32px] font-bold leading-[1.1] tracking-[-0.02em] max-[760px]:text-[28px] min-[1280px]:max-[1699px]:text-[26px]">
             {formatNumber(locale, view.value, meta.decimals)}
           </b>
-          <i className="text-[15px] font-semibold not-italic text-[var(--tx2)]">{meta.unit}</i>
+          <i className="text-[15px] font-semibold not-italic text-[var(--tx2)] min-[1280px]:max-[1699px]:text-[13px]">
+            {meta.unit}
+          </i>
         </span>
         <div className="flex items-center gap-0.5">
           <span
-            className={`inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full pl-[7px] pr-2.5 text-xs font-bold leading-none ${TONE[badge.tone]}`}
+            data-badge=""
+            className={`inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full pl-[7px] pr-2.5 text-xs font-bold leading-none min-[1280px]:max-[1699px]:gap-1 min-[1280px]:max-[1699px]:pl-1.5 min-[1280px]:max-[1699px]:pr-2 min-[1280px]:max-[1699px]:text-[11px] ${TONE[badge.tone]}`}
           >
             <Icon name={badge.icon} size={15} />
             <span>{t(badge.labelKey)}</span>
           </span>
-          <div ref={rootRef} className="z-[2] -my-2 -mr-[11px] -ml-0.5">
+          <div ref={rootRef} className="z-[2] -my-2 -mr-[11px] -ml-0.5 min-[1280px]:max-[1699px]:-ml-2.5">
             <button
               ref={triggerRef}
               type="button"
