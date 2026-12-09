@@ -16,6 +16,10 @@ import ThemeToggle from "./ThemeToggle";
 /**
  * Navbar dashboard v2 (tinggi 72 px, radius 16, grid `1fr auto 1fr`): logo,
  * Ruang Deteksi + Batch, lalu bahasa, tema, lonceng, dan akun.
+ *
+ * Layar sempit: 768–1023 px tetap satu baris (nama bahasa disembunyikan, hanya
+ * bendera). Di bawah 768 px menu utama pindah ke baris kedua selebar header
+ * dan logo tinggal ikon (nama tetap di label tautan), semua target tetap 44 px.
  */
 export default function DashboardHeader() {
   const { t } = useI18n();
@@ -63,7 +67,7 @@ export default function DashboardHeader() {
 
   return (
     <>
-      <header className="box-border grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 rounded-2xl border border-[var(--bd)] bg-[var(--nav)] px-3 py-3 md:px-5 lg:h-[72px] lg:grid-cols-[1fr_auto_1fr] lg:py-0">
+      <header className="box-border grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--bd)] bg-[var(--nav)] px-3 py-2.5 md:h-[72px] md:grid-cols-[auto_1fr_auto] md:gap-x-4 md:px-5 md:py-0 lg:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"
           aria-label={t("nav.home")}
@@ -76,20 +80,20 @@ export default function DashboardHeader() {
             width={127}
             height={44}
             priority
-            className="v2-logo-light block h-11 w-auto"
+            className="v2-logo-light block h-11 w-auto max-sm:w-11 max-sm:object-cover max-sm:object-left"
           />
           <Image
             src="/logo-esniffer-v2-dark.png"
             alt=""
             width={127}
             height={44}
-            className="v2-logo-dark block h-11 w-auto"
+            className="v2-logo-dark block h-11 w-auto max-sm:w-11 max-sm:object-cover max-sm:object-left"
           />
         </Link>
 
         <nav
           aria-label={t("nav.mainMenu")}
-          className="order-last col-span-2 flex gap-1 lg:order-none lg:col-span-1"
+          className="order-last col-span-2 flex gap-1 border-t border-[var(--bd)] pt-2 md:order-none md:col-span-1 md:justify-self-center md:border-t-0 md:pt-0"
         >
           <ChamberMenu
             rooms={rooms}
@@ -106,7 +110,7 @@ export default function DashboardHeader() {
           </Link>
         </nav>
 
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="flex items-center justify-end gap-2 md:gap-2.5">
           <LanguageMenu />
           <ThemeToggle />
           <NotificationPanel />

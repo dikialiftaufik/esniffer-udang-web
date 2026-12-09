@@ -27,7 +27,7 @@ export default function LanguageMenu() {
         className="box-border inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--bd)] bg-[var(--nav)] px-3 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]"
       >
         <span className={`v2-flag v2-flag-${locale} h-5 w-7`} aria-hidden="true" />
-        <span className="hidden md:inline">{nameOf(locale)}</span>
+        <span className="hidden lg:inline">{nameOf(locale)}</span>
         <Icon
           name="chevronDown"
           size={16}
