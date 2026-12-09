@@ -101,7 +101,7 @@ export default function PanelHeader(props: PanelHeaderProps) {
           <b className="v2-mono text-sm font-bold">{formatClock(props.nowMs)} WIB</b>
           <span className="text-[13px] text-[var(--mu)]">{formatDay(locale, props.nowMs)}</span>
         </div>
-        <span role="status" className={`${CHIP} ${CHIP_TONE[chip.tone]}`}>
+        <span role="status" data-connection-chip={chip.tone} className={`${CHIP} ${CHIP_TONE[chip.tone]}`}>
           <span aria-hidden="true" className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[chip.tone]}`} />
           <span className="sr-only">{t("panel.connectionStatus")}:</span>
           {chip.text}

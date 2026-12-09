@@ -63,12 +63,33 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
 
   const bodyText = () => page.evaluate(() => document.body.textContent ?? "");
 
+  /** Chip koneksi di kepala panel: nada (on/off/neutral) dan teks terlihat tanpa label sr-only. */
+  async function connectionChip(): Promise<{ tone: string; text: string }> {
+    const el = await page.waitForSelector("[data-connection-chip]", { timeout: 15000 });
+    assert.ok(el, "Chip koneksi harus tampil");
+    return el.evaluate((node) => ({
+      tone: node.getAttribute("data-connection-chip") ?? "",
+      text: Array.from(node.childNodes)
+        .filter((child) => child.nodeType === Node.TEXT_NODE)
+        .map((child) => child.textContent ?? "")
+        .join("")
+        .trim(),
+    }));
+  }
+
   async function waitForText(text: string, timeout = 15000): Promise<void> {
-    await page.waitForFunction(
-      (expected) => (document.body.textContent ?? "").includes(expected),
-      { timeout },
-      text,
-    );
+    try {
+      await page.waitForFunction(
+        (expected) => (document.body.textContent ?? "").includes(expected),
+        { timeout },
+        text,
+      );
+    } catch (error) {
+      const seen = (await bodyText()).replace(/\s+/g, " ").slice(0, 400);
+      throw new Error(`Teks "${text}" tidak muncul di ${page.url()}; isi: ${seen}`, {
+        cause: error,
+      });
+    }
   }
 
   /** Buka dashboard chamber dan tunggu daftar kartu sensor v2. */
@@ -462,15 +483,32 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
   });
 
   it("3. Chamber online: chip Online, nilai suhu/kelembapan dari data nyata (format id)", async () => {
+    // Data segar (< 15 dtk) supaya chip hijau "Online", bukan "Online · tanpa data baru".
+    // Disegarkan lagi setelah halaman terbuka: memuat halaman bisa makan > 15 dtk saat CI lambat.
+    const refresh = () =>
+      prisma.sensorReading.updateMany({
+        where: { chamberId: chamber1Id },
+        data: { measuredAt: new Date() },
+      });
+    await refresh();
     await openChamber(chamber1Id);
     await waitForText("28,5");
+    await refresh();
+    await page
+      .waitForFunction(
+        () => document.querySelector("[data-connection-chip]")?.getAttribute("data-connection-chip") === "on",
+        { timeout: 12000 },
+      )
+      .catch(() => {});
+
+    const chip = await connectionChip();
+    assert.equal(chip.tone, "on", `Chip koneksi device 1 harus online (hijau); chip: "${chip.text}"`);
+    assert.match(chip.text, /^Online$/, `Chip harus tepat "Online", dapat: "${chip.text}"`);
 
     const text = await bodyText();
-    // Chip koneksi: "Online" (atau "Online · tanpa data baru" bila data > 15 dtk).
-    assert.ok(text.includes("Online"), "Status koneksi device 1 harus Online");
     assert.ok(
-      !text.includes("Offline · terakhir terlihat"),
-      "Chip koneksi device 1 tidak boleh Offline",
+      !text.includes("Perangkat offline sejak"),
+      "Chamber online tidak boleh menampilkan banner offline",
     );
     assert.ok(text.includes("°C"), "Suhu harus memiliki satuan °C");
     assert.ok(text.includes("62,0"), "Kelembapan harus bernilai 62,0");
@@ -493,6 +531,12 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
   it("5. Chamber offline: chip dan banner Offline dari data chamber itu sendiri", async () => {
     await openChamber(chamber2Id);
     await waitForText("Offline · terakhir terlihat");
+
+    // Chip milik chamber 2 sendiri: Offline, bukan Online sisa chamber 1.
+    const chip = await connectionChip();
+    assert.equal(chip.tone, "off", `Chip koneksi chamber 2 harus offline; chip: "${chip.text}"`);
+    assert.match(chip.text, /^Offline · terakhir terlihat/, `Chip chamber 2: "${chip.text}"`);
+    assert.doesNotMatch(chip.text, /Online/, "Chip chamber 2 tidak boleh Online");
 
     const text = await bodyText();
     assert.ok(
@@ -629,17 +673,23 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
       waitUntil: "domcontentloaded",
     });
+    // Bukan networkidle2: polling dan stream SSE membuat jaringan jarang diam 500 ms.
     await page.goto(`${BASE_URL}/chamber/${chamber2Id}`, {
-      waitUntil: "networkidle2",
+      waitUntil: "domcontentloaded",
     });
     await waitForText("Chamber Browser Beta");
+    await waitForText("Offline · terakhir terlihat");
     await new Promise((r) => setTimeout(r, 1500));
 
-    const text = await bodyText();
-    assert.ok(
-      text.includes("Offline · terakhir terlihat"),
-      "Chamber 2 harus menampilkan Offline, bukan Online dari Chamber 1",
+    const chip = await connectionChip();
+    assert.equal(
+      chip.tone,
+      "off",
+      `Chamber 2 harus menampilkan Offline, bukan Online dari Chamber 1; chip: "${chip.text}"`,
     );
+    assert.doesNotMatch(chip.text, /Online/, "Chip chamber 2 tidak boleh Online");
+
+    const text = await bodyText();
     assert.ok(
       !text.includes("Chamber Browser Alpha") && !text.includes("28,5"),
       "Navigasi cepat tidak boleh menampilkan data chamber lama",
