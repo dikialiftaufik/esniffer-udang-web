@@ -719,9 +719,9 @@ function CreateChamberDialog({
                       <button
                         type="button"
                         onClick={() => {
-                          const rand = Math.random()
-                            .toString(36)
-                            .substring(2, 10);
+                          // Kata sandi perangkat dari generator acak kriptografis.
+                          const bytes = crypto.getRandomValues(new Uint8Array(8));
+                          const rand = Array.from(bytes, (b) => (b % 36).toString(36)).join("");
                           setNewDevicePassword(`esp32_${rand}`);
                         }}
                         className="text-[10px] font-mono text-cyan-300 hover:text-cyan-200 underline cursor-pointer"
