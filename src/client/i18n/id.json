@@ -44,6 +44,7 @@
   "account.signOut": "Keluar",
 
   "page.title": "Dashboard",
+  "page.chamberFallback": "Chamber {id}",
   "page.subtitle": "{chamber} · {device}. Pilih kartu sensor untuk menampilkan grafiknya.",
   "page.noDevice": "Belum ada perangkat terpasang",
   "page.allChambers": "Semua chamber",

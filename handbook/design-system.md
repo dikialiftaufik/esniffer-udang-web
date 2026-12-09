@@ -4,7 +4,7 @@ Dokumentasi antarmuka yang diimplementasikan pada web monitoring dan pencatatan 
 
 | Metadata               | Keterangan                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------- |
-| Versi dokumen          | 1.0                                                                             |
+| Versi dokumen          | 1.1 (dashboard chamber v2: §4.3, §5.5, §11.3, §11.4, §11.8, §13)              |
 | Tanggal analisis       | 30 Oktober 2026                                                                 |
 | Basis kode             | Checkout lokal, commit `66ed478`                                                |
 | Status                 | Dokumentasi kondisi saat ini (_as implemented_)                                 |
@@ -117,13 +117,10 @@ esniffer-udang-web/
 │   ├── auth/AuthProvider.tsx       # State autentikasi dan akses API
 │   ├── layout/
 │   │   ├── Header.tsx
-│   │   ├── NotificationBell.tsx
-│   │   └── ExportPanel.tsx
-│   ├── charts/ChartPanel.tsx
+│   │   └── NotificationBell.tsx
+│   ├── (dashboard v2 → src/features/chambers/components/dashboard/, §11.3)
 │   ├── chambers/CreateChamberModal.tsx
 │   └── ui/
-│       ├── MetricCard.tsx
-│       ├── SensorCard.tsx
 │       ├── ConfirmDialog.tsx
 │       ├── SuccessNotice.tsx
 │       └── icons.tsx
@@ -191,6 +188,22 @@ Nilai tersebut adalah deklarasi yang sudah ada. Namun, tampilan aplikasi terutam
 | Component | Belum menjadi token CSS terpusat                               | Kelas `cardCls` di masing-masing halaman; warna `ConfirmDialog`       |
 
 Nama seperti _surface utama_, _teks sekunder_, dan _aksi pencatatan_ di bagian berikut adalah pemetaan dokumentasi. Jangan menganggap ada variabel seperti `--color-primary` atau `--button-bg` di implementasi sekarang.
+
+### 4.3 Token dashboard v2
+
+Dashboard chamber (`/chamber/[chamberId]`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/`, `/batches`, dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
+
+| Kelompok | Token | Pemakaian |
+| --- | --- | --- |
+| Surface | `--bg`, `--nav`, `--st`, `--hov`, `--menu`, `--inp` | Latar halaman, kartu/panel, tile statistik, hover, menu, input |
+| Teks dan garis | `--tx`, `--mu`, `--lab`, `--axis`, `--bd`, `--menubd` | Teks utama, teks redup, label, sumbu grafik, border |
+| Navigasi aktif | `--navon`, `--navontx` | Pilihan aktif, outline fokus |
+| Koneksi | `--onbg/--onbd/--ontx`, `--offbg/--offbd/--offtx` | Chip Online/Offline, banner offline |
+| Peringatan dan bahaya | `--wbg/--wtx/--wbd`, `--danger/--dangerbg` | Banner riwayat/CSV, galat, Hapus chamber |
+| Status kesegaran | `--fresh-*`, `--edible-*`, `--spoiled-*`, `--zone-*` | Badge dan bar tiga zona MQ-137 (§13.4) |
+| Sensor | `--c`, `--t`, `--tx2`, `--ic` per kelas `.c-mq137`, `.c-mq136`, `.c-mq4`, `.c-temp`, `.c-hum` | Garis grafik, latar kartu, teks satuan, ikon di atas warna sensor (§5.5) |
+
+**Tema.** Terang adalah bawaan; gelap aktif lewat atribut `<html data-v2-theme="dark">`. Skrip pra-paint tetap (`src/components/shell/dashboard/theme-boot.ts`, dipasang di `<head>` layout root) membaca `localStorage` kunci `esniffer.theme` sebelum lukisan pertama, sehingga pengguna tema gelap tidak melihat kilatan terang. `setTheme` menulis atribut yang sama. Bahasa (`id`/`en`) disimpan di kunci `esniffer.locale`; semua teks dashboard lewat `t()` dari `src/client/i18n/{id,en}.json`.
 
 ## 5. Color palette
 
@@ -260,19 +273,17 @@ Warna akhir surface transparan bergantung pada latar, orb, dan blur di belakangn
 
 ### 5.5 Warna seri sensor
 
-Satu warna per sensor (palet Okabe-Ito, aman buta warna), dipakai sama di garis grafik, dot kartu, legenda, dan label satuan. Sumber tunggal: `src/features/chambers/client/sensor-colors.ts`.
+Satu warna per sensor (palet Okabe-Ito, aman buta warna), dipakai sama di garis grafik, latar dan garis atas kartu, legenda, satuan, dan kolom tabel terpilih. Sumber tunggal: kelas `.c-*` di `src/app/(dashboard)/theme.css`; `SENSOR_CARDS[sensor].colorClass` (`src/features/chambers/client/sensor-cards.ts`) memilih kelasnya. Modul HEX lama `sensor-colors.ts` sudah dihapus bersama grafik lama.
 
-| Sensor                          | Garis grafik dan dot kartu          | Teks label/satuan (permukaan gelap) | Varian garis tema gelap |
-| ------------------------------- | ----------------------------------- | ----------------------------------- | ----------------------- |
-| MQ-137 / amonia (NH₃)           | `#D4579A` (Pink)                    | `#F0B0CE`                           | `#D985B3`               |
-| MQ-136 / hidrogen sulfida (H₂S) | `#B87500` (Orange)                  | `#FFC24D`                           | `#E69F00`               |
-| MQ-4 / metana (CH₄)             | `#00996F` (Bluish green)            | `#4FD1A8`                           | `#009E73`               |
-| DHT-22 / suhu                   | `#9A4300` (Vermilion) pada dot      | `#FF9A5C`                           | `#D55E00`               |
-| DHT-22 / kelembaban             | `#0072B2` (Blue) pada dot           | `#7CC0EE`                           | `#1F86C7`               |
+| Sensor | Kelas | `--c` terang | `--c` gelap | Teks satuan `--tx2` terang / gelap |
+| --- | --- | --- | --- | --- |
+| MQ-137 / amonia (NH₃) | `.c-mq137` | `#d4579a` | `#d985b3` | `#8f1f5c` / `#f0b0ce` |
+| MQ-136 / hidrogen sulfida (H₂S) | `.c-mq136` | `#b87500` | `#e69f00` | `#7a4b00` / `#ffc24d` |
+| MQ-4 / metana (CH₄) | `.c-mq4` | `#00996f` | `#009e73` | `#00644a` / `#4fd1a8` |
+| DHT22 / suhu | `.c-temp` | `#9a4300` | `#d55e00` | `#7a3500` / `#ff9a5c` |
+| DHT22 / kelembapan | `.c-hum` | `#0072b2` | `#1f86c7` | `#00548a` / `#7cc0ee` |
 
-Warna `line` hanya lolos ±3:1 terhadap surface gelap — batas komponen grafis, bukan batas teks. Karena itu teks kecil (legenda, satuan, label) memakai kolom “teks label/satuan” yang berjarak ≥4,5:1. Bila garis perlu kontras lebih tinggi di permukaan gelap, ganti ke `onDark` di modul warna (satu tempat). Warna sensor tidak dipakai untuk status; sensor bermasalah tetap memakai warna status (§14).
-
-**Konsistensi yang diperbaiki:** sebelumnya MQ-4 memakai violet pada grafik tetapi emerald pada satuan, dan tiap sensor memakai keluarga warna berbeda antar representasi. Sekarang satu warna per sensor untuk semua representasi.
+`--c` adalah warna komponen grafis (garis, border); teks kecil memakai `--tx2` agar kontras teks ≥ 4,5:1. Warna sensor tidak dipakai untuk status; status memakai token status dan selalu disertai teks (§13.4, §14).
 
 ## 6. Font dan typography
 
@@ -581,30 +592,32 @@ Padding umum tombol adalah `px-4 py-2`, radius 12px, ukuran teks 12–14px. Wiza
 
 State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _selected_ pada tab/navigation memiliki warna tersendiri dan tidak sama dengan state tekan tombol.
 
-### 11.3 MetricCard
+### 11.3 Kartu sensor dashboard v2
 
-**Sumber:** `src/features/chambers/components/MetricCard.tsx`.
+**Sumber:** `src/features/chambers/components/dashboard/{SensorCards,SensorCard,SensorInfoPopover}.tsx`, model murni `src/features/chambers/client/{sensor-cards,card-view}.ts`, data `src/features/chambers/hooks/useSensorCards.ts`.
 
-| Aspek   | Spesifikasi                                                                             |
-| ------- | --------------------------------------------------------------------------------------- |
-| Isi     | `title`, `value`, `unit`, `subtitle`, `quality`, badge tambahan opsional                |
-| Varian  | `isPrimary=true`: putih 10%, border putih 20%; sekunder: putih 5%, border putih 10%     |
-| Ukuran  | Padding 24px; radius 16px; nilai 36 → 48px                                              |
-| Angka   | Number diformat satu desimal                                                            |
-| Kosong  | `null`, `undefined`, atau string kosong menjadi `--`                                    |
-| Quality | OK tanpa badge; OUT_OF_RANGE amber “Range Warn”; SENSOR_ERROR/DISCONNECTED rose “Error” |
+| Aspek | Spesifikasi |
+| --- | --- |
+| Susunan | Lima kartu berurutan MQ-136, MQ-4, MQ-137, Kelembapan, Suhu; grid 5 kolom ≥ 1280 px, 3 kolom 760–1279 px, 2 kolom di bawahnya |
+| Isi | Foto sensor, nama, gas/subjudul, nilai terakhir pada jendela terpilih + satuan (`ADC`, `°C`, `% RH`), badge status + tombol info (popover rentang referensi), perubahan `↑/↓/— {nilai} / {rentang}`, bar tiga zona (MQ-137 saja), "Pada … WIB" bila jendela bukan live, tombol "Lihat grafik"/"Di grafik" |
+| Angka | Dihitung dari ringkasan rentang yang sama dengan tile panel (bukan nilai sesaat); pemisah desimal mengikuti bahasa (`28,5` / `28.5`); tanpa data `—`, bukan `0` |
+| Nilai + badge | Satu baris pada 1440 dan 1920 px; pada 5 kolom 1280–1699 px ukuran nilai, satuan, badge, dan jarak dirapatkan; lebih sempit badge turun ke baris berikutnya |
+| Pilih | Seluruh kartu dapat diklik (tombol "Lihat grafik" melebar dengan `::after`), `aria-pressed` menandai sensor di grafik; tombol info berada di atasnya dan tetap 44 px |
+| State | Memuat (`Memuat…`), tidak tersedia, galat + "Coba lagi", sensor error (nilai valid terakhir redup + waktunya) |
 
-Kartu suhu menggunakan varian primary; kelembaban memakai varian sekunder. Unit ditampilkan lebih kecil dengan warna cyan transparan.
+### 11.4 Panel grafik dashboard v2
 
-### 11.4 SensorCard
+**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
 
-**Sumber:** `src/features/chambers/components/SensorCard.tsx`.
+- Kepala: judul `{sensor} · {gas}`, baris jendela (`15 menit terakhir · {awal} – {akhir} WIB`), catatan mode (live + kerapatan data terukur, riwayat, atau offline), jam server WIB, chip koneksi, segmen Live/Riwayat dan Grafik/Tabel, pemilih rentang (listbox berkelompok Menit/Jam/Hari/Bulan).
+- Chip koneksi selalu teks + titik: `Online` (hijau), `Offline · terakhir terlihat … WIB` (merah), `Status perangkat tidak diketahui`/`Belum ada perangkat` (netral). Saat jendela live berhenti di data terakhir (data > 15 dtk, banner offline tampil) perangkat yang masih ONLINE ditulis netral `Online · tanpa data baru`, sehingga chip tidak bertentangan dengan banner.
+- Riwayat: "Mulai dari (WIB)" (`datetime-local`), Sebelumnya/Berikutnya satu rentang, "Kembali ke live". State (`range`, `sensor`, `view`, `mode`, `start`) disimpan di query URL; URL riwayat tanpa `start` yang sah ditulis ulang dengan jangkar setelah mount.
+- Tile: Terakhir, Terendah, Tertinggi, Rata-rata, Perubahan (%) dari jendela yang sama dengan kartu.
+- Teks yang bergantung pada jam (jam server, jendela live, "Pada … WIB") baru ditulis setelah hidrasi (`useHydrated`), supaya HTML server dan render pertama klien sama.
 
-Kartu memiliki surface putih 10%, blur, border putih 20%, radius 16px, padding 16px, alignment tengah, dan hover surface putih 15%.
+### 11.4.1 Navbar dashboard v2
 
-Props utamanya: `imageSrc`, `name`, `compound`, `value`, `unit`, `quality`, `dotColorClass`, dan `compoundColorClass`. Angka memakai dua desimal; `null` menjadi `--`. Bila `value` tidak diberikan, kartu menampilkan keterangan compound/ringkasan, seperti DHT-22.
-
-Quality selain OK ditampilkan dengan badge amber dan nama quality apa adanya. Ini berbeda dari pemetaan rose untuk error pada `MetricCard`. Hover kartu saat ini bersifat visual; kartu bukan otomatis tautan atau tombol.
+**Sumber:** `src/components/shell/dashboard/*`. Tinggi 72 px, radius 16, grid `1fr auto 1fr` (≥ 1024 px): logo, Ruang Deteksi (menu chamber) + Batch, lalu bahasa, tema, lonceng, akun. 768–1023 px tetap satu baris (tombol bahasa hanya bendera, nama bahasa di `aria-label`). Di bawah 768 px menu utama pindah ke baris kedua selebar header di bawah garis pemisah, dan logo tinggal ikon (nama tetap di label tautan). Semua target 44 px dan dapat dijangkau keyboard.
 
 ### 11.5 Kartu batch dan pasangan data
 
@@ -641,15 +654,16 @@ Form mencakup kode, nama, deskripsi, status aktif, dan opsi pasangan perangkat: 
 
 Keberhasilan mengubah isi modal menjadi ringkasan pendaftaran/perangkat dengan warna emerald. Tampilan keberhasilan ini didokumentasikan dari kode; pembuatan chamber baru tidak diperlukan untuk analisis design system.
 
-### 11.8 ExportPanel dan tabel riwayat
+### 11.8 Tabel data dashboard (ReadingTable)
 
-**Sumber:** `src/features/chambers/components/ExportPanel.tsx`.
+**Sumber:** `src/features/chambers/components/dashboard/{ReadingTable,TablePager}.tsx`, data `src/features/chambers/hooks/useHistoryTable.ts`.
 
-Panel ringkas menampilkan judul “Data & Ekspor”, rentang aktif, penjelasan, tombol unduh CSV, tombol tabel riwayat, dan tautan audit bila tersedia perangkat aktif.
+Tampilan Tabel pada panel grafik: semua sensor per baris (waktu WIB, MQ-136, MQ-4, MQ-137, kelembapan, suhu, kualitas waktu), kolom sensor terpilih disorot warna sensornya, header dapat diurutkan (`aria-sort`), 10/25/50/100 baris per halaman (bawaan 25), Refresh, dan Unduh CSV.
 
-Modal riwayat memuat preset 1 jam, 6 jam, 12 jam, 24 jam, 7 hari, 30 hari, 1 tahun, serta rentang tanggal/jam kustom. Tabel berisi waktu ukur, suhu, kelembaban, MQ-137, MQ-136, MQ-4, dan kualitas waktu; pagination menampilkan **15 baris per halaman**.
-
-Header tabel sticky; angka rata kanan; kolom numerik memakai `tabular-nums`. Baris selang-seling memiliki surface putih 2%, hover cyan 6%, dan divider putih 5%. Loading awal memakai skeleton delapan baris; loading ulang dapat meredupkan data yang masih ditampilkan.
+- Jendela dan `snapshotWatermark` dibekukan saat tabel dibuka, saat rentang/mode/perangkat/chamber berubah, atau Refresh; halaman, urutan, dan CSV memakai batas yang sama.
+- Bekukan ulang karena lingkup berubah mengosongkan baris dan total pada render yang sama (galat atau CSV tidak memakai data jendela lain). Refresh mempertahankan baris lama (redup) sampai halaman baru datang.
+- State: memuat (juga selama Refresh dengan total 0), kosong, galat + "Coba lagi", baris baru di atas snapshot, CSV terlalu besar (413), CSV tersimpan.
+- Baris berkualitas waktu `UNKNOWN` menautkan audit pembacaan perangkat (tab baru).
 
 ### 11.9 NotificationBell dan SuccessNotice
 
@@ -748,30 +762,20 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 
 ### 13.1 Spesifikasi grafik
 
-**Sumber:** `src/features/chambers/components/ChartPanel.tsx`.
+**Sumber:** `src/features/chambers/components/dashboard/SensorChart.tsx`, `SensorTooltip.tsx`, model `src/features/chambers/client/{chart-view,series,ranges}.ts`.
 
-| Properti       | Implementasi                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------- |
-| Library / tipe | Recharts, `LineChart`, garis `type="linear"`                                                            |
-| Seri           | MQ-137, MQ-136, MQ-4; warna garis = identitas sensor (§5.5), legenda memakai nama `MQ-136 · H₂S`         |
-| Satuan         | Nilai mentah ADC, ditulis `raw`; tidak diberi satuan ppm                                                |
-| Preset rentang | `30s`, `1m`, `15m`, `1h`, `6h`, `24h`; default `1h`                                                     |
-| Resolusi       | Data diminta 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk`, **kerapatan data sebenarnya** (`data tiap ±X dtk`, median selisih timestamp), dan jam tik terakhir |
-| Polling live   | SSE poll 0,5 dtk **tanpa drift**: jeda dihitung dari awal putaran, bukan setelah query selesai          |
-| Decimation     | M4 per kolom piksel bila baris > 2 × lebar plot: ≤ ±8 baris/kolom + penanda gap; lonjakan tetap tampak  |
-| Sumbu X        | `ts` numerik, `scale="time"`, domain = jendela; tick jam bulat WIB (`axisTicks`); `HH:mm:ss` / `HH:mm`  |
-| Lebar grafik   | Mengikuti `ResponsiveContainer`; lebar plot diukur `ResizeObserver` untuk decimation                    |
-| Tebal garis    | 2.5px, ujung dan sambungan membulat                                                                     |
-| Titik          | Dot normal disembunyikan. Titik **terisolasi** (kedua tetangganya null) digambar r=3,5 warna seri dengan garis tepi `#0f172a`; active dot r=5px |
-| Grid           | Horizontal; dash `3 3`; warna literal `#ffffff15`                                                       |
-| Axis           | Warna literal `#ffffff60`, font 11px; axis/tick line disembunyikan                                      |
-| Legend         | Atas kanan, monospace 11px; teks memakai warna “teks label/satuan” sensor; seri tanpa nilai diredupkan 45% + ` · tanpa data` |
-| Tooltip        | Komponen `ChartTooltip`: lebar 212px, radius 10px, padding 8×14, latar inverse `#E8EEF6`, border `#B9C6D6`; baris 1 tanggal + jam + persepuluh detik WIB (11px, `#475569`), lalu satu baris per sensor (dot warna seri, nama, nilai 13px bold, suffix `raw`); muncul saat hover **dan** fokus keyboard (`accessibilityLayer`) |
-| Crosshair      | Garis bidik putus-putus `#E8EEF6` opasitas 35% (`cursor` tooltip)                                       |
-| Animasi seri   | `isAnimationActive={false}`                                                                             |
-| Data kosong    | `connectNulls={false}`; jarak > 2 dtk jadi baris null; deret baris semua-null diringkas jadi satu. Jendela tanpa nilai memakai pesan state (`chartNotice`), bukan kanvas kosong |
-
-Suffix `15` dan `60` pada warna HEX delapan digit di atas adalah alpha HEX, **bukan** opacity 15% dan 60%. `#ffffff15` sekitar 8.2% putih dan `#ffffff60` sekitar 37.6% putih.
+| Properti | Implementasi |
+| --- | --- |
+| Library / tipe | Recharts `AreaChart`, satu sensor per grafik (sensor kartu terpilih); garis `--c`, isi area `--c` dengan opasitas `--aro` |
+| Satuan | Nilai mentah ADC untuk gas (judul sumbu "Nilai sensor (ADC mentah)"), °C dan % RH untuk DHT22; bukan ppm |
+| Rentang | 1/3/5/15 menit, 1/4/16 jam, 1/3 hari, 1/4 minggu, 1/3/6 bulan, 1 tahun; bawaan 15 menit (`ranges.ts`) |
+| Resolusi | Bucket 0,5 dtk (≤ 1 hari), 5 dtk (≤ 7 hari), 30 dtk (≤ 30 hari), 1 menit (≤ 92 hari), 5 menit; judul sumbu X menulis langkah dan jumlah titik |
+| Sumbu X | Tick sejajar jam WIB (`axisStepMs`, 5–9 tick), baris tanggal di bawah jam bila rentang > 1 hari |
+| Penanda | Garis rata-rata putus-putus, label Maks/Min/Terakhir dengan titik |
+| Celah | `connectNulls={false}`; jarak > 4 × langkah bucket jadi celah; catatan di bawah grafik menjelaskan garis putus |
+| Tooltip | Tanggal lengkap + jam WIB, nilai + satuan; muncul saat hover dan fokus keyboard |
+| Animasi | Mati (`isAnimationActive={false}`); animasi lain mati pada `prefers-reduced-motion` |
+| Data kosong | Pesan state (`chartNotice`): belum ada data, rentang kosong + "Tampilkan data terakhir", semua sensor error, galat + "Coba lagi" |
 
 ### 13.2 Semantik Live, Riwayat, dan koneksi
 
@@ -787,18 +791,34 @@ Bila alat mengirim baris tetapi seluruh sensor melaporkan error, grafik diganti 
 
 | Konteks                    | Format aktual                                       |
 | -------------------------- | --------------------------------------------------- |
-| MetricCard suhu/kelembaban | `toFixed(1)`, contoh `27.5`; unit `°C` dan `%RH`    |
-| SensorCard gas             | `toFixed(2)`, contoh `450.00 raw`                   |
-| Tooltip grafik             | Dua desimal, suffix `raw`; label `DD/MM/YYYY HH:mm:ss.S WIB` |
+| Kartu/tile suhu dan kelembapan | Satu desimal per bahasa, contoh `27,5 °C` (id) / `27.5 °C` (en); `% RH` |
+| Kartu/tile gas             | Bilangan bulat ber-pemisah ribuan per bahasa, contoh `1.030 ADC` (id) |
+| Tooltip grafik             | Format kartu + tanggal lengkap dan jam WIB |
 | Nilai valid terakhir       | Angka redup + `Terakhir valid: HH:mm:ss WIB` + badge kualitas; hanya bila nilai kini null dan nilai valid ≤24 jam |
 | Tabel telemetri            | Umumnya satu desimal dan rata kanan                 |
 | Detail pencatatan batch    | `Intl.NumberFormat('id-ID')`, maksimum satu desimal |
 | Tabel suhu/berat sesi      | `Intl.NumberFormat('id-ID')`, maksimum dua desimal  |
-| Angka kosong monitoring    | `--`                                                |
+| Angka kosong monitoring    | Em dash `—` (juga untuk NaN/Infinity)               |
 | Nilai kosong detail batch  | Em dash `—`                                         |
 | Berat/panjang/jumlah       | `g`, `cm`, dan `ekor` pada konteks pencatatan       |
 
 Data yang tidak ada tidak boleh diganti angka nol. Nilai raw ADC tidak boleh dilabeli sebagai konsentrasi gas terkalibrasi. Pembulatan dan pemisah desimal saat ini berbeda antara monitoring dan pencatatan; hal ini merupakan temuan standardisasi.
+
+### 13.4 Status kesegaran (aturan P1–P5)
+
+**Sumber:** `src/shared/dataset/freshness-reference.ts` (tabel ambang dan klasifikasi MQ-137), `src/features/chambers/client/sensor-cards.ts` (badge), `SensorInfoPopover.tsx`.
+
+Status adalah **indikasi berbasis ambang** dari dua batch uji, bukan hasil model ML dan bukan uji laboratorium.
+
+| Aturan | Isi |
+| --- | --- |
+| P1 | Badge Segar / Dapat dikonsumsi / Busuk dan bar tiga zona hanya di kartu MQ-137 (penentu). Kartu lain berbadge netral "Pendukung"; popover info menampilkan rentang referensinya. |
+| P2 | Status hanya muncul bila ada sesi pengukuran di chamber itu pada akhir jendela. Di luar sesi: "Tanpa sampel". |
+| P3 | Tabel ambang suhu ruang atau suhu dingin dipilih dari `storageCondition` grup sesi aktif. |
+| P4 | Nilai yang dinilai adalah median MQ-137 30 detik terakhir jendela (disebut di popover), agar badge tidak berkedip di sekitar 500/600. |
+| P5 | Popover memuat kalimat "Indikasi dari ambang 2 batch uji, bukan hasil uji laboratorium." |
+
+Badge selalu ikon + teks (tidak hanya warna). Ambang MQ-137: ≤ 500 Segar, 501–600 Dapat dikonsumsi, > 600 Busuk (kedua kondisi simpan).
 
 ## 14. Status, feedback, dan notifikasi
 
@@ -806,21 +826,16 @@ Data yang tidak ada tidak boleh diganti angka nol. Nilai raw ADC tidak boleh dil
 
 | Domain/status                             | Visual             | Label/perlakuan                                              |
 | ----------------------------------------- | ------------------ | ------------------------------------------------------------ |
-| Perangkat ONLINE                          | Emerald            | Dot berdenyut dan label ONLINE                               |
-| Perangkat OFFLINE                         | Rose               | Dot dan label OFFLINE                                        |
-| Koneksi belum pasti                       | Amber              | Label status dari koneksi                                    |
-| Belum ada perangkat                       | Netral putih redup | “Device: Belum Terpasang”                                    |
-| Fresh                                     | Cyan               | Data berumur ≤15 detik menurut logika halaman                |
-| Stale                                     | Amber              | “Stale (…s)” dengan umur data                                |
-| Waktu belum diketahui                     | Netral             | “Unknown Time”                                               |
-| Permintaan berjalan baik                  | Emerald            | “Poller OK”                                                  |
-| Loading awal                              | Cyan               | “Connecting…” / spinner                                      |
-| Pengambilan data terganggu                | Rose, pulse        | “Degraded (Cached)”                                          |
-| Grafik Live                               | Cyan, ping         | Rentang waktu berjalan                                       |
-| Grafik Riwayat                            | Amber              | Rentang historis tersemat                                    |
-| Sensor out of range pada MetricCard       | Amber              | “Range Warn”                                                 |
-| Sensor error/disconnected pada MetricCard | Rose               | “Error”                                                      |
-| Quality non-OK pada SensorCard            | Amber              | Nilai quality apa adanya                                     |
+| Perangkat ONLINE (dashboard v2)           | `--on*`            | Chip titik + “Online”                                        |
+| Perangkat ONLINE, data > 15 dtk           | Netral             | Chip “Online · tanpa data baru” + banner offline             |
+| Perangkat OFFLINE                         | `--off*`           | Chip “Offline · terakhir terlihat … WIB”                     |
+| Koneksi belum pasti / tanpa perangkat     | Netral             | “Status perangkat tidak diketahui” / “Belum ada perangkat terpasang” |
+| Data basi (> 15 dtk)                      | `--off*`           | Banner “Perangkat offline sejak … WIB …” + aksi lihat riwayat |
+| Pengambilan data terganggu                | Peringatan         | Banner “Koneksi ke server bermasalah …”, data terakhir dipertahankan |
+| Grafik Live                               | Titik berdenyut (mati pada reduced motion) | Segmen “Live” aktif + kerapatan data       |
+| Grafik Riwayat                            | `--w*`             | Bar riwayat + segmen “Riwayat” aktif                         |
+| Status kesegaran MQ-137                   | `--fresh/edible/spoiled-*` | Ikon + “Segar”/“Dapat dikonsumsi”/“Busuk” (§13.4)    |
+| Sensor error pada kartu                   | `--danger`         | Badge “Sensor error”; nilai valid terakhir redup + waktunya  |
 | Batch terbuka                             | Emerald            | “Terbuka”                                                    |
 | Batch terkunci                            | Netral             | “Terkunci”                                                   |
 | Sesi open                                 | Cyan               | `open`                                                       |
@@ -940,7 +955,7 @@ Belum dilakukan pengukuran rasio kontras untuk seluruh kondisi komposit, audit p
 
 Bahasa utama bersifat langsung dan operasional: “Masuk”, “Batch baru”, “Tabel Riwayat”, “Batal”, “Coba lagi”, “Simpan”, dan “Lanjut ke …”. Instruksi form menjelaskan waktu, unit, atau metode pengukuran di dekat field.
 
-Istilah teknis yang tetap terlihat meliputi Chamber, Live, Poller OK, Degraded (Cached), Fresh, Stale, Unknown Time, open, complete, incomplete, raw, dan cleaning. Kapitalisasi dan istilah belum sepenuhnya seragam antarhalaman.
+Istilah teknis yang tetap terlihat meliputi Chamber, Live, Online/Offline, ADC, open, complete, incomplete, dan cleaning. Dashboard chamber v2 dan navbarnya dua bahasa (`id`/`en`, §4.3); pesan dari database dan galat API tetap berbahasa Indonesia. Kapitalisasi dan istilah belum sepenuhnya seragam antarhalaman.
 
 ### 18.2 Pola pesan
 
@@ -974,8 +989,8 @@ Untuk pengembangan berikutnya, pilih satu kamus istilah, format waktu, dan atura
 | Form pencatatan baru         | `inputCls` dan struktur field wizard; label, unit, helper/error yang jelas |
 | Aksi pencatatan              | Emerald transparan, teks emerald terang, label kata kerja                  |
 | Aksi penghapusan             | Rose dan dialog konfirmasi dengan objek yang jelas                         |
-| Nilai sensor utama           | MetricCard; format unit dan quality terpisah                               |
-| Ringkasan perangkat sensor   | SensorCard; nama, foto, dot, unit, dan quality                             |
+| Nilai sensor utama           | Kartu sensor dashboard v2 (§11.3); satuan dan status terpisah              |
+| Ringkasan perangkat sensor   | Kartu sensor v2: nama, foto, warna sensor, satuan, badge berteks           |
 | Data tabular                 | Scroll lokal, header jelas, angka rata kanan, placeholder kosong eksplisit |
 | Feedback keberhasilan mutasi | SuccessNotice atau ringkasan keberhasilan sesuai alur                      |
 | Status koneksi/data          | Badge terpisah untuk koneksi, freshness, quality, dan request              |
@@ -1016,7 +1031,7 @@ Semua rekomendasi pada bagian ini **belum diterapkan oleh pembuatan dokumen ini*
 | Tinggi    | Teks kecil dan alpha rendah pada surface transparan  | Keterbacaan berubah menurut latar                        | Ukur kontras hasil komposit dan rapikan skala teks metadata                                      |
 | Tinggi    | Perilaku fokus modal tidak seragam                   | Navigasi keyboard dapat keluar dari dialog               | Konsolidasikan primitive dialog, focus trap, restore focus, dan scroll lock                      |
 | Menengah  | Warna MQ-4 berbeda antara grafik/dot dan tabel/unit  | Identitas seri kurang konsisten                          | Buat satu pemetaan warna sensor yang dipakai seluruh representasi                                |
-| Menengah  | Quality error pada MetricCard rose, SensorCard amber | Arti warna quality berbeda antarkartu                    | Buat satu pemetaan quality dan label yang disepakati                                             |
+| Menengah  | Quality error pada MetricCard rose, SensorCard amber | Arti warna quality berbeda antarkartu | Selesai (v1.1): kartu lama dihapus; kartu v2 memakai satu pemetaan badge (`sensor-cards.ts`) |
 | Menengah  | Button/Input/Badge/Card tersebar di konstanta lokal  | Perubahan mudah menghasilkan variasi tak sengaja         | Ekstrak primitive dengan varian monitoring, pencatatan, netral, destructive                      |
 | Menengah  | Token produk sangat terbatas                         | Warna dan ukuran yang sama tersebar di TSX               | Bentuk lapisan primitive → semantic → component setelah nilai aktual disepakati                  |
 | Menengah  | Media query dark hanya mengubah token dasar          | Tidak ada dukungan tema terang/gelap yang utuh           | Dokumentasikan tema gelap sebagai tema aktif; rancang tema tambahan bila dibutuhkan              |
@@ -1078,11 +1093,13 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/features/batches/pages/BatchDetailPage.tsx](../src/features/batches/pages/BatchDetailPage.tsx)   | DataPair, form edit, tabel sesi, foto, dialog        |
 | [Header.tsx](../src/components/shell/AppHeader.tsx)                                                     | Brand, navigasi, menu akun dan peran                 |
 | [NotificationBell.tsx](../src/features/notifications/components/NotificationBell.tsx)                 | Dropdown, unread, modal kesiapan, audio              |
-| [ExportPanel.tsx](../src/features/chambers/components/ExportPanel.tsx)                                | Panel CSV, modal riwayat, skeleton, pagination       |
-| [ChartPanel.tsx](../src/features/chambers/components/ChartPanel.tsx)                                  | Grafik, warna literal, axis, tooltip, mode rentang   |
+| [ReadingTable.tsx](../src/features/chambers/components/dashboard/ReadingTable.tsx)                    | Tabel data v2, urutan, paginasi, CSV                 |
+| [SensorChart.tsx](../src/features/chambers/components/dashboard/SensorChart.tsx)                      | Grafik v2, penanda, sumbu, celah                     |
+| [theme.css](../src/app/%28dashboard%29/theme.css)                                                         | Token dashboard v2, tema, warna sensor               |
+| [theme-boot.ts](../src/components/shell/dashboard/theme-boot.ts)                                      | Skrip tema pra-paint                                 |
 | [CreateChamberModal.tsx](../src/features/chambers/components/CreateChamberModal.tsx)                  | Portal, form perangkat, modal dan layar sukses       |
-| [MetricCard.tsx](../src/features/chambers/components/MetricCard.tsx)                                  | Kartu nilai utama, pembulatan, quality               |
-| [SensorCard.tsx](../src/features/chambers/components/SensorCard.tsx)                                  | Kartu perangkat, gambar, null, quality               |
+| [SensorCard.tsx](../src/features/chambers/components/dashboard/SensorCard.tsx)                        | Kartu sensor v2, badge status, bar zona              |
+| [freshness-reference.ts](../src/shared/dataset/freshness-reference.ts)                                | Tabel ambang dan klasifikasi MQ-137                  |
 | [ConfirmDialog.tsx](../src/components/ui/ConfirmDialog.tsx)                                           | Konfirmasi danger/primary dan fokus awal             |
 | [SuccessNotice.tsx](../src/components/ui/SuccessNotice.tsx)                                           | Toast, live region, timer 5 detik                    |
 | [icons.tsx](../src/components/ui/icons.tsx)                                                           | Ikon pensil, ulangi, kamera                          |
@@ -1101,3 +1118,4 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | Versi | Tanggal         | Perubahan                                                                                                                                                                               |
 | ----- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1.0   | 30 Oktober 2026 | Inventaris awal design system dari struktur proyek, source code, dan pemeriksaan render lokal; mencatat perbedaan font, warna seri sensor, quality, formatter, dan konsistensi komponen |
+| 1.1   | 9 Desember 2026 | Dashboard chamber v2: token dan tema (§4.3), warna sensor satu sumber (§5.5), kartu sensor, panel grafik, navbar, dan tabel (§11.3, §11.4, §11.8), grafik dan status kesegaran P1–P5 (§13); komponen dashboard lama (MetricCard, SensorCard lama, ChartPanel, ExportPanel) dihapus |

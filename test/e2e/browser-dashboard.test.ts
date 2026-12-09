@@ -4,7 +4,9 @@ import crypto from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import puppeteer, {
   type Browser,
+  type ElementHandle,
   type HTTPRequest,
+  type JSHandle,
   type Page,
 } from "puppeteer-core";
 import { hashPassword } from "../../src/server/auth/password.ts";
@@ -50,6 +52,56 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       page.url().includes("/chamber/"),
       "Login fixture harus membuka dashboard chamber",
     );
+  }
+
+  /** Klik elemen hasil `waitForFunction`. */
+  async function clickHandle(handle: JSHandle): Promise<void> {
+    const element = handle.asElement() as ElementHandle<Element> | null;
+    assert.ok(element, "Elemen yang ditunggu harus ada");
+    await element.click();
+  }
+
+  const bodyText = () => page.evaluate(() => document.body.textContent ?? "");
+
+  async function waitForText(text: string, timeout = 15000): Promise<void> {
+    await page.waitForFunction(
+      (expected) => (document.body.textContent ?? "").includes(expected),
+      { timeout },
+      text,
+    );
+  }
+
+  /** Buka dashboard chamber dan tunggu daftar kartu sensor v2. */
+  async function openChamber(chamberId: string, query = ""): Promise<void> {
+    await page.goto(`${BASE_URL}/chamber/${chamberId}${query}`, {
+      waitUntil: "networkidle2",
+    });
+    await page.waitForSelector('ul[aria-label="Pilih sensor untuk grafik"] > li');
+  }
+
+  /** Buka menu akun (avatar navbar) dan kembalikan teksnya. */
+  async function openAccountMenu(): Promise<string> {
+    await page.waitForSelector('button[aria-label="Menu akun"]', { timeout: 10000 });
+    await page.click('button[aria-label="Menu akun"]');
+    const menu = await page.waitForSelector('[role="menu"][aria-label="Menu akun"]', {
+      timeout: 5000,
+    });
+    return (await menu!.evaluate((el) => el.textContent)) ?? "";
+  }
+
+  /** Pilih rentang lewat listbox "Rentang waktu" pada panel grafik. */
+  async function chooseRange(label: string): Promise<void> {
+    await page.waitForSelector('button[aria-label^="Rentang waktu:"]', { timeout: 15000 });
+    await page.click('button[aria-label^="Rentang waktu:"]');
+    const option = await page.waitForFunction(
+      (text) =>
+        Array.from(document.querySelectorAll('[role="listbox"] [role="option"]')).find(
+          (el) => el.textContent?.trim() === text,
+        ),
+      { timeout: 5000 },
+      label,
+    );
+    await clickHandle(option);
   }
 
   before(async () => {
@@ -375,7 +427,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     assert.match(alertText || "", /Autentikasi Gagal|Invalid credentials/i);
   });
 
-  it("2. Login sukses mengarahkan ke dashboard dan menyajikan identitas user di header", async () => {
+  it("2. Login sukses mengarahkan ke dashboard dan menyajikan identitas user di menu akun", async () => {
     await page.goto(`${BASE_URL}/login`, { waitUntil: "networkidle2" });
 
     // Bersihkan form
@@ -399,205 +451,104 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       `Harus diarahkan ke dashboard chamber, dapat: ${currentUrl}`,
     );
 
-    // Periksa user profile di header
-    await page.waitForSelector("header");
-    const headerText = await page.$eval("header", (el) => el.textContent);
+    // Navbar v2: identitas ada di menu akun (avatar), bukan teks header.
+    const menuText = await openAccountMenu();
     assert.ok(
-      headerText?.includes(testEmail),
-      `Header harus menampilkan email user "${testEmail}"`,
+      menuText.includes(testEmail),
+      `Menu akun harus menampilkan email user "${testEmail}"`,
     );
-    assert.ok(
-      headerText?.includes("ADMIN"),
-      'Header harus menampilkan badge role "ADMIN"',
-    );
+    assert.ok(menuText.includes("Admin"), 'Menu akun harus menampilkan peran "Admin"');
+    await page.keyboard.press("Escape");
   });
 
-  it("3. Menampilkan 4 status dimensi independen (Request, Connection ONLINE, Freshness FRESH)", async () => {
-    // Kunjungi Chamber 1
-    await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-      waitUntil: "networkidle2",
-    });
+  it("3. Chamber online: chip Online, nilai suhu/kelembapan dari data nyata (format id)", async () => {
+    await openChamber(chamber1Id);
+    await waitForText("28,5");
 
-    // Tunggu poller merender data
-    await page.waitForSelector("div.grid");
-
-    // Periksa status bar
-    const pageContent = await page.content();
-
-    // Dimensi 1: Request Poller Status
-    assert.ok(
-      pageContent.includes("Poller OK") ||
-        pageContent.includes("Connecting..."),
-      "Request state harus ditampilkan",
-    );
-
-    // Dimensi 2: Connection Status (Device 1 = ONLINE)
-    assert.ok(
-      pageContent.includes("ONLINE"),
-      "Connection state harus ONLINE untuk device 1",
-    );
-
-    // Dimensi 3: Freshness Status (MeasuredAt baru saja dibuat -> FRESH)
-    assert.ok(
-      pageContent.includes("Fresh"),
-      'Freshness harus bertuliskan "Fresh"',
-    );
-
-    // Dimensi 4: Sensor values
-    assert.ok(pageContent.includes("28.5"), "Suhu harus bernilai 28.5");
-    assert.ok(pageContent.includes("°C"), "Suhu harus memiliki satuan °C");
-    assert.ok(
-      pageContent.includes("62.0") || pageContent.includes("62"),
-      "Kelembaban harus bernilai 62",
-    );
+    const text = await bodyText();
+    // Chip koneksi: "Online" (atau "Online · tanpa data baru" bila data > 15 dtk).
+    assert.ok(text.includes("Online"), "Status koneksi device 1 harus Online");
+    assert.ok(!text.includes("Offline ·"), "Device 1 tidak boleh tampil Offline");
+    assert.ok(text.includes("°C"), "Suhu harus memiliki satuan °C");
+    assert.ok(text.includes("62,0"), "Kelembapan harus bernilai 62,0");
   });
 
-  it('4. Nilai sensor null dirender sebagai placeholder "--" tanpa mematahkan UI', async () => {
-    await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-      waitUntil: "networkidle2",
-    });
-    await page.waitForSelector("div.grid");
+  it('4. Nilai sensor null dirender sebagai "—" dengan satuan ADC, bukan 0', async () => {
+    await openChamber(chamber1Id);
+    await waitForText("28,5");
 
-    const pageContent = await page.content();
-
-    // MQ-136 dan MQ-4 bernilai NULL di database
-    // UI harus menampilkan placeholder "--" dan BUKAN 0 atau 0.00
-    assert.ok(
-      pageContent.includes("--"),
-      'Nilai sensor null harus dirender sebagai placeholder "--"',
-    );
-
-    // Periksa label eksplisit gas "raw"
-    assert.ok(
-      pageContent.includes("raw"),
-      'Sensor gas harus memiliki label unit "raw"',
-    );
-  });
-
-  it("5. Navigasi antar-chamber memuat data aktual chamber baru (OFFLINE & STALE)", async () => {
-    // Buka Chamber 2
-    await page.goto(`${BASE_URL}/chamber/${chamber2Id}`, {
-      waitUntil: "networkidle2",
-    });
-    await page.waitForSelector("div.grid");
-
-    // Beri waktu 500ms agar poller menyelesaikan fetch
-    await new Promise((r) => setTimeout(r, 600));
-
-    const pageContent = await page.content();
-
-    // Chamber 2 memiliki Device 2 = OFFLINE
-    assert.ok(
-      pageContent.includes("OFFLINE"),
-      "Chamber 2 harus menampilkan status OFFLINE",
-    );
-
-    // Chamber 2 memiliki reading 5 menit lalu -> Stale
-    assert.ok(
-      pageContent.includes("Stale"),
-      "Chamber 2 harus menampilkan status Stale",
-    );
-  });
-
-  it("6. Perubahan rentang grafik memperbarui URL searchParams (?range=...)", async () => {
-    await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-      waitUntil: "networkidle2",
-    });
-    await page.waitForSelector("button");
-
-    // Cari tombol "6h"
-    const buttons = await page.$$("button");
-    let range6hButton = null;
-    for (const b of buttons) {
-      const text = await b.evaluate((el) => el.textContent?.trim());
-      if (text === "6h") {
-        range6hButton = b;
-        break;
-      }
+    for (const sensor of ["mq136", "mq4"]) {
+      const card = await page.$eval(`li.c-${sensor}`, (el) => el.textContent ?? "");
+      assert.ok(card.includes("—"), `Kartu ${sensor} bernilai null harus menampilkan "—"`);
+      assert.ok(card.includes("ADC"), `Kartu ${sensor} harus berlabel satuan "ADC"`);
+      assert.ok(!/NaN|Infinity/.test(card), `Kartu ${sensor} tidak boleh menampilkan NaN`);
     }
+    const mq137 = await page.$eval("li.c-mq137", (el) => el.textContent ?? "");
+    assert.ok(mq137.includes("135"), "MQ-137 harus bernilai 135 ADC (dibulatkan)");
+  });
 
-    assert.ok(range6hButton, "Tombol filter rentang waktu 6h harus tersedia");
-    await range6hButton.click();
+  it("5. Chamber offline: chip dan banner Offline dari data chamber itu sendiri", async () => {
+    await openChamber(chamber2Id);
+    await waitForText("Offline · terakhir terlihat");
 
-    // Tunggu URL browser terupdate
-    await page.waitForFunction(
-      () => window.location.search.includes("range=6h"),
-      { timeout: 3000 },
-    );
+    const text = await bodyText();
     assert.ok(
-      page.url().includes("range=6h"),
-      "URL harus memuat parameter ?range=6h",
+      text.includes("Perangkat offline sejak"),
+      "Data lebih tua dari 15 dtk harus menampilkan banner offline",
     );
+    assert.ok(text.includes("21,0"), "Suhu chamber 2 (21,0 °C) harus tampil");
+  });
+
+  it("6. Perubahan rentang grafik memperbarui URL searchParams (?range=4h)", async () => {
+    await openChamber(chamber1Id);
+    await chooseRange("4 jam");
+
+    await page.waitForFunction(
+      () => window.location.search.includes("range=4h"),
+      { timeout: 5000 },
+    );
+    assert.ok(page.url().includes("range=4h"), "URL harus memuat parameter ?range=4h");
   });
 
   it("7. Penanganan HTTP 413 PAYLOAD_TOO_LARGE pada ekspor CSV menampilkan peringatan informatif", async () => {
-    // Chamber 3 memiliki 50.005 baris data (melebihi batas MAX_EXPORT_ROWS = 50.000)
-    // Kunjungi Chamber 3 dengan rentang default (24h atau 6h)
-    await page.goto(`${BASE_URL}/chamber/${chamber3Id}`, {
-      waitUntil: "networkidle2",
-    });
-    await page.waitForSelector("button");
+    // Chamber 3 memiliki 50.006 baris dalam 50 menit terakhir (melebihi
+    // MAX_EXPORT_ROWS = 50.000 server); rentang 1 jam mencakup semuanya.
+    await openChamber(chamber3Id, "?range=1h&view=table");
 
-    // Cari tombol "Unduh CSV"
-    const buttons = await page.$$("button");
-    let exportBtn = null;
-    for (const b of buttons) {
-      const text = await b.evaluate((el) => el.textContent?.trim());
-      if (text?.includes("Unduh CSV")) {
-        exportBtn = b;
-        break;
-      }
-    }
-
-    assert.ok(exportBtn, "Tombol unduh CSV harus ada");
-    await exportBtn.click();
+    const exportBtn = await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll("button")).find(
+          (b) =>
+            (b.textContent ?? "").includes("Unduh CSV (") &&
+            !(b as HTMLButtonElement).disabled,
+        ),
+      { timeout: 20000 },
+    );
+    await clickHandle(exportBtn);
 
     // Ingest warnings can coexist with the export error; await the correct alert.
     await page.waitForFunction(
       () =>
-        Array.from(document.querySelectorAll('[role="alert"]')).some(
-          (element) =>
-            /50[.,]000 baris|PAYLOAD_TOO_LARGE/.test(element.textContent ?? ""),
+        Array.from(document.querySelectorAll('[role="alert"]')).some((element) =>
+          /melebihi batas/.test(element.textContent ?? ""),
         ),
-      { timeout: 8000 },
-    );
-    const alertText = await page.evaluate(
-      () =>
-        Array.from(document.querySelectorAll('[role="alert"]')).find(
-          (element) =>
-            /50[.,]000 baris|PAYLOAD_TOO_LARGE/.test(element.textContent ?? ""),
-        )?.textContent,
-    );
-    assert.ok(
-      alertText,
-      "Export over 50,000 rows must display its specific error alert",
+      { timeout: 15000 },
     );
   });
 
   it("8. Logout membersihkan sesi dan memblokir akses dashboard", async () => {
     await ensureLoggedIn();
+    await openChamber(chamber1Id);
 
-    // Kunjungi chamber 1 yang sudah terautentikasi
-    await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-      waitUntil: "networkidle2",
-    });
-
-    // Cari tombol logout di header (buka menu akun jika terbungkus dalam dropdown)
-    let logoutBtn = await page.$('button[aria-label="Logout"]');
-    if (!logoutBtn) {
-      const profileBtn = await page.waitForSelector(
-        'button[aria-controls="profile-menu"]',
-        { timeout: 10000 },
-      );
-      if (profileBtn) {
-        await profileBtn.click();
-      }
-      logoutBtn = await page.waitForSelector('button[aria-label="Logout"]', {
-        timeout: 5000,
-      });
-    }
-    assert.ok(logoutBtn, "Tombol logout harus tersedia");
-    await logoutBtn.click();
+    await openAccountMenu();
+    const logoutBtn = await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('[role="menuitem"]')).find(
+          (el) => el.textContent?.trim() === "Keluar",
+        ),
+      { timeout: 5000 },
+    );
+    await clickHandle(logoutBtn);
 
     // Harusnya redirect ke /login
     await page.waitForFunction(() => window.location.pathname === "/login", {
@@ -622,39 +573,24 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     );
   });
 
-  it("9. Rentang grafik bertahan setelah refresh halaman (?range=6h)", async () => {
+  it("9. Rentang grafik bertahan setelah refresh halaman (?range=4h)", async () => {
     await ensureLoggedIn();
-
-    await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-      waitUntil: "networkidle2",
-    });
-    await page.waitForSelector("button");
-
-    // Klik tombol rentang "6h"
-    const buttons = await page.$$("button");
-    let range6hButton = null;
-    for (const b of buttons) {
-      const text = await b.evaluate((el) => el.textContent?.trim());
-      if (text === "6h") {
-        range6hButton = b;
-        break;
-      }
-    }
-    assert.ok(range6hButton, "Tombol 6h harus tersedia");
-    await range6hButton.click();
+    await openChamber(chamber1Id);
+    await chooseRange("4 jam");
 
     await page.waitForFunction(
-      () => window.location.search.includes("range=6h"),
-      { timeout: 3000 },
+      () => window.location.search.includes("range=4h"),
+      { timeout: 5000 },
     );
 
     // Refresh halaman
     await page.reload({ waitUntil: "networkidle2" });
     const urlAfterRefresh = page.url();
     assert.ok(
-      urlAfterRefresh.includes("range=6h"),
-      `URL harus tetap mengandung ?range=6h setelah refresh, dapat: ${urlAfterRefresh}`,
+      urlAfterRefresh.includes("range=4h"),
+      `URL harus tetap mengandung ?range=4h setelah refresh, dapat: ${urlAfterRefresh}`,
     );
+    await waitForText("4 jam terakhir");
   });
 
   it("10. 401 dari poller menghentikan polling dan mengarahkan ke /login", async () => {
@@ -686,30 +622,23 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
   it("11. Respons terlambat dari chamber sebelumnya tidak menimpa data chamber baru", async () => {
     await ensureLoggedIn();
 
-    // Mulai di Chamber 1 (ONLINE, Fresh)
+    // Mulai di Chamber 1 (ONLINE), lalu segera pindah ke Chamber 2 (OFFLINE).
     await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-      waitUntil: "networkidle2",
+      waitUntil: "domcontentloaded",
     });
-    await page.waitForSelector("div.grid");
-
-    // Segera navigasi ke Chamber 2 (OFFLINE, Stale) — ini mensimulasikan navigasi cepat
     await page.goto(`${BASE_URL}/chamber/${chamber2Id}`, {
       waitUntil: "networkidle2",
     });
-    await new Promise((r) => setTimeout(r, 800));
+    await waitForText("Chamber Browser Beta");
+    await new Promise((r) => setTimeout(r, 1500));
 
-    const pageContent = await page.content();
-
-    // Chamber 2 harus menampilkan data miliknya sendiri (OFFLINE), BUKAN data Chamber 1 (ONLINE)
+    const text = await bodyText();
     assert.ok(
-      pageContent.includes("OFFLINE"),
-      "Chamber 2 harus menampilkan OFFLINE, bukan ONLINE dari Chamber 1",
+      text.includes("Offline · terakhir terlihat"),
+      "Chamber 2 harus menampilkan Offline, bukan Online dari Chamber 1",
     );
-    // Pastikan "ONLINE" dari Chamber 1 tidak keliru muncul sebagai status koneksi Chamber 2
-    // (Catatan: kata "ONLINE" bisa muncul di tempat lain jadi kita cek OFFLINE sudah ada)
-    const hasOffline = pageContent.includes("OFFLINE");
     assert.ok(
-      hasOffline,
+      !text.includes("Chamber Browser Alpha") && !text.includes("28,5"),
       "Navigasi cepat tidak boleh menampilkan data chamber lama",
     );
   });
@@ -740,7 +669,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     );
   });
 
-  it("13. Mobile viewport (375×667) menampilkan header dan status bar tanpa overflow horizontal", async () => {
+  it("13. Mobile viewport (375×667) menampilkan header tanpa overflow horizontal", async () => {
     await page.setViewport({ width: 375, height: 667 });
 
     await ensureLoggedIn();
@@ -809,8 +738,8 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
   });
 
   it(
-    "15. Outage mempertahankan data cached, freshness terus menua, lalu poller pulih",
-    { timeout: 30000 },
+    "15. Outage mempertahankan data cached dengan banner gangguan, lalu poller pulih",
+    { timeout: 40000 },
     async () => {
       await prisma.sensorReading.updateMany({
         where: { chamberId: chamber1Id },
@@ -818,24 +747,10 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       });
 
       await ensureLoggedIn();
-
-      await page.goto(`${BASE_URL}/chamber/${chamber1Id}`, {
-        waitUntil: "networkidle2",
-      });
-      await page.waitForFunction(
-        () =>
-          /Stale \(\d+s\)/i.test(document.body.textContent || "") &&
-          (document.body.textContent || "").includes("Poller OK"),
-        { timeout: 8000 },
-      );
-
-      const readFreshnessAge = () =>
-        page.evaluate(() => {
-          const match = (document.body.textContent || "").match(
-            /Stale \((\d+)s\)/i,
-          );
-          return match ? Number(match[1]) : null;
-        });
+      await openChamber(chamber1Id);
+      // Data > 15 dtk: jendela berhenti di data terakhir, chip tidak lagi hijau.
+      await waitForText("Online · tanpa data baru");
+      await waitForText("28,5");
 
       let outage = false;
       const interceptLatest = (request: HTTPRequest) => {
@@ -853,37 +768,18 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
 
       try {
         outage = true;
-        await page.waitForFunction(
-          () => (document.body.textContent || "").includes("Degraded (Cached)"),
-          { timeout: 8000 },
-        );
-
-        const degradedAge = await readFreshnessAge();
-        assert.notStrictEqual(
-          degradedAge,
-          null,
-          "Freshness cached harus tetap terlihat saat outage",
-        );
+        await waitForText("Koneksi ke server bermasalah", 15000);
         assert.ok(
-          (await page.content()).includes("28.5"),
+          (await bodyText()).includes("28,5"),
           "Nilai reading cached harus dipertahankan saat outage",
-        );
-
-        await new Promise((resolve) => setTimeout(resolve, 2200));
-        const olderAge = await readFreshnessAge();
-        assert.notStrictEqual(olderAge, null);
-        assert.ok(
-          olderAge! >= degradedAge! + 2,
-          "Umur freshness harus terus bertambah selama outage",
         );
 
         outage = false;
         await page.waitForFunction(
-          () =>
-            (document.body.textContent || "").includes("Poller OK") &&
-            !(document.body.textContent || "").includes("Degraded (Cached)"),
-          { timeout: 15000 },
+          () => !(document.body.textContent || "").includes("Koneksi ke server bermasalah"),
+          { timeout: 20000 },
         );
+        assert.ok((await bodyText()).includes("28,5"), "Data tetap tampil setelah pulih");
       } finally {
         outage = false;
         page.off("request", interceptLatest);

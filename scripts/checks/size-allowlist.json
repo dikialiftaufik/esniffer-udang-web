@@ -35,13 +35,6 @@
     "review": "2026-12-31"
   },
   {
-    "path": "features/chambers/components/ExportPanel.tsx",
-    "max": 700,
-    "reason": "Panel ekspor + tabel riwayat + kontrol unduhan; perilakunya sudah dilindungi test unit export-panel, pemecahan berikutnya aman.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
     "path": "features/batches/hooks/useSessionModal.ts",
     "max": 650,
     "reason": "Orkestrasi submit/validasi modal sesi; memuat beberapa sub-hook yang bisa dipisah (form, foto, kalibrasi).",
@@ -59,13 +52,6 @@
     "path": "features/batches/server/dataset.ts",
     "max": 600,
     "reason": "Mapper dataset + parser field batch; kandidat dipecah menjadi parse-batch-fields.ts dan serialize-batch.ts.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
-    "path": "features/chambers/hooks/useChamberHistory.ts",
-    "max": 550,
-    "reason": "Hook riwayat + ekspor + cursor; perilakunya dilindungi test unit export-panel.",
     "owner": "Maintainer E-Sniffer",
     "review": "2026-12-31"
   },

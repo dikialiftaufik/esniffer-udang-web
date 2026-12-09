@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useI18n } from "../../../client/i18n/I18nProvider";
 import { useServerNow } from "../../../client/useServerNow";
 import { dhtBanner } from "../client/panel-banners";
 import { rangeMs, resolveWindow } from "../client/ranges";
@@ -18,6 +19,7 @@ import { useDashboardState } from "../hooks/useDashboardState";
 import { useSensorCards } from "../hooks/useSensorCards";
 
 export default function Dashboard() {
+  const { t } = useI18n();
   const params = useParams();
   const rawChamberId = params?.chamberId as string;
 
@@ -95,7 +97,7 @@ export default function Dashboard() {
   });
 
   const chamberName =
-    data?.chamber?.name || `Chamber ${resolvedChamberId || rawChamberId}`;
+    data?.chamber?.name || t("page.chamberFallback", { id: resolvedChamberId || rawChamberId });
 
   return (
     <div className="flex flex-col gap-6">

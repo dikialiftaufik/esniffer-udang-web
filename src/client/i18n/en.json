@@ -44,6 +44,7 @@
   "account.signOut": "Sign out",
 
   "page.title": "Dashboard",
+  "page.chamberFallback": "Chamber {id}",
   "page.subtitle": "{chamber} · {device}. Select a sensor card to show its chart.",
   "page.noDevice": "No device assigned",
   "page.allChambers": "All chambers",

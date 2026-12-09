@@ -115,8 +115,3 @@ export function displayCaption(display: SensorDisplay): string | null {
   if (!Number.isFinite(atMs)) return null;
   return formatWibTime(new Date(atMs), { label: false });
 }
-
-/** Nilai mentah yang boleh dipercaya sebagai kondisi kini (bukan nilai lama). */
-export function isCurrentValue(display: SensorDisplay): boolean {
-  return display.value !== null && !display.isLastValid;
-}

@@ -5,15 +5,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  AXIS_STEP_MS,
   analyzeChartRows,
   axisTicks,
   binMsFor,
   decimate,
   decodeColumns,
   formatAxisTick,
-  formatTooltipLabel,
-  formatTooltipTimestamp,
   gapMsFor,
   insertGaps,
   mergeBuffers,
@@ -180,9 +177,8 @@ test("binMsFor: 24 jam di 1440 px → 60 dtk; 30 dtk di 800 px → 500 ms", () =
   assert.equal(binMsFor(30_000, 800), 500);
 });
 
-test("formatTooltipLabel & formatAxisTick", () => {
+test("formatAxisTick", () => {
   const ts = Date.parse("2026-12-08T03:15:30.500Z");
-  assert.equal(formatTooltipLabel(ts), "10:15:30.5 WIB");
   assert.equal(formatAxisTick(ts, 15 * 60_000), "10:15:30");
   assert.equal(formatAxisTick(ts, 3_600_000), "10:15");
 });
@@ -273,7 +269,7 @@ test("toChartRows menyimpan pembacaan nyata terakhir sebelum gap", () => {
 test("axisTicks 24 jam: kelipatan 3 jam WIB (00/03/06…), di dalam batas dan naik", () => {
   const from = Date.parse("2026-12-07T05:17:00Z");
   const to = from + 86_400_000;
-  const ticks = axisTicks(from, to, AXIS_STEP_MS["24h"]);
+  const ticks = axisTicks(from, to, 3 * 3_600_000);
   assert.equal(ticks.length, 8);
   for (const t of ticks) {
     assert.ok(t >= from && t <= to);
@@ -287,7 +283,7 @@ test("axisTicks 24 jam: kelipatan 3 jam WIB (00/03/06…), di dalam batas dan na
 
 test("axisTicks 30 dtk: kelipatan 5 dtk, batas inklusif", () => {
   const from = 1_000_002_500;
-  const ticks = axisTicks(from, from + 30_000, AXIS_STEP_MS["30s"]);
+  const ticks = axisTicks(from, from + 30_000, 5_000);
   assert.equal(ticks[0], 1_000_005_000);
   assert.ok(ticks.every((t) => t % 5000 === 0 && t >= from && t <= from + 30_000));
   assert.equal(ticks.length, 6);
@@ -333,17 +329,6 @@ test("analyzeChartRows: satu pembacaan tunggal di jendela tetap ditandai", () =>
   const { isolated, counts } = analyzeChartRows(rows);
   assert.deepEqual([...isolated.mq137], [500]);
   assert.equal(counts.mq137, 1);
-});
-
-test("formatTooltipTimestamp: tanggal WIB + persepuluh detik (data 0,5 dtk)", () => {
-  assert.equal(
-    formatTooltipTimestamp(Date.parse("2026-12-08T07:01:21.500Z")),
-    "08/12/2026 14:01:21.5 WIB",
-  );
-  assert.equal(
-    formatTooltipTimestamp(Date.parse("2026-12-08T16:59:59.900Z")),
-    "08/12/2026 23:59:59.9 WIB",
-  );
 });
 
 test("SERIES_KEYS memuat kelima metrik", () => {
