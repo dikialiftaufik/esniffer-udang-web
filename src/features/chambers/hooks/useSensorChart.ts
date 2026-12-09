@@ -13,6 +13,8 @@ import { useChartSeries } from "./useChartSeries";
 interface UseSensorChartArgs {
   /** Kosong = belum boleh mengambil. */
   chamberId: string;
+  /** Perangkat ringkasan; deret grafik difilter ke perangkat yang sama. */
+  deviceId: string | null;
   sensor: SeriesKey;
   /** Jendela tunggal halaman (`resolveWindow`). */
   timeWindow: TimeWindow;
@@ -34,6 +36,7 @@ interface UseSensorChartArgs {
  */
 export function useSensorChart({
   chamberId,
+  deviceId,
   sensor,
   timeWindow,
   rangeMs,
@@ -50,7 +53,7 @@ export function useSensorChart({
     () => (pinnedFrom && pinnedTo ? { from: pinnedFrom, to: pinnedTo } : null),
     [pinnedFrom, pinnedTo],
   );
-  const series = useChartSeries({ chamberId, rangeMs, pinned, streamTick });
+  const series = useChartSeries({ chamberId, rangeMs, pinned, streamTick, deviceId });
   const { buffer, stepMs } = series;
 
   // Lebar plot (px) untuk decimation; 0 = belum terukur. Ref callback: wadah

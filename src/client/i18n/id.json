@@ -165,6 +165,7 @@
 
   "chart.marks": "Terendah, tertinggi, dan terakhir",
   "chart.hint": "Arahkan kursor ke grafik untuk melihat nilai tiap waktu",
+  "chart.gapsNote": "“—” berarti tidak ada data. Garis terputus berarti alat tidak mengirim data; titik tunggal berarti hanya ada satu pembacaan di sekitar waktu itu.",
   "chart.max": "Maks {value}",
   "chart.min": "Min {value}",
   "chart.latest": "Terakhir {value}",

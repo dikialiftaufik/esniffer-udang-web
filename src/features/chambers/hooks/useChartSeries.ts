@@ -30,6 +30,8 @@ interface UseChartSeriesArgs {
   /** null = live. */
   pinned: { from: string; to: string } | null;
   streamTick: StreamTick | null;
+  /** Perangkat yang sama dengan ringkasan (tile/penanda); null = semua perangkat chamber. */
+  deviceId?: string | null;
 }
 
 /**
@@ -44,6 +46,7 @@ export function useChartSeries({
   rangeMs,
   pinned,
   streamTick,
+  deviceId = null,
 }: UseChartSeriesArgs) {
   const { apiFetch } = useAuth();
 
@@ -63,18 +66,20 @@ export function useChartSeries({
   const rangeMsRef = useRef(rangeMs);
   const isPinnedRef = useRef(isPinned);
   const stepMsRef = useRef(stepMs);
+  const deviceIdRef = useRef(deviceId);
   useEffect(() => {
     bufferRef.current = buffer;
     rangeMsRef.current = rangeMs;
     isPinnedRef.current = isPinned;
     stepMsRef.current = stepMs;
+    deviceIdRef.current = deviceId;
   });
 
   // Generasi muat penuh + controller aktif, untuk menolak respons usang.
   const fullGenRef = useRef(0);
   const fullAbortRef = useRef<AbortController | null>(null);
   const incAbortRef = useRef<AbortController | null>(null);
-  // Buffer milik chamber + langkah bucket ini; berubah → dikosongkan (resolusi beda).
+  // Buffer milik chamber + perangkat + langkah bucket ini; berubah → dikosongkan (resolusi beda).
   const loadedKeyRef = useRef<string | null>(null);
   // Data dijamin utuh sampai titik ini: diisi toMs muat penuh, hanya dimajukan
   // fetch (bukan tick SSE) agar celah saat muat lambat / SSE putus ter-backfill.
@@ -89,6 +94,7 @@ export function useChartSeries({
         format: "columns",
         metrics: "mq137Raw,mq136Raw,mq4Raw,temperatureC,humidityPercent",
       });
+      if (deviceId) query.set("deviceId", deviceId);
       const res = await apiFetch(
         `/api/v1/chambers/${encodeURIComponent(chamberId)}/series?${query.toString()}`,
         { signal },
@@ -99,7 +105,7 @@ export function useChartSeries({
       const json = await res.json();
       return decodeColumns(json.data as SeriesColumnsDto);
     },
-    [apiFetch, chamberId, bucket],
+    [apiFetch, chamberId, bucket, deviceId],
   );
 
   // Muat penuh: chamber, rentang, pin, atau retry/reload berubah.
@@ -113,7 +119,7 @@ export function useChartSeries({
     incAbortRef.current?.abort();
 
     const load = async () => {
-      const key = `${chamberId}|${stepMs}`;
+      const key = `${chamberId}|${deviceId ?? ""}|${stepMs}`;
       if (loadedKeyRef.current !== key) {
         loadedKeyRef.current = key;
         setBuffer(EMPTY_BUFFER);
@@ -152,7 +158,7 @@ export function useChartSeries({
     return () => {
       controller.abort();
     };
-  }, [chamberId, rangeMs, stepMs, pinnedFrom, pinnedTo, reloadCount, fetchColumns]);
+  }, [chamberId, deviceId, rangeMs, stepMs, pinnedFrom, pinnedTo, reloadCount, fetchColumns]);
 
   // Inkremental (live saja): ambil baris baru sejak ujung buffer.
   const runIncremental = useCallback(async () => {
@@ -233,6 +239,9 @@ export function useChartSeries({
   useEffect(() => {
     // Tick 0,5 dtk tidak cocok dengan bucket yang lebih besar: ditunggu fetch inkremental.
     if (!streamTick || isPinnedRef.current || stepMsRef.current !== STEP_MS) return;
+    // Tick perangkat lain bukan bagian deret ini.
+    const device = deviceIdRef.current;
+    if (device && streamTick.device?.id && streamTick.device.id !== device) return;
     const incoming = tickToBuffer(streamTick, STEP_MS);
     if (incoming.ts.length === 0) return;
     const now = serverNowMs();

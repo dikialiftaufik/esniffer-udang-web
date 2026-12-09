@@ -11,6 +11,7 @@ type Args = {
   rangeMs: number;
   pinned: { from: string; to: string } | null;
   streamTick: StreamTick | null;
+  deviceId?: string | null;
 };
 type Result = { buffer: series.SeriesBuffer; stepMs: number };
 
@@ -18,11 +19,11 @@ const NOW = Date.parse("2026-12-09T03:00:00.250Z");
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 
-function tickAt(measuredAt: string, v: number): StreamTick {
+function tickAt(measuredAt: string, v: number, deviceId = "d"): StreamTick {
   const cell = (value: number) => ({ value, unit: "raw", quality: "OK" });
   return {
     historySequence: "1",
-    device: { id: "d", mqttDeviceId: "d", name: "d" },
+    device: { id: deviceId, mqttDeviceId: deviceId, name: deviceId },
     measuredAt,
     receivedAt: measuredAt,
     measurementTimeQuality: "SYNCED",
@@ -143,4 +144,39 @@ test("fetch inkremental tumpang tindih max(5 dtk, langkah) dan sejajar bucket", 
   const coarseTo = Date.parse(coarse.urls[0].searchParams.get("to")!);
   assert.equal(coarseFrom, Math.floor((coarseTo - 30_000) / 30_000) * 30_000);
   assert.equal(coarse.urls.at(-1)!.searchParams.get("bucket"), "30s");
+});
+
+test("deviceId ikut dikirim ke request series", async () => {
+  const h = setup({ ...base, deviceId: "dev-a" });
+  await h.ui.flush();
+  assert.equal(h.urls[0].searchParams.get("deviceId"), "dev-a");
+  await h.runIncremental();
+  assert.equal(h.urls.at(-1)!.searchParams.get("deviceId"), "dev-a");
+
+  const none = setup(base);
+  await none.ui.flush();
+  assert.equal(none.urls[0].searchParams.has("deviceId"), false);
+});
+
+test("ganti deviceId memuat ulang dan mengosongkan buffer", async () => {
+  const h = setup({ ...base, deviceId: "dev-a" });
+  await h.ui.flush();
+  h.set({ streamTick: tickAt(new Date(NOW - 1000).toISOString(), 5, "dev-a") });
+  await h.ui.flush();
+  assert.equal(h.ui.current.buffer.ts.length, 1);
+  const before = h.urls.length;
+
+  h.set({ deviceId: "dev-b", streamTick: null });
+  await h.ui.flush();
+  assert.equal(h.urls.length, before + 1);
+  assert.equal(h.urls.at(-1)!.searchParams.get("deviceId"), "dev-b");
+  assert.equal(h.ui.current.buffer.ts.length, 0);
+});
+
+test("tick dari perangkat lain diabaikan", async () => {
+  const h = setup({ ...base, deviceId: "dev-a" });
+  await h.ui.flush();
+  h.set({ streamTick: tickAt(new Date(NOW - 1000).toISOString(), 5, "dev-b") });
+  await h.ui.flush();
+  assert.equal(h.ui.current.buffer.ts.length, 0);
 });

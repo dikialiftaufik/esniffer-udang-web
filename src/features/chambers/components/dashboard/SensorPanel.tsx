@@ -29,6 +29,8 @@ const DAY = 86_400_000;
 export interface SensorPanelProps {
   /** Kosong = belum boleh mengambil data grafik. */
   chamberId: string;
+  /** Perangkat yang sama dengan ringkasan (tile/penanda); null = belum ada. */
+  deviceId: string | null;
   /** State dashboard halaman (`useDashboardState`). */
   dash: ReturnType<typeof useDashboardState>;
   /** Jendela tunggal halaman (`resolveWindow`), sama dengan kartu. */
@@ -71,6 +73,7 @@ export default function SensorPanel(props: SensorPanelProps) {
 
   const { attachBody, ...chart } = useSensorChart({
     chamberId: props.chamberId,
+    deviceId: props.deviceId,
     sensor: dash.sensor,
     timeWindow,
     rangeMs,
@@ -95,7 +98,13 @@ export default function SensorPanel(props: SensorPanelProps) {
   });
   const metric = props.summary?.metrics[dash.sensor] ?? null;
   const tiles = statTiles({ metric, decimals: meta.decimals, unit: meta.unit, locale, withDate: toMs - fromMs > DAY });
-  const x = xTitle({ stepMs: chart.stepMs, intervalMs: chart.intervalMs, count: chart.count, locale });
+  const x = xTitle({
+    stepMs: chart.stepMs,
+    intervalMs: chart.intervalMs,
+    count: chart.count,
+    rawCount: metric?.count ?? null,
+    locale,
+  });
   const ariaLabel = t("chart.summary", {
     sensor: name,
     window: windowLine,

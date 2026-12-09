@@ -108,6 +108,15 @@ test("judul X: interval nyata untuk bucket 0,5 dtk; rata-rata per bucket untuk b
   assert.equal(noData.params.interval, "0.5 sec");
 });
 
+test("judul X: bucket 0,5 dtk memakai jumlah baris ringkasan agar sama dengan tile rata-rata", () => {
+  const live = xTitle({ stepMs: 500, intervalMs: 500, count: 693, rawCount: 694, locale: "id" });
+  assert.equal(live.params.count, "694");
+  const pending = xTitle({ stepMs: 500, intervalMs: 500, count: 693, rawCount: null, locale: "id" });
+  assert.equal(pending.params.count, "693");
+  const week = xTitle({ stepMs: 5000, intervalMs: 5000, count: 120_000, rawCount: 175_648, locale: "id" });
+  assert.equal(week.params.count, "120.000");
+});
+
 test("judul Y per sensor", () => {
   assert.equal(yTitleKey("mq4"), "chart.yAdc");
   assert.equal(yTitleKey("temp"), "chart.yTemp");

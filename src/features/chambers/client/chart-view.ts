@@ -115,14 +115,20 @@ export function xTicks(fromMs: number, toMs: number, locale: Locale): XTick[] {
 /**
  * Judul sumbu X. Bucket 0,5 dtk: jarak titik nyata (`intervalMs`, cadangan
  * langkah bucket). Bucket lebih besar: tiap titik adalah rata-rata per bucket.
+ * Pada bucket 0,5 dtk tiap titik = satu baris, jadi jumlah baris ringkasan
+ * (`rawCount`, sama dengan tile rata-rata) dipakai bila ada; selain itu jumlah bucket.
  */
 export function xTitle(a: {
   stepMs: number;
   intervalMs: number | null;
+  /** Jumlah bucket berisi di buffer grafik. */
   count: number;
+  /** Jumlah baris dari ringkasan rentang; null = belum ada. */
+  rawCount?: number | null;
   locale: Locale;
 }): TextRef {
-  const count = formatNumber(a.locale, a.count, 0);
+  const shown = a.stepMs <= STEP_MS && a.rawCount != null ? a.rawCount : a.count;
+  const count = formatNumber(a.locale, shown, 0);
   if (a.stepMs > STEP_MS)
     return {
       key: "chart.xTitleBucket",

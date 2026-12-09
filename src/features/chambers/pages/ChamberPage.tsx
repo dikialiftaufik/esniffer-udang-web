@@ -129,7 +129,8 @@ export default function Dashboard() {
         onSelect={(sensor) => dash.set({ sensor })}
       />
       <SensorPanel
-        chamberId={chamberId}
+        chamberId={data ? chamberId : ""}
+        deviceId={deviceStatus?.device?.id ?? null}
         dash={dash}
         timeWindow={timeWindow}
         nowMs={nowMs}

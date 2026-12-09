@@ -283,7 +283,10 @@ export default function SensorChart({
       <div ref={attachBody} className="h-[380px] w-full min-w-0 max-[760px]:h-[300px]">
         {body}
       </div>
-      <figcaption className="text-center text-sm font-semibold text-[var(--lab)]">{xTitle}</figcaption>
+      <figcaption className="flex flex-col gap-1.5 text-center">
+        <span className="text-sm font-semibold text-[var(--lab)]">{xTitle}</span>
+        <span className="text-xs text-[var(--mu)]">{t("chart.gapsNote")}</span>
+      </figcaption>
     </figure>
   );
 }

@@ -165,6 +165,7 @@
 
   "chart.marks": "Lowest, highest and latest",
   "chart.hint": "Hover over the chart to see the value at each time",
+  "chart.gapsNote": "“—” means no data. A broken line means the device sent nothing; a single dot means only one reading around that time.",
   "chart.max": "Max {value}",
   "chart.min": "Min {value}",
   "chart.latest": "Latest {value}",
