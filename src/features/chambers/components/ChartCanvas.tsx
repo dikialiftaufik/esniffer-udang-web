@@ -11,10 +11,11 @@ import {
 } from "recharts";
 import { GAS_COLORS } from "../client/sensor-colors";
 import {
-  SERIES_KEYS,
+  GAS_KEYS,
   formatAxisTick,
   type ChartRow,
   type ChartRowAnalysis,
+  type GasKey,
   type TimeRange,
 } from "../client/series";
 import ChartTooltip from "./ChartTooltip";
@@ -88,8 +89,8 @@ export default function ChartCanvas({
             const key = (item as { dataKey?: string } | undefined)?.dataKey;
             const hasData =
               key === undefined ||
-              !SERIES_KEYS.includes(key as (typeof SERIES_KEYS)[number]) ||
-              analysis.counts[key as (typeof SERIES_KEYS)[number]] > 0;
+              !GAS_KEYS.includes(key as GasKey) ||
+              analysis.counts[key as GasKey] > 0;
             const textColor =
               key !== undefined && key in GAS_COLORS
                 ? GAS_COLORS[key as keyof typeof GAS_COLORS].text

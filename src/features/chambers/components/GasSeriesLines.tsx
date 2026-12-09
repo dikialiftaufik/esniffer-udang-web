@@ -2,10 +2,10 @@
 
 import { Line } from "recharts";
 import { GAS_COLORS } from "../client/sensor-colors";
-import type { ChartRowAnalysis, SeriesKey } from "../client/series";
+import type { ChartRowAnalysis, GasKey } from "../client/series";
 
 interface GasSeries {
-  key: SeriesKey;
+  key: GasKey;
   label: string;
   /** Warna garis/ikon dari identitas sensor (design system §5.2). */
   stroke: string;
@@ -17,8 +17,8 @@ export const GAS_SERIES: readonly GasSeries[] = [
   { key: "mq4", label: "MQ-4 · Metana (CH₄)", stroke: GAS_COLORS.mq4.line },
 ];
 
-/** Label singkat seri untuk catatan kaki, kunci per `SeriesKey`. */
-export const SERIES_LABELS: Record<SeriesKey, string> = {
+/** Label singkat seri gas untuk catatan kaki, kunci per `GasKey`. */
+export const SERIES_LABELS: Record<GasKey, string> = {
   mq137: "MQ-137",
   mq136: "MQ-136",
   mq4: "MQ-4",

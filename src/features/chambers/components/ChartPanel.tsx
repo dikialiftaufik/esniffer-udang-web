@@ -6,7 +6,7 @@ import { formatSampleInterval, sampleIntervalMs } from "../client/cadence";
 import {
   AXIS_STEP_MS,
   RANGE_DURATIONS,
-  SERIES_KEYS,
+  GAS_KEYS,
   TIME_RANGES,
   analyzeChartRows,
   axisTicks,
@@ -109,7 +109,7 @@ export default function ChartPanel({
   // Titik terisolasi + jumlah nilai nyata per seri: menentukan marker mana yang
   // wajib digambar dan seri mana yang tidak punya data pada jendela ini.
   const analysis = useMemo(() => analyzeChartRows(rows), [rows]);
-  const missingSeries = SERIES_KEYS.filter((key) => analysis.counts[key] === 0);
+  const missingSeries = GAS_KEYS.filter((key) => analysis.counts[key] === 0);
   // Tick sumbu X di jam bulat WIB, bukan di titik acak hasil pembagian Recharts.
   const { fromMs, toMs } = windowMs;
   const ticks = useMemo(
@@ -119,7 +119,7 @@ export default function ChartPanel({
 
   const notice = chartNotice({
     hasRows: rows.length > 0,
-    hasValues: missingSeries.length < SERIES_KEYS.length,
+    hasValues: missingSeries.length < GAS_KEYS.length,
     pinned: pinnedWindow !== null,
     lastMeasuredAt,
     rangeLabel: activeRange,

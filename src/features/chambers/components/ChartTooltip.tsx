@@ -2,7 +2,7 @@
 
 import { GAS_COLORS } from "../client/sensor-colors";
 import { SERIES_LABELS, GAS_SERIES } from "./GasSeriesLines";
-import type { SeriesKey } from "../client/series";
+import type { GasKey } from "../client/series";
 import { formatTooltipTimestamp } from "../client/series";
 
 interface TooltipEntry {
@@ -35,7 +35,7 @@ export default function ChartTooltip({
   const ts = Number(label);
   const rows = payload
     .map((entry) => {
-      const key = String(entry.dataKey ?? "") as SeriesKey;
+      const key = String(entry.dataKey ?? "") as GasKey;
       const series = SERIES_BY_KEY.get(key);
       const value = entry.value;
       if (!series || typeof value !== "number" || !Number.isFinite(value)) {
