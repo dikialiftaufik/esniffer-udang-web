@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
+import { useHydrated } from "../../../client/useHydrated";
 import DashboardHeader from "./DashboardHeader";
 import { applyThemeAttribute } from "./theme-boot";
 import { useTheme } from "./useTheme";
@@ -20,9 +21,14 @@ export default function DashboardShell({
 }) {
   const { t } = useI18n();
   const { theme } = useTheme();
-  // Selaraskan atribut <html> bila pilihan tersimpan berubah di luar setTheme
-  // (mis. tab lain); skrip pra-paint sudah menulisnya sebelum hidrasi.
-  useEffect(() => applyThemeAttribute(document.documentElement, theme), [theme]);
+  const hydrated = useHydrated();
+  // Jaring pengaman: samakan atribut <html> dengan pilihan tersimpan. Skrip
+  // pra-paint dan setTheme sudah menulisnya; efek ini dilewati selama hidrasi,
+  // karena nilai `theme` saat itu masih "light" dari server dan akan menghapus
+  // atribut gelap sesaat (kilatan terang satu frame).
+  useEffect(() => {
+    if (hydrated) applyThemeAttribute(document.documentElement, theme);
+  }, [hydrated, theme]);
 
   return (
     <div className={`v2 ${fontClassName} flex min-h-dvh flex-col`}>
