@@ -71,6 +71,21 @@ export function useHistoryTable({ chamberId, deviceId, window: timeWindow }: Use
   const requestRef = useRef(0);
   const key = freezeKey(timeWindow);
 
+  // Lingkup baru (chamber/perangkat/jendela): baris dan total lama milik data
+  // lain, jadi dikosongkan saat render ini juga; galat atau CSV tidak boleh
+  // memakainya. Refresh (lingkup sama) mempertahankan baris lama (redup)
+  // sampai halaman baru datang.
+  const scope = JSON.stringify([chamberId, deviceId, key]);
+  const [shownScope, setShownScope] = useState(scope);
+  if (shownScope !== scope) {
+    setShownScope(scope);
+    setRows([]);
+    setTotal(null);
+    setAboveCount(0);
+    setIsLoading(true);
+    setError(null);
+  }
+
   // Bekukan jendela baru: chamber, perangkat, rentang/mode, atau Refresh berubah.
   useEffect(() => {
     if (!chamberId) return;
@@ -141,7 +156,12 @@ export function useHistoryTable({ chamberId, deviceId, window: timeWindow }: Use
     },
     [sort, order],
   );
-  const refresh = useCallback(() => setEpoch((n) => n + 1), []);
+  // Memuat sejak klik, tanpa sekejap kotak "kosong" (total 0) atau galat lama.
+  const refresh = useCallback(() => {
+    setIsLoading(true);
+    setError(null);
+    setEpoch((n) => n + 1);
+  }, []);
 
   const downloadCsv = useCallback(async () => {
     const bounds = frozenRef.current;

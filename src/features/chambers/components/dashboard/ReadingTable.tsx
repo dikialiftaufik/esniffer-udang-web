@@ -120,7 +120,7 @@ export default function ReadingTable({ chamberId, deviceId, timeWindow, sensor }
         </button>
       </div>
     );
-  else if (isLoading && rows.length === 0)
+  else if (isLoading && (rows.length === 0 || total === 0))
     body = (
       <div role="status" className={MESSAGE_BOX}>
         {t("table.loading")}

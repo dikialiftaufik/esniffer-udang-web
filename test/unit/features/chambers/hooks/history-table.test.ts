@@ -255,3 +255,62 @@ test("aboveCount dan galat muat dibaca dari respons", async () => {
   await s.ui.flush();
   assert.equal(s.current.error, "table.error");
 });
+
+test("bekukan ulang karena rentang/perangkat/chamber mengosongkan baris dan total; Refresh tidak", async () => {
+  const s = setup(base);
+  await s.ui.flush();
+  assert.deepEqual(s.current.rows.map((r) => r.id), ["row-1"]);
+  const pending: Array<(res: Response) => void> = [];
+  s.setRespond(() => new Promise<Response>((resolve) => pending.push(resolve)));
+
+  // Refresh: baris lama tetap tampil (redup) sampai halaman baru datang.
+  s.current.refresh();
+  s.ui.render();
+  s.ui.render(); // render susulan setelah efek pembekuan mengubah state
+  assert.deepEqual(s.current.rows.map((r) => r.id), ["row-1"]);
+  assert.equal(s.current.total, 120);
+  assert.equal(s.current.isLoading, true);
+
+  // Rentang baru: data lama milik jendela lain → kosong + memuat.
+  s.set({ window: live(60 * MIN) });
+  s.ui.render();
+  assert.equal(s.current.rows.length, 0);
+  assert.equal(s.current.total, null);
+  assert.equal(s.current.isLoading, true);
+
+  pending.at(-1)!(Response.json(pageBody("rentang-baru", "7", 3)));
+  await s.ui.flush();
+  assert.deepEqual(s.current.rows.map((r) => r.id), ["rentang-baru"]);
+
+  s.set({ deviceId: "device-lain" });
+  s.ui.render();
+  assert.equal(s.current.rows.length, 0);
+  assert.equal(s.current.total, null);
+  s.set({ chamberId: "CH-02" });
+  s.ui.render();
+  assert.equal(s.current.total, null);
+});
+
+test("galat setelah bekukan ulang tidak menampilkan baris lingkup lama", async () => {
+  const s = setup(base);
+  await s.ui.flush();
+  s.setRespond(() => new Response("boom", { status: 500 }));
+  s.set({ window: live(60 * MIN) });
+  await s.ui.flush();
+  assert.equal(s.current.error, "table.error");
+  assert.equal(s.current.rows.length, 0);
+  assert.equal(s.current.total, null);
+});
+
+test("Refresh dengan total 0: memuat sejak render pertama, bukan kotak kosong", async () => {
+  const s = setup(base);
+  s.setRespond(() => Response.json({ ...pageBody("x", "1", 0), data: [] }));
+  await s.ui.flush();
+  assert.equal(s.current.total, 0);
+  assert.equal(s.current.isLoading, false);
+  s.setRespond(() => new Promise<Response>(() => {}));
+  s.current.refresh();
+  s.ui.render();
+  s.ui.render(); // render susulan setelah efek pembekuan mengubah state
+  assert.equal(s.current.isLoading, true);
+});
