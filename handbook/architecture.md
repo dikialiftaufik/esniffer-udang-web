@@ -247,7 +247,7 @@ Urutan di atas menggambarkan pesan baru dengan waktu yang dapat ditentukan. Caba
 4. Pipeline memeriksa struktur payload, konsistensi identitas, hash canonical payload, status perangkat, kualitas sensor, waktu pengukuran, dan assignment chamber pada waktu pengukuran.
 5. Pesan baru disimpan melalui transaksi database. Untuk waktu yang diketahui, alokasi `historySequence` dan insert reading dilakukan dalam transaksi yang sama.
 6. ACK aplikasi berstatus `accepted` diterbitkan setelah commit. Status lain mencakup `duplicate`, `rejected`, dan `accepted_unresolved_time`.
-7. Next.js membaca PostgreSQL untuk endpoint latest, history, series, ekspor, dan stream SSE. Browser memperbarui kartu sensor serta grafik.
+7. Next.js membaca PostgreSQL untuk endpoint latest, history, series, summary (statistik rentang), ekspor, dan stream SSE. Browser memperbarui kartu sensor serta grafik.
 
 ### Kanal komunikasi
 
