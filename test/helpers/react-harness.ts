@@ -12,6 +12,7 @@ export function createReactHarness() {
   let slots: Slot[] = [];
   let cursor = 0;
   let effects: Array<() => void> = [];
+  let rerender: () => void = () => {};
 
   const changed = (a: unknown[] | undefined, b: unknown[] | undefined) =>
     !a || !b || a.length !== b.length || a.some((x, i) => x !== b[i]);
@@ -52,7 +53,17 @@ export function createReactHarness() {
     },
     createContext: (value: unknown) => ({ value, Provider: "provider" }),
     useContext: (context: { value: unknown }) => context.value,
-    useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+    // Seperti React: berlangganan sekali, dan notifikasi store memicu render
+    // ulang. Tanpa notifikasi, nilai yang terakhir dirender tidak berubah.
+    useSyncExternalStore: (
+      subscribe: (listener: () => void) => () => void,
+      read: () => unknown,
+    ) => {
+      const i = cursor++;
+      if (!slots[i])
+        slots[i] = { cleanup: subscribe(() => rerender()) };
+      return read();
+    },
     useRef: (initial: unknown) => memo(() => ({ current: initial }), []),
     useMemo: memo,
     useCallback: (callback: unknown, deps: unknown[]) =>
@@ -128,6 +139,7 @@ export function createReactHarness() {
         return instance.current;
       },
     };
+    rerender = () => instance.render();
     instance.render();
     return instance;
   }

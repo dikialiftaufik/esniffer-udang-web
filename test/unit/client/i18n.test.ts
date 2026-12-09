@@ -32,6 +32,9 @@ test("format angka mengikuti bahasa", () => {
   assert.equal(formatNumber("id", 2324, 0), "2.324");
   assert.equal(formatNumber("en", 30.6, 1), "30.6");
   assert.equal(formatNumber("id", null, 0), "—");
+  assert.equal(formatNumber("id", Number.NaN, 0), "—");
+  assert.equal(formatNumber("en", Number.POSITIVE_INFINITY, 1), "—");
+  assert.equal(formatNumber("en", Number.NEGATIVE_INFINITY, 1), "—");
 });
 
 test("format waktu selalu WIB dan nama hari/bulan mengikuti bahasa", () => {
@@ -62,7 +65,10 @@ function mountProvider(localStorage: object) {
   );
   const instance = harness.mount(() => I18nProvider({ children: null }));
   const value = () => instance.render().props.value as I18n;
-  return { value, document };
+  // Nilai render terakhir, tanpa memaksa render: hanya berubah bila provider
+  // dirender ulang karena notifikasi store bahasa.
+  const rendered = () => instance.current.props.value as I18n;
+  return { value, rendered, document };
 }
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -76,13 +82,14 @@ function memoryStorage(initial: Record<string, string> = {}) {
 
 test("bahasa bawaan id; pilihan disimpan dan dipasang di <html lang>", () => {
   const storage = memoryStorage();
-  const { value, document } = mountProvider(storage);
+  const { value, rendered, document } = mountProvider(storage);
   assert.equal(value().locale, "id");
   assert.equal(document.documentElement.lang, "id");
 
-  value().setLocale("en");
-  assert.equal(value().locale, "en");
-  assert.equal(value().t("status.fresh"), "Fresh");
+  rendered().setLocale("en");
+  // Provider harus dirender ulang sendiri setelah setLocale.
+  assert.equal(rendered().locale, "en");
+  assert.equal(rendered().t("status.fresh"), "Fresh");
   assert.equal(storage.data.get("esniffer.locale"), "en");
   assert.equal(document.documentElement.lang, "en");
 });
@@ -99,8 +106,8 @@ test("tanpa localStorage, bahasa tetap bisa diganti", () => {
   const blocked = () => {
     throw new Error("SecurityError");
   };
-  const { value } = mountProvider({ getItem: blocked, setItem: blocked });
+  const { value, rendered } = mountProvider({ getItem: blocked, setItem: blocked });
   assert.equal(value().locale, "id");
-  value().setLocale("en");
-  assert.equal(value().locale, "en");
+  rendered().setLocale("en");
+  assert.equal(rendered().locale, "en");
 });

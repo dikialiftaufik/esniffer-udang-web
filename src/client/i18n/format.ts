@@ -12,7 +12,8 @@ export function formatNumber(
   value: number | null,
   decimals: number,
 ): string {
-  if (value === null) return "—";
+  // Tanpa data, atau hasil hitung tak terdefinisi (mis. bagi nol) → "—".
+  if (value === null || !Number.isFinite(value)) return "—";
   return value.toLocaleString(INTL_LOCALE[locale], {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
