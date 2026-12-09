@@ -29,6 +29,8 @@ const PATHS = {
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14",
   chevronLeft: "m15 18-6-6 6-6",
   chevronRight: "m9 18 6-6-6-6",
+  refresh: "M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5",
+  download: "M12 3v12m0 0-5-5m5 5 5-5M4 21h16",
 } as const;
 
 export type IconName = keyof typeof PATHS;

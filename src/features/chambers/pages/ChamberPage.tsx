@@ -9,8 +9,8 @@ import { latestQualities } from "../client/sensor-cards";
 import BatchContextStrip from "../components/dashboard/BatchContextStrip";
 import DashboardHead from "../components/dashboard/DashboardHead";
 import SensorCards from "../components/dashboard/SensorCards";
+import ReadingTable from "../components/dashboard/ReadingTable";
 import SensorPanel from "../components/dashboard/SensorPanel";
-import ExportPanel from "../components/ExportPanel";
 import { useChamberContext } from "../hooks/useChamberContext";
 import { useChamberLatest } from "../hooks/useChamberLatest";
 import { useChamberStream } from "../hooks/useChamberStream";
@@ -96,15 +96,6 @@ export default function Dashboard() {
 
   const chamberName =
     data?.chamber?.name || `Chamber ${resolvedChamberId || rawChamberId}`;
-  // Tabel/CSV lama (Task 12 menggantinya): di tampilan Tabel ia mengisi panel,
-  // di tampilan Grafik ia tetap tersedia di bawah panel.
-  const exportPanel = (
-    <ExportPanel
-      key={mappedChamberId}
-      chamberId={chamberId || "CH-01"}
-      activeDeviceId={deviceStatus?.device?.id || null}
-    />
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -145,9 +136,15 @@ export default function Dashboard() {
           temperature: display.temperatureC,
           humidity: display.humidityPercent,
         })}
-        table={exportPanel}
+        table={
+          <ReadingTable
+            chamberId={data ? chamberId : ""}
+            deviceId={deviceStatus?.device?.id ?? null}
+            timeWindow={timeWindow}
+            sensor={dash.sensor}
+          />
+        }
       />
-      {dash.view === "chart" && exportPanel}
     </div>
   );
 }
