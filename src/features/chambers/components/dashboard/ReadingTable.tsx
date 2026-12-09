@@ -6,7 +6,6 @@ import type { MessageKey } from "../../../../client/i18n/translate.ts";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import type { HistoryRow } from "../../client/history.ts";
 import {
-  CSV_MAX_ROWS,
   PAGE_SIZES,
   SENSOR_COLUMNS,
   type SortField,
@@ -51,8 +50,8 @@ export default function ReadingTable({ chamberId, deviceId, timeWindow, sensor }
   const table = useHistoryTable({ chamberId, deviceId, window: timeWindow });
   const { rows, total, isLoading, error } = table;
   const known = total ?? 0;
-  const tooLarge = known > CSV_MAX_ROWS;
-  const csvDisabled = table.isExporting || isLoading || total === null || known === 0 || tooLarge;
+  // Batas baris CSV diatur server: tidak ditebak di sini, 413 memberi pesannya.
+  const csvDisabled = table.isExporting || isLoading || total === null || known === 0;
   const sensorName = (key: SeriesKey) => {
     const name = SENSOR_CARDS[key].name;
     return typeof name === "string" ? name : t(name.key);
@@ -211,11 +210,6 @@ export default function ReadingTable({ chamberId, deviceId, timeWindow, sensor }
         <p role="status" className="m-0 flex items-center gap-2 text-[13px] text-[var(--mu)]">
           <Icon name="info" size={16} className="shrink-0" />
           {t("table.newRows", { count: formatNumber(locale, table.aboveCount, 0) })}
-        </p>
-      )}
-      {tooLarge && (
-        <p role="status" className="m-0 text-[13px] font-semibold text-[var(--wtx)]">
-          {t("table.csvTooLarge")}
         </p>
       )}
       {table.exportError && (

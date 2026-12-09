@@ -197,7 +197,7 @@
   "table.error": "The table couldn’t be loaded.",
   "table.loading": "Loading table data…",
   "table.empty": "No sensor data in this range.",
-  "table.csvTooLarge": "This range exceeds the 200,000-row CSV limit. Narrow the time range and try again.",
+  "table.csvTooLarge": "This range exceeds the CSV row limit set by the server. Narrow the time range and try again.",
   "table.csvPreparing": "Preparing CSV…",
   "table.quality": "Time quality",
   "table.qualitySynced": "Synced",

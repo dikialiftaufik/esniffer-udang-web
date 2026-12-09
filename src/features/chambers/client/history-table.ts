@@ -9,12 +9,6 @@ import type { SeriesKey } from "./series.ts";
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 25;
 
-/**
- * Batas baris unduhan CSV bawaan server (`DEFAULT_MAX_EXPORT_ROWS`). Server
- * boleh mengaturnya lain; 413 tetap ditangani, ini hanya peringatan dini.
- */
-export const CSV_MAX_ROWS = 200_000;
-
 export type SortField =
   | "measuredAt"
   | "mq137Raw"

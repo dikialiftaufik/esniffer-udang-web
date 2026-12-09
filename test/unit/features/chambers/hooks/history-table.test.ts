@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { createReactHarness } from "../../../../helpers/react-harness.ts";
 import * as history from "../../../../../src/features/chambers/client/history.ts";
 import * as table from "../../../../../src/features/chambers/client/history-table.ts";
@@ -228,7 +229,7 @@ test("rentang atau perangkat berubah membekukan ulang tanpa snapshot lama", asyn
   assert.equal(last.searchParams.get("snapshotWatermark"), null);
 });
 
-test("CSV di atas batas 200.000 baris: 413 menjadi pesan kamus", async () => {
+test("CSV di atas batas baris server: 413 menjadi pesan kamus", async () => {
   const s = setup(base);
   await s.ui.flush();
   s.setRespond(
@@ -313,4 +314,15 @@ test("Refresh dengan total 0: memuat sejak render pertama, bukan kotak kosong", 
   s.ui.render();
   s.ui.render(); // render susulan setelah efek pembekuan mengubah state
   assert.equal(s.current.isLoading, true);
+});
+
+test("pesan batas CSV tidak menyebut angka: batasnya diatur server", async () => {
+  // Batas ekspor bisa diatur lewat konfigurasi server (MAX_EXPORT_ROWS), jadi
+  // angka tetap di kamus bisa salah.
+  for (const locale of ["id", "en"]) {
+    const dictionary = JSON.parse(
+      readFileSync(new URL(`../../../../../src/client/i18n/${locale}.json`, import.meta.url), "utf8"),
+    ) as Record<string, string>;
+    assert.doesNotMatch(dictionary["table.csvTooLarge"], /\d/);
+  }
 });
