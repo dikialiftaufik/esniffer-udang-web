@@ -60,7 +60,13 @@ describe("HTTP API v1: statistik rentang chamber", () => {
     };
   };
 
-  const seed = async (offsetSeconds: number, values: Values, device = 0) => {
+  let referenceId = "";
+  const seed = async (
+    offsetSeconds: number,
+    values: Values,
+    device = 0,
+    quality: "SYNCED" | "RECONSTRUCTED" = "SYNCED",
+  ) => {
     const measuredAt = new Date(at(offsetSeconds));
     await prisma.$transaction(async (tx) => {
       const sequence = await allocateHistorySequence(tx);
@@ -76,7 +82,10 @@ describe("HTTP API v1: statistik rentang chamber", () => {
           historySequence: sequence,
           measuredAt,
           receivedAt: measuredAt,
-          measurementTimeQuality: "SYNCED",
+          measurementTimeQuality: quality,
+          ...(quality === "RECONSTRUCTED"
+            ? { timeReferenceId: referenceId, timeUncertaintyMs: 1 }
+            : {}),
           ...sensorData(values),
           rawPayload: {},
         },
@@ -144,6 +153,20 @@ describe("HTTP API v1: statistik rentang chamber", () => {
       devices.push({ id: device.id, mqttId, assignmentId: assignment.id });
     }
 
+    referenceId = (
+      await prisma.deviceTimeReference.create({
+        data: {
+          deviceId: devices[0].id,
+          bootId,
+          referenceKey: `summary-${testPrefix}`,
+          anchorUtc: new Date(base),
+          anchorUptimeMs: 0n,
+          uncertaintyMs: 1,
+          source: "NTP",
+        },
+      })
+    ).id;
+
     // Kelompok utama: 4 baris berselang 1 detik. Suhu minimum muncul dua kali
     // (t0 dan t2); kelembaban selalu error.
     await seed(0, { mq137: 400, temp: 30, mq4: 100 });
@@ -155,6 +178,12 @@ describe("HTTP API v1: statistik rentang chamber", () => {
     // Dua alat pada rentang terpisah untuk filter deviceId.
     await seed(3600, { mq137: 100 }, 0);
     await seed(3601, { mq137: 200 }, 1);
+
+    // Median vs rata-rata: [400, 410, 700] → median 410, rata-rata 503,33.
+    // Baris 410 RECONSTRUCTED: tanpa baris itu median akan 550.
+    await seed(7200, { mq137: 400 });
+    await seed(7201, { mq137: 410 }, 0, "RECONSTRUCTED");
+    await seed(7202, { mq137: 700 });
 
     // UNKNOWN tidak punya waktu ukur maupun chamber (CHECK database).
     await prisma.sensorReading.create({
@@ -175,6 +204,7 @@ describe("HTTP API v1: statistik rentang chamber", () => {
   after(async () => {
     const ids = devices.map((d) => d.id);
     await prisma.sensorReading.deleteMany({ where: { deviceId: { in: ids } } });
+    await prisma.deviceTimeReference.deleteMany({ where: { deviceId: { in: ids } } });
     await prisma.deviceAssignment.deleteMany({
       where: { deviceId: { in: ids } },
     });
@@ -230,6 +260,23 @@ describe("HTTP API v1: statistik rentang chamber", () => {
     const quiet = await summaryOf({ from: at(-120), to: at(120) });
     assert.strictEqual(quiet.metrics.mq137.count, 4);
     assert.strictEqual(quiet.mq137Median30s, null);
+  });
+
+  it("baris SYNCED dan RECONSTRUCTED sama-sama dihitung, UNKNOWN tidak", async () => {
+    const data = await summaryOf({ from: at(7200), to: at(7202) });
+    assert.strictEqual(data.rows, 3);
+    assert.strictEqual(data.metrics.mq137.count, 3);
+    assert.deepStrictEqual(data.metrics.mq137.min, { value: 400, at: at(7200) });
+    // UNKNOWN (mq137 4000, suhu 80) tidak pernah masuk rentang mana pun.
+    const all = await summaryOf({ from: at(-120), to: at(7202) });
+    assert.strictEqual(all.metrics.mq137.max.value, 700);
+    assert.strictEqual(all.metrics.temp.max.value, 32);
+  });
+
+  it("status memakai median, bukan rata-rata: [400, 410, 700] → 410", async () => {
+    const data = await summaryOf({ from: at(7200), to: at(7202) });
+    assert.strictEqual(data.mq137Median30s, 410);
+    assert.ok(Math.abs(data.metrics.mq137.avg - 1510 / 3) < 1e-9);
   });
 
   it("rentang kosong menghasilkan null, bukan nol", async () => {
