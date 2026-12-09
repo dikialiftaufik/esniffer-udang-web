@@ -81,6 +81,7 @@ export function useSensorCards({
     statusState,
     quality,
     context,
+    windowEndMs: timeWindow.toMs,
   });
 
   return {

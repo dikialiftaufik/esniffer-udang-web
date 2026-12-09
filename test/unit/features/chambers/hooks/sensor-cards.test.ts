@@ -56,7 +56,7 @@ const session: ChamberContext = {
     sessionId: "s",
     storageCondition: "ROOM_TEMP",
     startedAtUtc: new Date(NOW).toISOString(),
-    endsAtUtc: new Date(NOW).toISOString(),
+    endsAtUtc: new Date(NOW + 15 * MIN).toISOString(),
   },
 };
 
@@ -176,6 +176,21 @@ test("status dari median yang berhasil diambil", async () => {
   await h.ui.flush();
   assert.equal(h.ui.current.mq137Median30s, 480);
   assert.equal(views(h).mq137.badge, "fresh");
+});
+
+test("jendela bergeser melewati akhir sesi saat /context basi: status hilang", async () => {
+  const h = setup();
+  h.latest(false).respond(summaryOf(null));
+  h.latest(true).respond(summaryOf(480));
+  await h.ui.flush();
+  assert.equal(views(h).mq137.badge, "fresh");
+  // Konteks yang sama (gagal diperbarui), jendela live sudah lewat akhir sesi.
+  h.set({ timeWindow: { ...live(15 * MIN), toMs: NOW + 16 * MIN } });
+  h.latest(false).respond(summaryOf(null));
+  h.latest(true).respond(summaryOf(480));
+  await h.ui.flush();
+  assert.equal(h.ui.current.mq137Median30s, 480, "median tetap ada; hanya sesinya yang berakhir");
+  assert.equal(views(h).mq137.badge, "noSample");
 });
 
 test("poll status gagal: median jadi null dan badge status hilang; poll berikutnya memulihkan", async () => {

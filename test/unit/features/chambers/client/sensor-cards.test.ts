@@ -57,12 +57,13 @@ const summary = (overrides: Partial<RangeSummary["metrics"]> = {}): RangeSummary
 
 /** Ringkasan rentang dan status sama-sama termuat, kecuali ditentukan lain. */
 function buildCardViews(
-  input: Omit<Parameters<typeof buildViews>[0], "rangeState" | "statusState"> & {
+  input: Omit<Parameters<typeof buildViews>[0], "rangeState" | "statusState" | "windowEndMs"> & {
     rangeState?: SummaryState;
     statusState?: SummaryState;
+    windowEndMs?: number;
   },
 ) {
-  return buildViews({ rangeState: "ready", statusState: "ready", ...input });
+  return buildViews({ rangeState: "ready", statusState: "ready", windowEndMs: Date.parse(at), ...input });
 }
 
 const ok = { mq137: "OK", mq136: "OK", mq4: "OK", temp: "OK", hum: "OK" } as const;
@@ -73,7 +74,7 @@ const session: ChamberContext = {
     sessionId: "s",
     storageCondition: "COLD",
     startedAtUtc: at,
-    endsAtUtc: at,
+    endsAtUtc: "2026-12-09T04:00:00.000Z",
   },
 };
 
@@ -372,6 +373,18 @@ test("median tidak dipakai bila status gagal: tidak tersedia, tanpa gauge", () =
     context: session,
   });
   assert.equal(views.mq137.badge, "unavailable");
+  assert.equal(views.mq137.gaugePercent, null);
+});
+
+test("sesi di konteks sudah berakhir sebelum akhir jendela: tanpa status", () => {
+  const views = buildCardViews({
+    summary: summary(),
+    mq137Median30s: 480,
+    quality: ok,
+    context: session,
+    windowEndMs: Date.parse("2026-12-09T04:00:01.000Z"),
+  });
+  assert.equal(views.mq137.badge, "noSample");
   assert.equal(views.mq137.gaugePercent, null);
 });
 

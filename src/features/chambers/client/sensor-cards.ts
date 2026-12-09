@@ -164,6 +164,8 @@ interface CardViewsInput {
   statusState: SummaryState;
   quality: Record<SeriesKey, string | null>;
   context: ChamberContext | null;
+  /** Akhir jendela halaman; status hanya bila sesi masih berjalan sesudahnya. */
+  windowEndMs: number;
 }
 
 function placeholderView(badge: "loading" | "unavailable"): SensorCardView {
@@ -202,6 +204,7 @@ export function buildCardViews(input: CardViewsInput): Record<SeriesKey, SensorC
       quality: input.quality[key],
       context: input.context,
       mq137Median30s: statusReady ? input.mq137Median30s : null,
+      windowEndMs: input.windowEndMs,
     });
     out[key] =
       key === "mq137" && !statusReady && view.badge === "noData" && metric.count > 0

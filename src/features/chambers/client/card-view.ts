@@ -47,6 +47,11 @@ interface CardViewInput {
   /** Null = belum termuat, dibaca sama dengan tanpa sesi. */
   context: ChamberContext | null;
   mq137Median30s: number | null;
+  /**
+   * Akhir jendela halaman (epoch ms). Sesi harus masih berjalan sesudahnya:
+   * status tidak boleh bertahan melewati akhir sesi saat /context basi/gagal.
+   */
+  windowEndMs: number;
 }
 
 function directionOf(change: number | null): CardView["direction"] {
@@ -58,17 +63,19 @@ function directionOf(change: number | null): CardView["direction"] {
 
 /**
  * Prioritas badge: kualitas terbaru ≠ OK → sensorError; rentang tanpa nilai →
- * noData; selain MQ-137 → support; MQ-137 tanpa sesi aktif → noSample; selain
- * itu status dari `classifyMq137(median)`. Tanpa median yang terbatas tidak ada
+ * noData; selain MQ-137 → support; MQ-137 tanpa sesi yang masih berjalan di
+ * akhir jendela → noSample; selain itu status dari `classifyMq137(median)`. Tanpa median yang terbatas tidak ada
  * status (noData), karena NaN akan terbaca "busuk".
  */
 function badgeOf(input: CardViewInput): Pick<CardView, "badge" | "gaugePercent"> {
-  const { metric, summary, quality, context, mq137Median30s } = input;
+  const { metric, summary, quality, context, mq137Median30s, windowEndMs } = input;
   if (quality !== null && quality !== "OK")
     return { badge: "sensorError", gaugePercent: null };
   if (summary.count === 0) return { badge: "noData", gaugePercent: null };
   if (metric !== "mq137") return { badge: "support", gaugePercent: null };
-  if (!context?.activeSession) return { badge: "noSample", gaugePercent: null };
+  const session = context?.activeSession;
+  if (!session || !(Date.parse(session.endsAtUtc) > windowEndMs))
+    return { badge: "noSample", gaugePercent: null };
   if (mq137Median30s === null || !Number.isFinite(mq137Median30s))
     return { badge: "noData", gaugePercent: null };
   const percent = (mq137Median30s / MQ137_GAUGE_MAX) * 100;

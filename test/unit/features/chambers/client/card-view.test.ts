@@ -39,6 +39,8 @@ const mq137Input = {
   quality: "OK" as string | null,
   context: null as ChamberContext | null,
   mq137Median30s: 480 as number | null,
+  /** Akhir jendela halaman: sesi harus masih berjalan sesudahnya. */
+  windowEndMs: Date.parse(at),
 };
 const noSession: ChamberContext = { batch: null, groups: [], activeSession: null };
 const active: ChamberContext = {
@@ -55,6 +57,17 @@ test("tanpa sesi: MQ-137 tidak diberi status", () => {
   const view = cardView({ ...mq137Input, context: noSession });
   assert.equal(view.badge, "noSample");
   assert.equal(view.gaugePercent, null);
+});
+
+test("sesi yang berakhir sebelum akhir jendela tidak memberi status (konteks basi)", () => {
+  const ended = cardView({ ...mq137Input, context: active, windowEndMs: Date.parse("2026-12-09T04:30:00.000Z") });
+  assert.equal(ended.badge, "noSample");
+  assert.equal(ended.gaugePercent, null);
+  // Akhir sesi tidak termasuk: tepat di akhir jendela sudah selesai.
+  const atEnd = cardView({ ...mq137Input, context: active, windowEndMs: Date.parse("2026-12-09T04:00:00.000Z") });
+  assert.equal(atEnd.badge, "noSample");
+  const running = cardView({ ...mq137Input, context: active, windowEndMs: Date.parse("2026-12-09T03:59:59.999Z") });
+  assert.equal(running.badge, "fresh");
 });
 
 test("konteks belum termuat (null) dibaca sama dengan tanpa sesi", () => {
