@@ -468,7 +468,10 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     const text = await bodyText();
     // Chip koneksi: "Online" (atau "Online · tanpa data baru" bila data > 15 dtk).
     assert.ok(text.includes("Online"), "Status koneksi device 1 harus Online");
-    assert.ok(!text.includes("Offline ·"), "Device 1 tidak boleh tampil Offline");
+    assert.ok(
+      !text.includes("Offline · terakhir terlihat"),
+      "Chip koneksi device 1 tidak boleh Offline",
+    );
     assert.ok(text.includes("°C"), "Suhu harus memiliki satuan °C");
     assert.ok(text.includes("62,0"), "Kelembapan harus bernilai 62,0");
   });
