@@ -130,6 +130,13 @@ export function createReactHarness() {
         for (const effect of pending) effect();
         return instance.current;
       },
+      /** Seperti unmount React: jalankan semua cleanup efek yang masih aktif. */
+      unmount() {
+        for (const slot of slots) {
+          if (typeof slot?.cleanup === "function") slot.cleanup();
+          if (slot) slot.cleanup = undefined;
+        }
+      },
       /** Tunggu promise yang tertunda, lalu render sampai efek susulannya selesai. */
       async flush(): Promise<T> {
         for (let i = 0; i < 3; i += 1) {
