@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatSampleInterval, sampleIntervalMs } from "../client/cadence";
 import {
   AXIS_STEP_MS,
   RANGE_DURATIONS,
@@ -132,6 +133,15 @@ export default function ChartPanel({
       ? formatTooltipLabel(newestTickMs)
       : null;
 
+  // Kerapatan data sebenarnya pada jendela (median jarak antar-ts buffer):
+  // alat yang mengirim tiap 1 dtk membuat tooltip juga melangkah 1 dtk, dan
+  // angka ini yang menjelaskannya — bukan asumsi 0,5 dtk dari pihak grafik.
+  const cadence = useMemo(
+    () => sampleIntervalMs(buffer.ts, fromMs, toMs),
+    [buffer, fromMs, toMs],
+  );
+  const cadenceLabel = formatSampleInterval(cadence);
+
   const handleRangeChange = (newRange: TimeRange) => {
     if (newRange === activeRange) return;
     setPinned(null);
@@ -166,6 +176,7 @@ export default function ChartPanel({
           <span className="text-[10px] font-mono text-white/60 tracking-wider">
             Nilai sensor gas mentah (ADC): MQ-137, MQ-136, MQ-4 · Waktu WIB ·
             Resolusi 0,5 dtk
+            {cadenceLabel ? ` · data tiap ±${cadenceLabel}` : ""}
             {newestTickLabel ? ` · tik ${newestTickLabel}` : ""}
           </span>
         </div>

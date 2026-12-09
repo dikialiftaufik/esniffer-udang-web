@@ -756,7 +756,7 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 | Seri           | MQ-137, MQ-136, MQ-4; warna garis = identitas sensor (§5.5), legenda memakai nama `MQ-136 · H₂S`         |
 | Satuan         | Nilai mentah ADC, ditulis `raw`; tidak diberi satuan ppm                                                |
 | Preset rentang | `30s`, `1m`, `15m`, `1h`, `6h`, `24h`; default `1h`                                                     |
-| Resolusi       | Data 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk` + jam tik terakhir   |
+| Resolusi       | Data diminta 0,5 dtk (`bucket=500ms`) di semua rentang; subjudul menulis `Resolusi 0,5 dtk`, **kerapatan data sebenarnya** (`data tiap ±X dtk`, median selisih timestamp), dan jam tik terakhir |
 | Polling live   | SSE poll 0,5 dtk **tanpa drift**: jeda dihitung dari awal putaran, bukan setelah query selesai          |
 | Decimation     | M4 per kolom piksel bila baris > 2 × lebar plot: ≤ ±8 baris/kolom + penanda gap; lonjakan tetap tampak  |
 | Sumbu X        | `ts` numerik, `scale="time"`, domain = jendela; tick jam bulat WIB (`axisTicks`); `HH:mm:ss` / `HH:mm`  |
@@ -780,6 +780,8 @@ Status **Live** menunjukkan jendela waktu grafik yang mengikuti waktu berjalan. 
 Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan data terakhir”. Jika fetch gagal, UI menampilkan pesan dan aksi coba lagi. Keterangan di bawah grafik menjelaskan bahwa `--` berarti tidak ada data, garis terputus berarti tidak ada kiriman alat, dan titik tunggal berarti alat hanya mengirim satu pembacaan di sekitar waktu itu.
 
 Bila alat mengirim baris tetapi seluruh sensor melaporkan error, grafik diganti pesan state (“semua sensor melaporkan error (tanpa nilai)”) — bukan kanvas kosong tanpa penjelasan. Legenda menandai seri yang tidak punya nilai pada rentang itu.
+
+**Kerapatan data vs resolusi.** Grafik selalu meminta bucket 0,5 dtk, tetapi alat dapat mengirim lebih lambat (mis. ~1 dtk saat menunggu ACK broker). Karena itu langkah tooltip sama dengan jarak pembacaan yang benar-benar tersimpan, dan subjudul menampilkan `data tiap ±X dtk` (median selisih timestamp pada jendela, `client/cadence.ts`). Angka ini yang menjelaskan mengapa tooltip bisa melangkah 1 dtk walau resolusi grafik 0,5 dtk; jangan mengubah label resolusi menjadi klaim kerapatan.
 
 ### 13.3 Format angka, unit, dan nilai kosong
 
