@@ -33,7 +33,8 @@ interface UsePolledDataArgs<T> {
  * Mengambil JSON `{ data }` dari satu alamat dan mengulanginya. Permintaan
  * berikutnya baru dijadwalkan setelah yang sebelumnya selesai, jadi permintaan
  * lambat tidak menumpuk. Jawaban yang usang (pemilik berganti, siklus dimulai
- * ulang) dibuang lewat `AbortController` dan nomor siklus.
+ * ulang) dibuang lewat `AbortController` dan nomor siklus. Selama tab
+ * tersembunyi polling berhenti; saat terlihat lagi langsung diambil sekali.
  */
 export function usePolledData<T>({
   identity,
@@ -59,10 +60,14 @@ export function usePolledData<T>({
     const number = ++cycleRef.current;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let inFlight = false;
     const isCurrent = () => !controller.signal.aborted && number === cycleRef.current;
+    const isHidden = () =>
+      typeof document !== "undefined" && document.visibilityState === "hidden";
 
     const run = async () => {
       timer = null;
+      inFlight = true;
       const { url, adjust } = requestRef.current();
       try {
         const res = await apiFetchRef.current(url, { signal: controller.signal });
@@ -81,13 +86,28 @@ export function usePolledData<T>({
           error,
         }));
       }
-      if (isCurrent() && intervalMs !== null) timer = setTimeout(run, intervalMs);
+      inFlight = false;
+      if (isCurrent() && intervalMs !== null) timer = setTimeout(tick, intervalMs);
     };
+    // Tab tersembunyi: polling berhenti (tidak dijadwalkan ulang) sampai terlihat.
+    const tick = () => {
+      timer = null;
+      if (!isHidden()) void run();
+    };
+    // Terlihat lagi: langsung ambil sekali, lalu selang biasa.
+    const onVisibility = () => {
+      if (isHidden() || inFlight || !isCurrent()) return;
+      if (timer !== null) clearTimeout(timer);
+      void run();
+    };
+    const watchVisibility = intervalMs !== null && typeof document !== "undefined";
+    if (watchVisibility) document.addEventListener("visibilitychange", onVisibility);
     void run();
 
     return () => {
       controller.abort();
       if (timer !== null) clearTimeout(timer);
+      if (watchVisibility) document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [identity, cycle, intervalMs, reloadCount]);
 
