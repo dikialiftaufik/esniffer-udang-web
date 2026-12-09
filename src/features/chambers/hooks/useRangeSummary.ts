@@ -58,7 +58,8 @@ export function useRangeSummary({
       pendingRef.current = [];
       return {
         url: `/api/v1/chambers/${encodeURIComponent(chamberId)}/summary?${query.toString()}`,
-        adjust: (summary) => pendingRef.current.reduce(applyTick, summary),
+        adjust: (summary) =>
+          pendingRef.current.reduce((acc, tick) => applyTick(acc, tick), summary),
       };
     },
   });

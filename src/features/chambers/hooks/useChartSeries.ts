@@ -16,14 +16,13 @@ import {
   type SeriesColumnsDto,
 } from "../client/series";
 import { bucketFor } from "../client/ranges";
+import { FUTURE_SLACK_MS } from "../client/range-summary";
 import type { StreamTick } from "./useChamberStream";
 
 /** Selang fetch inkremental saat live. */
 const INCREMENTAL_INTERVAL_MS = 10_000;
 /** Tumpang tindih minimum fetch inkremental agar baris yang terlambat masuk tertimpa. */
 const OVERLAP_MS = 5000;
-/** Batas atas trim: tick dari jam perangkat yang sedikit di depan tetap ikut. */
-const FUTURE_SLACK_MS = 60_000;
 
 interface UseChartSeriesArgs {
   chamberId: string;

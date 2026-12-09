@@ -81,6 +81,9 @@
   "card.showChart": "Show chart",
   "card.onChart": "On chart",
   "card.at": "At {time} WIB",
+  "card.lastValid": "Last valid: {time} WIB",
+  "card.changeOver": "{change} / {range}",
+  "card.error": "Card statistics could not be loaded.",
 
   "status.fresh": "Fresh",
   "status.edible": "Edible",

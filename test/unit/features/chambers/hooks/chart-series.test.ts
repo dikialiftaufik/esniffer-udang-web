@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createReactHarness } from "../../../../helpers/react-harness.ts";
 import * as ranges from "../../../../../src/features/chambers/client/ranges.ts";
+import * as rangeSummary from "../../../../../src/features/chambers/client/range-summary.ts";
 import * as series from "../../../../../src/features/chambers/client/series.ts";
 import type { StreamTick } from "../../../../../src/features/chambers/hooks/useChamberStream.ts";
 
@@ -65,6 +66,7 @@ function setup(initial: Args) {
       "../../auth/client/AuthProvider": { useAuth: () => ({ apiFetch }) },
       "../client/series": series,
       "../client/ranges": ranges,
+      "../client/range-summary": rangeSummary,
     },
     globals,
   );

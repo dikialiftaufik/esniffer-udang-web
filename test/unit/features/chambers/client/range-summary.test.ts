@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  FUTURE_SLACK_MS,
   applyTick,
   pollMsFor,
 } from "../../../../../src/features/chambers/client/range-summary.ts";
@@ -138,6 +139,25 @@ test("ringkasan asal tidak diubah", () => {
   const before = summary();
   applyTick(before, tick("2026-12-09T03:00:11.000Z", 700));
   assert.deepEqual(before, summary());
+});
+
+test("tick dari jam alat yang mendahului server diabaikan, tick normal berikutnya tetap masuk", () => {
+  const now = Date.parse("2026-12-09T03:00:12.000Z");
+  const before = summary();
+  const future = tick(new Date(now + FUTURE_SLACK_MS + 1000).toISOString(), 700);
+  const ignored = applyTick(before, future, now);
+  assert.equal(ignored, before, "batas akhir tidak boleh maju");
+  const next = applyTick(ignored, tick("2026-12-09T03:00:11.000Z", 650), now);
+  assert.equal(next.rows, 3);
+  assert.equal(next.to, "2026-12-09T03:00:11.000Z");
+});
+
+test("tick yang sedikit di depan jam server (dalam toleransi) tetap dihitung", () => {
+  const now = Date.parse("2026-12-09T03:00:12.000Z");
+  const at = new Date(now + FUTURE_SLACK_MS).toISOString();
+  const out = applyTick(summary(), tick(at, 700), now);
+  assert.equal(out.rows, 3);
+  assert.equal(out.to, at);
 });
 
 test("selang pengambilan menurut panjang rentang", () => {

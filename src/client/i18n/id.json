@@ -81,6 +81,9 @@
   "card.showChart": "Lihat grafik",
   "card.onChart": "Di grafik",
   "card.at": "Pada {time} WIB",
+  "card.lastValid": "Terakhir valid: {time} WIB",
+  "card.changeOver": "{change} / {range}",
+  "card.error": "Statistik kartu tidak dapat dimuat.",
 
   "status.fresh": "Segar",
   "status.edible": "Dapat dikonsumsi",

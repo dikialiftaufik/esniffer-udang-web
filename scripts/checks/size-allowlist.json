@@ -70,13 +70,6 @@
     "review": "2026-12-31"
   },
   {
-    "path": "features/chambers/pages/ChamberPage.tsx",
-    "max": 500,
-    "reason": "Halaman komposisi chamber; sebagian logika sudah turun ke hook, sisa markup perlu dipecah per panel.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
     "path": "features/batches/hooks/useBatchDetail.ts",
     "max": 400,
     "reason": "Orkestrasi detail batch (fetch, mutasi, kalibrasi) yang menunggu pemisahan useBatchMutations.",

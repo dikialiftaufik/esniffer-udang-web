@@ -6,13 +6,12 @@ import { useServerNow } from "../../../client/useServerNow";
 import { formatWibDateTime, formatWibTime } from "../../../shared/time/datetime.ts";
 import { rangeMs, resolveWindow } from "../client/ranges";
 import { displayCaption, resolveSensorDisplays } from "../client/sensor-display";
-import { GAS_COLORS, SENSOR_COLORS } from "../client/sensor-colors";
+import { latestQualities } from "../client/sensor-cards";
 import ChartPanel from "../components/ChartPanel";
 import BatchContextStrip from "../components/dashboard/BatchContextStrip";
 import DashboardHead from "../components/dashboard/DashboardHead";
+import SensorCards from "../components/dashboard/SensorCards";
 import ExportPanel from "../components/ExportPanel";
-import MetricCard from "../components/MetricCard";
-import SensorCard from "../components/SensorCard";
 import { useChamberContext } from "../hooks/useChamberContext";
 import { useChamberLatest } from "../hooks/useChamberLatest";
 import { useChamberStream } from "../hooks/useChamberStream";
@@ -134,7 +133,6 @@ export default function Dashboard() {
     shown?.values?.temperatureC?.quality === "SENSOR_ERROR" ||
     shown?.values?.humidityPercent?.quality === "SENSOR_ERROR";
   const temperatureCaption = displayCaption(display.temperatureC);
-  const humidityCaption = displayCaption(display.humidityPercent);
 
   // Derived freshness state (client-side, live)
   const liveFreshnessState: "fresh" | "stale" | "unknown" =
@@ -265,6 +263,17 @@ export default function Dashboard() {
         error={batchContext.error}
         onRetry={batchContext.retry}
       />
+      <SensorCards
+        chamberId={data ? resolvedChamberId || rawChamberId || "" : ""}
+        deviceId={deviceStatus?.device?.id ?? null}
+        timeWindow={timeWindow}
+        range={dash.range}
+        streamTick={streamTick}
+        context={batchContext.context}
+        quality={latestQualities(shown?.values, timeWindow.anchor)}
+        selected={dash.sensor}
+        onSelect={(sensor) => dash.set({ sensor })}
+      />
 
       {/* Status: permintaan, koneksi, kesegaran */}
       <div className="flex flex-wrap items-center gap-2">
@@ -318,37 +327,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Main Grid: Metrics, Chart, and Export */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 min-h-[550px]">
-        {/* Metric Cards */}
-        <div className="flex flex-col gap-6 h-full">
-          <MetricCard
-            title={
-              <>
-                {chamberName}
-                <br />
-                Sensor Suhu Lingkungan
-              </>
-            }
-            value={display.temperatureC.value}
-            unit="°C"
-            quality={shown?.values?.temperatureC?.quality}
-            isPrimary={true}
-            isLastValid={display.temperatureC.isLastValid}
-            unitColor={SENSOR_COLORS.temperature.text}
-            subtitle={temperatureCaption}
-          />
-          <MetricCard
-            title="Kelembaban Udara"
-            value={display.humidityPercent.value}
-            unit="%RH"
-            quality={shown?.values?.humidityPercent?.quality}
-            isLastValid={display.humidityPercent.isLastValid}
-            unitColor={SENSOR_COLORS.humidity.text}
-            subtitle={humidityCaption ?? "Relative Humidity"}
-          />
-        </div>
-
+      {/* Main Grid: Chart and Export */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 min-h-[550px]">
         {/* Time-series Chart */}
         <ChartPanel
           chamberId={resolvedChamberId || rawChamberId || "CH-01"}
@@ -361,53 +341,6 @@ export default function Dashboard() {
           key={mappedChamberId}
           chamberId={resolvedChamberId || rawChamberId || "CH-01"}
           activeDeviceId={deviceStatus?.device?.id || null}
-        />
-      </div>
-
-      {/* Bottom Sensor Grid: Raw Gas Concentrations */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
-        <SensorCard
-          imageSrc="/mq137.png"
-          name="MQ-137"
-          compound="Amonia (NH₃)"
-          value={display.mq137Raw.value}
-          unit="raw"
-          quality={shown?.values?.mq137Raw?.quality}
-          isLastValid={display.mq137Raw.isLastValid}
-          lastValidLabel={displayCaption(display.mq137Raw)}
-          dotColor={GAS_COLORS.mq137.line}
-          unitColor={GAS_COLORS.mq137.text}
-        />
-        <SensorCard
-          imageSrc="/mq136.png"
-          name="MQ-136"
-          compound="Hidrogen Sulfida (H₂S)"
-          value={display.mq136Raw.value}
-          unit="raw"
-          quality={shown?.values?.mq136Raw?.quality}
-          isLastValid={display.mq136Raw.isLastValid}
-          lastValidLabel={displayCaption(display.mq136Raw)}
-          dotColor={GAS_COLORS.mq136.line}
-          unitColor={GAS_COLORS.mq136.text}
-        />
-        <SensorCard
-          imageSrc="/mq4.png"
-          name="MQ-4"
-          compound="Metana (CH₄)"
-          value={display.mq4Raw.value}
-          unit="raw"
-          quality={shown?.values?.mq4Raw?.quality}
-          isLastValid={display.mq4Raw.isLastValid}
-          lastValidLabel={displayCaption(display.mq4Raw)}
-          dotColor={GAS_COLORS.mq4.line}
-          unitColor={GAS_COLORS.mq4.text}
-        />
-        <SensorCard
-          imageSrc="/dht22.png"
-          name="DHT-22"
-          compound={`Suhu: ${display.temperatureC.value !== null ? display.temperatureC.value.toFixed(1) : "--"}°C | Kel: ${display.humidityPercent.value !== null ? display.humidityPercent.value.toFixed(1) : "--"}%`}
-          dotColor={SENSOR_COLORS.temperature.line}
-          unitColor={SENSOR_COLORS.temperature.text}
         />
       </div>
     </div>
