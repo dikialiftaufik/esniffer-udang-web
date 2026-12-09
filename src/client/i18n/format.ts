@@ -52,3 +52,29 @@ export function formatDay(locale: Locale, ms: number): string {
   const { weekday, date } = dateParts(locale, ms);
   return `${weekday}, ${date}`;
 }
+
+function wibParts(locale: Locale, ms: number, options: Intl.DateTimeFormatOptions) {
+  const parts = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+    timeZone: WIB_TIME_ZONE,
+    ...options,
+  }).formatToParts(ms);
+  return (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+}
+
+/** `Senin, 17 Agustus 2026` (tooltip grafik: nama bulan lengkap). */
+export function formatLongDay(locale: Locale, ms: number): string {
+  const part = wibParts(locale, ms, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return `${part("weekday")}, ${part("day")} ${part("month")} ${part("year")}`;
+}
+
+/** `8 Des` (baris tanggal sumbu X). */
+export function formatShortDate(locale: Locale, ms: number): string {
+  const part = wibParts(locale, ms, { day: "numeric", month: "short" });
+  return `${part("day")} ${part("month")}`;
+}

@@ -25,6 +25,10 @@ const PATHS = {
   arrowUp: "M12 19V5M5 12l7-7 7 7",
   arrowDown: "M12 5v14M19 12l-7 7-7-7",
   chart: "M3 3v18h18M7 15l4-5 3 3 5-7",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2",
+  table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14",
+  chevronLeft: "m15 18-6-6 6-6",
+  chevronRight: "m9 18 6-6-6-6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

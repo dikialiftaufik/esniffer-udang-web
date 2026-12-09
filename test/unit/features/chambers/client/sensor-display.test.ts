@@ -89,16 +89,11 @@ test("lastValid dengan tanggal rusak atau nilai bukan angka diabaikan", () => {
   );
 });
 
-test("displayCaption membedakan pembacaan kini dan nilai valid terakhir (WIB)", () => {
-  assert.equal(
-    displayCaption({ value: 27.5, isLastValid: false, at: RECENT }),
-    "Ukur: 14:09:55 WIB",
-  );
-  assert.equal(
-    displayCaption({ value: 27.5, isLastValid: true, at: RECENT }),
-    "Terakhir valid: 14:09:55 WIB",
-  );
-  assert.equal(displayCaption({ value: null, isLastValid: false, at: null }), undefined);
+test("displayCaption hanya mengembalikan jam WIB angka itu; kalimatnya urusan kamus", () => {
+  assert.equal(displayCaption({ value: 27.5, isLastValid: false, at: RECENT }), "14:09:55");
+  assert.equal(displayCaption({ value: 27.5, isLastValid: true, at: RECENT }), "14:09:55");
+  assert.equal(displayCaption({ value: null, isLastValid: false, at: null }), null);
+  assert.equal(displayCaption({ value: 1, isLastValid: false, at: "bukan-waktu" }), null);
 });
 
 test("resolveSensorDisplays mengisi kelima kunci sensor", () => {

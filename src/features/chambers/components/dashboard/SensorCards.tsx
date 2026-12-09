@@ -6,55 +6,34 @@ import { rangeLabel } from "../../client/range-label";
 import type { RangeKey, TimeWindow } from "../../client/ranges";
 import { CARD_ORDER, SENSOR_CARDS } from "../../client/sensor-cards";
 import type { SeriesKey } from "../../client/series";
-import type { StreamTick } from "../../hooks/useChamberStream";
-import { useSensorCards } from "../../hooks/useSensorCards";
+import type { SensorCardsData } from "../../hooks/useSensorCards";
 import SensorCard from "./SensorCard";
 
 export interface SensorCardsProps {
-  /** Kosong = menunggu (mis. perangkat dari /latest belum diketahui). */
-  chamberId: string;
-  /** Perangkat yang sama dengan nilai terakhir di halaman. */
-  deviceId: string | null;
+  /**
+   * Data kartu dari `useSensorCards`, dipanggil di halaman supaya ringkasan
+   * rentang yang sama juga dipakai tile panel grafik (tanpa ambil dua kali).
+   */
+  cards: SensorCardsData;
   /** Jendela tunggal halaman (`resolveWindow`). */
   timeWindow: TimeWindow;
   /** Rentang terpilih; hanya untuk label "/ 15 mnt". */
   range: RangeKey;
-  streamTick: StreamTick | null;
   context: ChamberContext | null;
-  /** Kualitas pembacaan terbaru per sensor (`latestQualities`). */
-  quality: Record<SeriesKey, string | null>;
   selected: SeriesKey;
   onSelect: (sensor: SeriesKey) => void;
-  /** /latest gagal dan belum ada data (perangkat tidak diketahui). */
-  latestFailed?: boolean;
-  onRetryLatest?: () => void;
 }
 
 /** Lima kartu sensor; semua angkanya dihitung dari jendela waktu halaman. */
 export default function SensorCards({
-  chamberId,
-  deviceId,
+  cards,
   timeWindow,
   range,
-  streamTick,
   context,
-  quality,
   selected,
   onSelect,
-  latestFailed,
-  onRetryLatest,
 }: SensorCardsProps) {
   const { t } = useI18n();
-  const cards = useSensorCards({
-    chamberId,
-    deviceId,
-    timeWindow,
-    streamTick,
-    context,
-    quality,
-    latestFailed,
-    retryLatest: onRetryLatest,
-  });
   const label = rangeLabel(range, t);
   const atMs = timeWindow.anchor === "now" ? null : timeWindow.toMs;
 

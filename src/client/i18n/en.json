@@ -147,7 +147,7 @@
 
   "history.message": "History mode: showing stored data from the start time for the chosen range. The chart does not update automatically.",
   "history.startFrom": "Start from (WIB)",
-  "history.startError": "Format: dd/mm/yyyy hh:mm and not in the future.",
+  "history.startError": "The start time can’t be in the future.",
   "history.previous": "Previous",
   "history.previousHint": "Step back by the range",
   "history.next": "Next",
@@ -172,7 +172,7 @@
   "chart.yTemp": "Air temperature (°C)",
   "chart.yHum": "Relative humidity (% RH)",
   "chart.xTitle": "Time (WIB, UTC+7) · one point ≈ {interval} · {count} points",
-  "chart.summary": "Chart of {sensor}, last {range}. Latest {latest}, lowest {min}, highest {max}, average {average}.",
+  "chart.summary": "Chart of {sensor}, {window}. Latest {latest}, lowest {min}, highest {max}, average {average}.",
 
   "table.title": "All sensor data",
   "table.label": "Sensor data table",
@@ -190,5 +190,25 @@
   "table.refresh": "Refresh",
   "table.downloadCsv": "Download CSV ({count} rows)",
   "table.csvSaved": "CSV file saved.",
-  "table.csvError": "Couldn’t prepare the download. Try again."
+  "table.csvError": "Couldn’t prepare the download. Try again.",
+
+  "notice.noValues": "The device sent data in the {range} range, but {sensor} has no values (the sensor reported an error).",
+  "notice.noValuesPinned": "The device sent data in this window, but {sensor} has no values (the sensor reported an error).",
+  "notice.emptyPinned": "No sensor data in this window.",
+  "notice.emptyLast": "No sensor data in the {range} range. Last data was recorded at {time} WIB.",
+  "notice.empty": "No sensor data in the {range} range.",
+  "notice.pinLast": "Show the last data",
+  "chart.loading": "Loading chart data…",
+  "chart.error": "Chart data couldn’t be loaded.",
+  "chart.xTitleBucket": "Time (WIB, UTC+7) · averaged per {bucket} · {count} points",
+  "panel.window": "{from} – {to} WIB",
+  "panel.clock": "Server time",
+  "panel.unknown": "Device status unknown",
+  "panel.ingestWarning": "A device is sending without being paired to a chamber ({count} messages rejected in the last 24 hours). Ask a technician to pair the device with a chamber.",
+  "panel.dhtFailed": "The DHT-22 failed to read temperature/humidity.",
+  "panel.dhtFailedSince": "The DHT-22 failed to read temperature/humidity — last valid data {time} WIB.",
+  "panel.dhtDimmed": "Dimmed numbers on the cards are the last valid values, not current conditions.",
+  "panel.dhtNoValid": "No valid value is stored yet, so the cards show —.",
+  "panel.dhtCheck": "Check the DHT sensor (VCC/DATA/GND, pull-up).",
+  "history.startInvalid": "Enter a complete start date and time."
 }

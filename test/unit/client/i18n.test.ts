@@ -6,7 +6,9 @@ import {
   formatClock,
   formatDateTime,
   formatDay,
+  formatLongDay,
   formatNumber,
+  formatShortDate,
 } from "../../../src/client/i18n/format.ts";
 import * as translateModule from "../../../src/client/i18n/translate.ts";
 import type { MessageKey } from "../../../src/client/i18n/translate.ts";
@@ -45,6 +47,20 @@ test("format waktu selalu WIB dan nama hari/bulan mengikuti bahasa", () => {
   assert.equal(formatDateTime("en", ms), "17 Aug 2026 00:00:00");
   assert.equal(formatDay("id", ms), "Senin, 17 Agu 2026");
   assert.equal(formatDay("en", ms), "Monday, 17 Aug 2026");
+});
+
+test("tanggal panjang tooltip memakai nama bulan lengkap (WIB)", () => {
+  const ms = Date.UTC(2026, 7, 16, 17, 0, 0);
+  assert.equal(formatLongDay("id", ms), "Senin, 17 Agustus 2026");
+  assert.equal(formatLongDay("en", ms), "Monday, 17 August 2026");
+  // 16:59:59 UTC masih 16 Agustus di Jakarta.
+  assert.equal(formatLongDay("id", ms - 1000), "Minggu, 16 Agustus 2026");
+});
+
+test("tanggal pendek sumbu X tanpa tahun", () => {
+  const ms = Date.UTC(2026, 11, 8, 6, 0, 0);
+  assert.equal(formatShortDate("id", ms), "8 Des");
+  assert.equal(formatShortDate("en", ms), "8 Dec");
 });
 
 interface I18n {

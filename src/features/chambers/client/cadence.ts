@@ -8,6 +8,9 @@
  * bukan tebakan, melainkan median selisih timestamp yang benar-benar ada.
  */
 
+import { formatNumber } from "../../../client/i18n/format.ts";
+import { translate, type Locale } from "../../../client/i18n/translate.ts";
+
 /**
  * Median jarak antar-timestamp di dalam [fromMs, toMs] (ms), atau null bila
  * kurang dari dua pembacaan. Median dipakai agar jeda panjang (alat berhenti)
@@ -30,10 +33,16 @@ export function sampleIntervalMs(
   return gaps[Math.floor(gaps.length / 2)];
 }
 
-/** Contoh: 500 → "0,5 dtk"; 1000 → "1,0 dtk"; 12000 → "12 dtk". */
-export function formatSampleInterval(ms: number | null): string | null {
+/**
+ * Jarak titik dalam bahasa aktif. Contoh (id): 500 → "0,5 dtk"; 1000 →
+ * "1,0 dtk"; 12000 → "12 dtk"; 300000 → "5 mnt". Juga dipakai untuk langkah
+ * bucket grafik ("rata-rata per 5 dtk").
+ */
+export function formatSampleInterval(ms: number | null, locale: Locale): string | null {
   if (ms === null || !Number.isFinite(ms) || ms <= 0) return null;
   const seconds = ms / 1000;
-  const text = seconds < 10 ? seconds.toFixed(1) : String(Math.round(seconds));
-  return `${text.replace(".", ",")} dtk`;
+  if (seconds >= 60 && seconds % 60 === 0)
+    return translate(locale, "interval.minutes", { value: formatNumber(locale, seconds / 60, 0) });
+  const value = formatNumber(locale, seconds, seconds < 10 ? 1 : 0);
+  return translate(locale, "interval.seconds", { value });
 }

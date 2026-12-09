@@ -84,6 +84,8 @@ export function useSensorCards({
   });
 
   return {
+    /** Ringkasan rentang halaman; tile panel grafik memakai objek yang sama. */
+    summary: rangeSummary.summary,
     views,
     mq137Median30s,
     rangeState,
@@ -92,3 +94,5 @@ export function useSensorCards({
     retry: waiting && retryLatest ? retryLatest : rangeSummary.retry,
   };
 }
+
+export type SensorCardsData = ReturnType<typeof useSensorCards>;

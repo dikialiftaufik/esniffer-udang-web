@@ -123,6 +123,9 @@ export default function ChartPanel({
     pinned: pinnedWindow !== null,
     lastMeasuredAt,
     rangeLabel: activeRange,
+    // Panel lama (tidak lagi dipasang di halaman; dihapus Task 13) tetap berbahasa Indonesia.
+    sensor: "MQ-137, MQ-136, MQ-4",
+    locale: "id",
   });
 
   // Waktu pembacaan terbaru (persepuluh detik) supaya cadence 0,5 dtk terlihat.
@@ -140,7 +143,7 @@ export default function ChartPanel({
     () => sampleIntervalMs(buffer.ts, fromMs, toMs),
     [buffer, fromMs, toMs],
   );
-  const cadenceLabel = formatSampleInterval(cadence);
+  const cadenceLabel = formatSampleInterval(cadence, "id");
 
   const handleRangeChange = (newRange: TimeRange) => {
     if (newRange === activeRange) return;
@@ -232,7 +235,7 @@ export default function ChartPanel({
         {(isLoading || plotWidthPx <= 0) && rows.length === 0 ? (
           <ChartLoading />
         ) : error && rows.length === 0 ? (
-          <ChartFetchError message={error} onRetry={retry} />
+          <ChartFetchError onRetry={retry} />
         ) : notice ? (
           <ChartNoticeView
             notice={notice}

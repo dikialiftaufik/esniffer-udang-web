@@ -40,12 +40,20 @@ test("sampleIntervalMs: kurang dari dua pembacaan atau timestamp kembar → null
   assert.equal(sampleIntervalMs([500, 500], 0, 1000), null);
 });
 
-test("formatSampleInterval memakai koma desimal Indonesia", () => {
-  assert.equal(formatSampleInterval(500), "0,5 dtk");
-  assert.equal(formatSampleInterval(1000), "1,0 dtk");
-  assert.equal(formatSampleInterval(250), "0,3 dtk");
-  assert.equal(formatSampleInterval(12_000), "12 dtk");
-  assert.equal(formatSampleInterval(null), null);
-  assert.equal(formatSampleInterval(0), null);
-  assert.equal(formatSampleInterval(Number.NaN), null);
+test("formatSampleInterval mengikuti bahasa: koma desimal dan satuan Indonesia", () => {
+  assert.equal(formatSampleInterval(500, "id"), "0,5 dtk");
+  assert.equal(formatSampleInterval(1000, "id"), "1,0 dtk");
+  assert.equal(formatSampleInterval(250, "id"), "0,3 dtk");
+  assert.equal(formatSampleInterval(12_000, "id"), "12 dtk");
+  assert.equal(formatSampleInterval(null, "id"), null);
+  assert.equal(formatSampleInterval(0, "id"), null);
+  assert.equal(formatSampleInterval(Number.NaN, "id"), null);
+});
+
+test("formatSampleInterval: bahasa Inggris dan langkah bucket menit", () => {
+  assert.equal(formatSampleInterval(500, "en"), "0.5 sec");
+  assert.equal(formatSampleInterval(30_000, "en"), "30 sec");
+  assert.equal(formatSampleInterval(60_000, "id"), "1 mnt");
+  assert.equal(formatSampleInterval(300_000, "id"), "5 mnt");
+  assert.equal(formatSampleInterval(300_000, "en"), "5 min");
 });

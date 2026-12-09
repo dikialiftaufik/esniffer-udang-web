@@ -147,7 +147,7 @@
 
   "history.message": "Mode riwayat: menampilkan data tersimpan sejak waktu mulai selama rentang terpilih. Grafik tidak diperbarui otomatis.",
   "history.startFrom": "Mulai dari (WIB)",
-  "history.startError": "Format: dd/mm/yyyy jj:mm dan tidak boleh di masa depan.",
+  "history.startError": "Waktu mulai tidak boleh di masa depan.",
   "history.previous": "Sebelumnya",
   "history.previousHint": "Geser mundur sepanjang rentang",
   "history.next": "Berikutnya",
@@ -172,7 +172,7 @@
   "chart.yTemp": "Suhu udara (°C)",
   "chart.yHum": "Kelembapan relatif (% RH)",
   "chart.xTitle": "Waktu (WIB, UTC+7) · tiap titik ≈ {interval} · {count} titik",
-  "chart.summary": "Grafik {sensor}, {range} terakhir. Terakhir {latest}, terendah {min}, tertinggi {max}, rata-rata {average}.",
+  "chart.summary": "Grafik {sensor}, {window}. Terakhir {latest}, terendah {min}, tertinggi {max}, rata-rata {average}.",
 
   "table.title": "Data semua sensor",
   "table.label": "Tabel data sensor",
@@ -190,5 +190,25 @@
   "table.refresh": "Refresh",
   "table.downloadCsv": "Unduh CSV ({count} baris)",
   "table.csvSaved": "File CSV disimpan.",
-  "table.csvError": "Gagal menyiapkan unduhan. Coba lagi."
+  "table.csvError": "Gagal menyiapkan unduhan. Coba lagi.",
+
+  "notice.noValues": "Alat mengirim data pada rentang {range}, tetapi {sensor} tidak punya nilai (sensor melaporkan error).",
+  "notice.noValuesPinned": "Alat mengirim data di jendela ini, tetapi {sensor} tidak punya nilai (sensor melaporkan error).",
+  "notice.emptyPinned": "Tidak ada data sensor di jendela ini.",
+  "notice.emptyLast": "Tidak ada data sensor pada rentang {range}. Data terakhir tercatat {time} WIB.",
+  "notice.empty": "Tidak ada data sensor pada rentang {range}.",
+  "notice.pinLast": "Tampilkan data terakhir",
+  "chart.loading": "Memuat data grafik…",
+  "chart.error": "Data grafik tidak dapat dimuat.",
+  "chart.xTitleBucket": "Waktu (WIB, UTC+7) · rata-rata per {bucket} · {count} titik",
+  "panel.window": "{from} – {to} WIB",
+  "panel.clock": "Jam server",
+  "panel.unknown": "Status perangkat tidak diketahui",
+  "panel.ingestWarning": "Ada alat mengirim tanpa pasangan chamber ({count} pesan ditolak 24 jam terakhir). Minta teknisi memasangkan alat ke chamber.",
+  "panel.dhtFailed": "DHT-22 gagal membaca suhu/kelembapan.",
+  "panel.dhtFailedSince": "DHT-22 gagal membaca suhu/kelembapan — data valid terakhir {time} WIB.",
+  "panel.dhtDimmed": "Angka redup pada kartu adalah nilai valid terakhir, bukan kondisi sekarang.",
+  "panel.dhtNoValid": "Belum ada nilai valid tersimpan, jadi kartu menampilkan —.",
+  "panel.dhtCheck": "Periksa sensor DHT (VCC/DATA/GND, pull-up).",
+  "history.startInvalid": "Isi tanggal dan jam mulai yang lengkap."
 }
