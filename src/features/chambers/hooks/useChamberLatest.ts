@@ -109,8 +109,13 @@ export function useChamberLatest(
   const lastFetchTimeRef = useRef<number>(0);
   const isPollingHaltedRef = useRef(false);
   const pausedRef = useRef(paused);
+  const fetchLatestRef = useRef<(isInitial?: boolean) => Promise<void>>(async () => {});
+  // SSE hidup/mati hanya mengubah tempo polling, tanpa mengosongkan data yang tampil.
+  // Saat SSE mati, polling cepat langsung dilanjutkan tanpa menunggu jeda 5 dtk.
   useEffect(() => {
+    const wasPaused = pausedRef.current;
     pausedRef.current = paused;
+    if (wasPaused && !paused) void fetchLatestRef.current(false);
   }, [paused]);
 
   // Clear pending timers and active fetch
@@ -124,10 +129,6 @@ export function useChamberLatest(
       abortControllerRef.current = null;
     }
   }, []);
-
-  const fetchLatestRef = useRef<(isInitial?: boolean) => Promise<void>>(
-    async () => {},
-  );
 
   useEffect(() => {
     fetchLatestRef.current = async (isInitial = false) => {
@@ -284,7 +285,7 @@ export function useChamberLatest(
     return () => {
       cleanup();
     };
-  }, [resolvedChamberId, initialIntervalMs, paused, cleanup]);
+  }, [resolvedChamberId, initialIntervalMs, cleanup]);
 
   return {
     data,
