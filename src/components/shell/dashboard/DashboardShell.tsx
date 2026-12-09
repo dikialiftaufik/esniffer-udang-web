@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import DashboardHeader from "./DashboardHeader";
+import { applyThemeAttribute } from "./theme-boot";
 import { useTheme } from "./useTheme";
 
 /**
- * Kerangka dashboard v2: cakupan token `.v2[data-theme]`, tautan lewati ke
+ * Kerangka dashboard v2: cakupan token `.v2` (tema dari `<html data-v2-theme>`), tautan lewati ke
  * konten, navbar, dan konten. Tanpa footer. Lebar maksimum 1920 px, padding
  * `16px 32px 40px` (sisi 16 px di layar sempit).
  */
@@ -18,9 +20,12 @@ export default function DashboardShell({
 }) {
   const { t } = useI18n();
   const { theme } = useTheme();
+  // Selaraskan atribut <html> bila pilihan tersimpan berubah di luar setTheme
+  // (mis. tab lain); skrip pra-paint sudah menulisnya sebelum hidrasi.
+  useEffect(() => applyThemeAttribute(document.documentElement, theme), [theme]);
 
   return (
-    <div className={`v2 ${fontClassName} flex min-h-dvh flex-col`} data-theme={theme}>
+    <div className={`v2 ${fontClassName} flex min-h-dvh flex-col`}>
       <div className="relative mx-auto box-border flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-4 pb-10 pt-4 md:px-8">
         <a
           href="#konten-utama"

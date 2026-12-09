@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { THEME_BOOT_SCRIPT } from "../components/shell/dashboard/theme-boot";
 import "./globals.css";
 
 // metadataBase mengikuti APP_BASE_URL di hosting produksi (mis.
@@ -31,6 +32,14 @@ export default function RootLayout({
     // itu bukan bug aplikasi. Karena hanya berlaku satu level, mismatch pada
     // elemen anak tetap dilaporkan.
     <html lang="id" suppressHydrationWarning>
+      <head>
+        {/* Tema gelap dashboard v2 sebelum lukisan pertama (tanpa kilatan
+            terang). Di layout root, bukan (dashboard), karena layout root tidak
+            dirender ulang saat navigasi klien: React tidak pernah membuat
+            <script> ini di browser. Hanya menambah atribut <html>, yang sudah
+            ber-suppressHydrationWarning. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body
         className="text-white font-sans antialiased selection:bg-cyan-500/30"
         suppressHydrationWarning

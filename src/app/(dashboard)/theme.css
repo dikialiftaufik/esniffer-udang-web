@@ -2,9 +2,13 @@
  * Token warna dashboard v2. Hanya berlaku di dalam `.v2` (route group
  * (dashboard)), jadi halaman lain tidak berubah. Komponen memakai token ini
  * lewat `var(--…)`; tidak ada hex di komponen.
+ *
+ * Terang adalah bawaan; gelap aktif lewat `<html data-v2-theme="dark">`, yang
+ * ditulis skrip pra-paint sebelum hidrasi (lihat
+ * `src/components/shell/dashboard/theme-boot.ts`).
  */
 
-.v2[data-theme="light"] {
+.v2 {
   color-scheme: light;
   --bg: #d5dee8;
   --nav: #eaf0f6;
@@ -57,7 +61,7 @@
   --sd: #3267c8;
 }
 
-.v2[data-theme="dark"] {
+:root[data-v2-theme="dark"] .v2 {
   color-scheme: dark;
   --bg: #0b1220;
   --nav: #111b2e;
@@ -114,17 +118,17 @@
 }
 
 /* Warna sensor: `--c` garis, `--t` latar kartu, `--tx2` teks, `--ic` di atas `--c`. */
-.v2[data-theme="light"] .c-mq4 { --c: #00996f; --t: #d9f0e8; --tx2: #00644a; --ic: #ffffff; }
-.v2[data-theme="light"] .c-mq136 { --c: #b87500; --t: #f8eacb; --tx2: #7a4b00; --ic: #ffffff; }
-.v2[data-theme="light"] .c-mq137 { --c: #d4579a; --t: #fbe3ef; --tx2: #8f1f5c; --ic: #ffffff; }
-.v2[data-theme="light"] .c-temp { --c: #9a4300; --t: #f8e3d3; --tx2: #7a3500; --ic: #ffffff; }
-.v2[data-theme="light"] .c-hum { --c: #0072b2; --t: #dcebf5; --tx2: #00548a; --ic: #ffffff; }
+.v2 .c-mq4 { --c: #00996f; --t: #d9f0e8; --tx2: #00644a; --ic: #ffffff; }
+.v2 .c-mq136 { --c: #b87500; --t: #f8eacb; --tx2: #7a4b00; --ic: #ffffff; }
+.v2 .c-mq137 { --c: #d4579a; --t: #fbe3ef; --tx2: #8f1f5c; --ic: #ffffff; }
+.v2 .c-temp { --c: #9a4300; --t: #f8e3d3; --tx2: #7a3500; --ic: #ffffff; }
+.v2 .c-hum { --c: #0072b2; --t: #dcebf5; --tx2: #00548a; --ic: #ffffff; }
 
-.v2[data-theme="dark"] .c-mq4 { --c: #009e73; --t: #0f2a24; --tx2: #4fd1a8; --ic: #0f172a; }
-.v2[data-theme="dark"] .c-mq136 { --c: #e69f00; --t: #2e2208; --tx2: #ffc24d; --ic: #0f172a; }
-.v2[data-theme="dark"] .c-mq137 { --c: #d985b3; --t: #2d1a25; --tx2: #f0b0ce; --ic: #0f172a; }
-.v2[data-theme="dark"] .c-temp { --c: #d55e00; --t: #2e1b10; --tx2: #ff9a5c; --ic: #0f172a; }
-.v2[data-theme="dark"] .c-hum { --c: #1f86c7; --t: #10243a; --tx2: #7cc0ee; --ic: #0f172a; }
+:root[data-v2-theme="dark"] .v2 .c-mq4 { --c: #009e73; --t: #0f2a24; --tx2: #4fd1a8; --ic: #0f172a; }
+:root[data-v2-theme="dark"] .v2 .c-mq136 { --c: #e69f00; --t: #2e2208; --tx2: #ffc24d; --ic: #0f172a; }
+:root[data-v2-theme="dark"] .v2 .c-mq137 { --c: #d985b3; --t: #2d1a25; --tx2: #f0b0ce; --ic: #0f172a; }
+:root[data-v2-theme="dark"] .v2 .c-temp { --c: #d55e00; --t: #2e1b10; --tx2: #ff9a5c; --ic: #0f172a; }
+:root[data-v2-theme="dark"] .v2 .c-hum { --c: #1f86c7; --t: #10243a; --tx2: #7cc0ee; --ic: #0f172a; }
 
 .v2 {
   background: var(--bg);
@@ -145,8 +149,8 @@
 }
 
 /* Logo mengikuti tema. */
-.v2[data-theme="light"] .v2-logo-dark,
-.v2[data-theme="dark"] .v2-logo-light {
+:root:not([data-v2-theme="dark"]) .v2 .v2-logo-dark,
+:root[data-v2-theme="dark"] .v2 .v2-logo-light {
   display: none;
 }
 
