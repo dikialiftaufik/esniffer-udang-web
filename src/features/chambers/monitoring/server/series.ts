@@ -4,6 +4,7 @@ import { gzipJsonResponse, jsonResponse } from "../../../../server/http/response
 import { parseIsoDate, validateTimeRange } from "../../../../server/http/validation.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
+import { chamberReadingsBetween, resolveDeviceId } from "./readings.ts";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,18 +124,9 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
   }
 
   const filterDeviceId = url.searchParams.get("deviceId");
-  let deviceUuid: string | null = null;
-  if (filterDeviceId) {
-    if (UUID_REGEX.test(filterDeviceId)) {
-      deviceUuid = filterDeviceId;
-    } else {
-      const dev = await prisma.device.findUnique({
-        where: { mqttDeviceId: filterDeviceId },
-      });
-      if (!dev) throw notFound(`Device "${filterDeviceId}" not found`);
-      deviceUuid = dev.id;
-    }
-  }
+  const deviceUuid = filterDeviceId
+    ? await resolveDeviceId(filterDeviceId)
+    : null;
 
   // Build SELECT clauses for aggregated metrics
   // CRITICAL: AVG, MIN, MAX in PostgreSQL ignore NULLs automatically.
@@ -162,21 +154,12 @@ export async function getChamberSeries({ request, context }: ServiceEnv<{ chambe
     }
   }
 
-  const deviceFilterSql = deviceUuid
-    ? Prisma.sql`AND device_id = ${deviceUuid}::uuid`
-    : Prisma.empty;
-
   const rawRows = await prisma.$queryRaw<
     Array<Record<string, unknown>>
   >(Prisma.sql`
     SELECT
       ${Prisma.raw(selectParts.join(", "))}
-    FROM sensor_readings
-    WHERE chamber_id = ${chamber.id}::uuid
-      AND measurement_time_quality IN ('SYNCED', 'RECONSTRUCTED')
-      AND measured_at >= ${fromDate}
-      AND measured_at <= ${toDate}
-      ${deviceFilterSql}
+    ${chamberReadingsBetween(chamber.id, fromDate, toDate, deviceUuid)}
     GROUP BY bucket_start
     ORDER BY bucket_start ASC;
   `);

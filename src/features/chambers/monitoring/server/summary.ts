@@ -9,6 +9,7 @@ import type {
   Point,
   RangeSummary,
 } from "../../../../shared/telemetry/summary.ts";
+import { chamberReadingsBetween, resolveDeviceId } from "./readings.ts";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -105,16 +106,6 @@ async function aggregateRange(
   return { rows: Number(stats.total_count), metrics };
 }
 
-/** Sama dengan series: UUID dipakai langsung, ID MQTT dicari dulu. */
-async function resolveDeviceId(deviceId: string): Promise<string> {
-  if (UUID_REGEX.test(deviceId)) return deviceId;
-  const device = await prisma.device.findUnique({
-    where: { mqttDeviceId: deviceId },
-  });
-  if (!device) throw notFound(`Device "${deviceId}" not found`);
-  return device.id;
-}
-
 export async function getChamberSummary({ request, context }: ServiceEnv<{ chamberId: string }>): Promise<Response> {
   const { chamberId } = await context.params;
 
@@ -134,19 +125,11 @@ export async function getChamberSummary({ request, context }: ServiceEnv<{ chamb
   validateTimeRangeCalendar(from, to, 1);
 
   const filterDeviceId = url.searchParams.get("deviceId");
-  const deviceFilterSql = filterDeviceId
-    ? Prisma.sql`AND device_id = ${await resolveDeviceId(filterDeviceId)}::uuid`
-    : Prisma.empty;
-
-  // Filter baris yang sama dengan series, agar ringkasan cocok dengan grafik.
-  const rowsBetween = (start: Date) => Prisma.sql`
-    FROM sensor_readings
-    WHERE chamber_id = ${chamber.id}::uuid
-      AND measurement_time_quality IN ('SYNCED', 'RECONSTRUCTED')
-      AND measured_at >= ${start}
-      AND measured_at <= ${to}
-      ${deviceFilterSql}
-  `;
+  const deviceUuid = filterDeviceId
+    ? await resolveDeviceId(filterDeviceId)
+    : null;
+  const rowsBetween = (start: Date) =>
+    chamberReadingsBetween(chamber.id, start, to, deviceUuid);
 
   const stats = await aggregateRange(rowsBetween(from));
   // Jendela median dihitung dari `to`, tidak dipotong oleh `from`.
