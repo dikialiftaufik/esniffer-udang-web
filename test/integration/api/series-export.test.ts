@@ -441,6 +441,33 @@ describe("HTTP API v1: Time-Bucket Series & Safe CSV Export Tests", () => {
     assert.ok(body.error.message.includes("Invalid format"));
   });
 
+  it("6c. series menerima rentang 6 bulan sampai 366 hari, lebih dari itu 422", async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const to = Date.parse("2026-09-23T00:00:00.000Z");
+    const get = (days: number) =>
+      getSeries(
+        new URLSearchParams({
+          from: new Date(to - days * day).toISOString(),
+          to: new Date(to).toISOString(),
+          bucket: "5m",
+          format: "columns",
+          metrics: "mq137Raw",
+        }),
+      );
+
+    const halfYear = await get(182);
+    assert.strictEqual(halfYear.status, 200);
+    const body = await halfYear.json();
+    assert.ok(body.data.i.length >= 1);
+    assert.strictEqual(body.data.stepMs, 300_000);
+
+    assert.strictEqual((await get(366)).status, 200);
+
+    const tooLong = await get(367);
+    assert.strictEqual(tooLong.status, 422);
+    assert.ok((await tooLong.json()).error.message.includes("366 days"));
+  });
+
   it("3. Sanitasi Formula Injection CSV (sanitizeCsvCell & buildCsvRow)", () => {
     // Karakter pemicu formula: =, +, -, @, \t, \r
     assert.strictEqual(sanitizeCsvCell("=SUM(A1:A10)"), `'=SUM(A1:A10)`);

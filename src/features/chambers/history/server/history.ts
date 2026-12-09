@@ -1,10 +1,11 @@
-import { Prisma } from "@prisma/client";
 import { notFound, validationError } from "../../../../server/http/errors.ts";
 import { computeFilterHash, decodeCursor, encodeCursor, getCursorSigningSecret, type PaginationFilter } from "../../../../server/http/pagination.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseIsoDate, parseLimit, parseSnapshotWatermark, validateTimeRangeCalendar } from "../../../../server/http/validation.ts";
 import { getCurrentWatermark, prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
+import { getHistoryPage } from "./history-page.ts";
+import { HISTORY_INCLUDE, historyWhere, toHistoryItem } from "./history-rows.ts";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,6 +24,10 @@ export async function getChamberHistory({ request, context }: ServiceEnv<{ chamb
   }
 
   const url = new URL(request.url);
+  // Mode halaman bernomor; tanpa `page` tetap paginasi kursor di bawah.
+  if (url.searchParams.has("page")) {
+    return getHistoryPage(chamber.id, url.searchParams);
+  }
   const cursor = url.searchParams.get("cursor");
   const limit = parseLimit(url.searchParams.get("limit"), 100, 500);
   const filterDeviceId = url.searchParams.get("deviceId") || undefined;
@@ -106,26 +111,9 @@ export async function getChamberHistory({ request, context }: ServiceEnv<{ chamb
     );
   }
 
-  // Build Prisma query condition
-  const where: Prisma.SensorReadingWhereInput = {
-    chamberId: chamber.id,
-    measurementTimeQuality: { in: ["SYNCED", "RECONSTRUCTED"] },
-    measuredAt: {
-      gte: fromDate,
-      lte: toDate,
-    },
-    historySequence: {
-      lte: snapshotWatermark,
-    },
-  };
-
-  if (filterDeviceId) {
-    if (UUID_REGEX.test(filterDeviceId)) {
-      where.deviceId = filterDeviceId;
-    } else {
-      where.device = { mqttDeviceId: filterDeviceId };
-    }
-  }
+  const where = historyWhere(chamber.id, fromDate, toDate, filterDeviceId, {
+    lte: snapshotWatermark,
+  });
 
   if (cursorTuple) {
     where.OR = [
@@ -150,9 +138,7 @@ export async function getChamberHistory({ request, context }: ServiceEnv<{ chamb
       { receivedAt: "desc" },
       { historySequence: "desc" },
     ],
-    include: {
-      device: { select: { id: true, mqttDeviceId: true, name: true } },
-    },
+    include: HISTORY_INCLUDE,
   });
 
   const hasMore = readings.length > limit;
@@ -160,26 +146,10 @@ export async function getChamberHistory({ request, context }: ServiceEnv<{ chamb
 
   // Baris eligible yang lebih baru dari snapshot (di atas watermark):
   // sudah tersimpan dan tampil di grafik, tapi ikut tabel/unduhan berikutnya.
-  const pendingWhere: Prisma.SensorReadingWhereInput = {
-    chamberId: chamber.id,
-    measurementTimeQuality: { in: ["SYNCED", "RECONSTRUCTED"] },
-    measuredAt: {
-      gte: fromDate,
-      lte: toDate,
-    },
-    historySequence: {
-      gt: snapshotWatermark,
-    },
-  };
-  if (filterDeviceId) {
-    if (UUID_REGEX.test(filterDeviceId)) {
-      pendingWhere.deviceId = filterDeviceId;
-    } else {
-      pendingWhere.device = { mqttDeviceId: filterDeviceId };
-    }
-  }
   const aboveWatermarkCount = await prisma.sensorReading.count({
-    where: pendingWhere,
+    where: historyWhere(chamber.id, fromDate, toDate, filterDeviceId, {
+      gt: snapshotWatermark,
+    }),
   });
 
   let nextCursor: string | null = null;
@@ -205,45 +175,7 @@ export async function getChamberHistory({ request, context }: ServiceEnv<{ chamb
     );
   }
 
-  const data = items.map((r) => ({
-    id: r.id,
-    deviceId: r.deviceId,
-    chamberId: r.chamberId,
-    messageId: r.messageId,
-    payloadSha256: r.payloadSha256,
-    measuredAt: r.measuredAt ? r.measuredAt.toISOString() : null,
-    receivedAt: r.receivedAt.toISOString(),
-    measurementTimeQuality: r.measurementTimeQuality,
-    historySequence: r.historySequence ? r.historySequence.toString() : null,
-    device: r.device,
-    values: {
-      temperatureC: {
-        value: r.temperatureC !== null ? Number(r.temperatureC) : null,
-        unit: "°C",
-        quality: r.temperatureQuality,
-      },
-      humidityPercent: {
-        value: r.humidityPercent !== null ? Number(r.humidityPercent) : null,
-        unit: "%RH",
-        quality: r.humidityQuality,
-      },
-      mq137Raw: {
-        value: r.mq137Raw !== null ? Number(r.mq137Raw) : null,
-        unit: "raw",
-        quality: r.mq137Quality,
-      },
-      mq136Raw: {
-        value: r.mq136Raw !== null ? Number(r.mq136Raw) : null,
-        unit: "raw",
-        quality: r.mq136Quality,
-      },
-      mq4Raw: {
-        value: r.mq4Raw !== null ? Number(r.mq4Raw) : null,
-        unit: "raw",
-        quality: r.mq4Quality,
-      },
-    },
-  }));
+  const data = items.map(toHistoryItem);
 
   return jsonResponse(data, {
     nextCursor,

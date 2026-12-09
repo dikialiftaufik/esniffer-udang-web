@@ -8,7 +8,7 @@ import { chamberReadingsBetween, resolveDeviceId } from "./readings.ts";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MAX_RANGE_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
+const MAX_RANGE_MS = 366 * 24 * 60 * 60 * 1000; // satu tahun, kabisat termasuk
 
 const ALLOWED_METRICS: Record<string, string> = {
   temperatureC: "temperature_c",
