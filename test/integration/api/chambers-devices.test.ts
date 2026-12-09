@@ -376,6 +376,41 @@ describe("HTTP API v1: Chambers, Devices, and Assignments CRUD & Integrity Tests
     createdAssignmentId = body.data.id;
   });
 
+  it("8b. GET /api/v1/chambers menyertakan deviceNames dari assignment aktif saja", async () => {
+    // Perangkat kedua yang pernah terpasang di chamber ini tetapi sudah dilepas.
+    const formerDevice = await prisma.device.create({
+      data: { mqttDeviceId: `esp32-old-${testPrefix}`, name: `Former ${testPrefix}` },
+    });
+    const ended = await prisma.deviceAssignment.create({
+      data: {
+        deviceId: formerDevice.id,
+        chamberId: createdChamberId,
+        activeFrom: new Date("2026-08-01T00:00:00.000Z"),
+        activeUntil: new Date("2026-08-15T00:00:00.000Z"),
+      },
+    });
+    try {
+      const res = await getChambersHandler(
+        new Request("http://localhost:3000/api/v1/chambers?limit=100", {
+          headers: { Cookie: viewerCookie },
+        }),
+      );
+      assert.strictEqual(res.status, 200);
+      const body = await res.json();
+      const chamber = body.data.find(
+        (c: { code: string }) => c.code === chamberCode,
+      );
+      assert.ok(chamber, `Chamber ${chamberCode} harus ada dalam daftar`);
+      assert.deepStrictEqual(chamber.deviceNames, ["Updated Device Name"]);
+      // Field lama tetap ada.
+      assert.strictEqual(chamber.activeDeviceCount, 1);
+      assert.strictEqual(chamber.name, "Updated Chamber Name");
+    } finally {
+      await prisma.deviceAssignment.delete({ where: { id: ended.id } });
+      await prisma.device.delete({ where: { id: formerDevice.id } });
+    }
+  });
+
   it("9. POST /api/v1/assignments/[id]/end mengakhiri penugasan secara aman", async () => {
     const endReq = new Request(
       `http://localhost:3000/api/v1/assignments/${createdAssignmentId}/end`,
