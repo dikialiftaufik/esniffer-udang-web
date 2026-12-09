@@ -50,6 +50,9 @@ export function createReactHarness() {
         },
       ];
     },
+    createContext: (value: unknown) => ({ value, Provider: "provider" }),
+    useContext: (context: { value: unknown }) => context.value,
+    useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
     useRef: (initial: unknown) => memo(() => ({ current: initial }), []),
     useMemo: memo,
     useCallback: (callback: unknown, deps: unknown[]) =>
