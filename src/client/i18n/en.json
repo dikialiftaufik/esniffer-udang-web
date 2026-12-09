@@ -217,6 +217,7 @@
   "chart.xTitleBucket": "Time (WIB, UTC+7) · averaged per {bucket} · {count} points",
   "panel.window": "{from} – {to} WIB",
   "panel.clock": "Server time",
+  "panel.clockTime": "{time} WIB",
   "panel.unknown": "Device status unknown",
   "panel.ingestWarning": "A device is sending without being paired to a chamber ({count} messages rejected in the last 24 hours). Ask a technician to pair the device with a chamber.",
   "panel.dhtFailed": "The DHT-22 failed to read temperature/humidity.",

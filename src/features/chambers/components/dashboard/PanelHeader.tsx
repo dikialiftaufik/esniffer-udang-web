@@ -98,7 +98,7 @@ export default function PanelHeader(props: PanelHeaderProps) {
         <div className={`${CHIP} ${CHIP_TONE.neutral}`}>
           <Icon name="clock" size={18} />
           <span className="sr-only">{t("panel.clock")}:</span>
-          <b className="v2-mono text-sm font-bold">{formatClock(props.nowMs)} WIB</b>
+          <b className="v2-mono text-sm font-bold">{t("panel.clockTime", { time: formatClock(props.nowMs) })}</b>
           <span className="text-[13px] text-[var(--mu)]">{formatDay(locale, props.nowMs)}</span>
         </div>
         <span role="status" data-connection-chip={chip.tone} className={`${CHIP} ${CHIP_TONE[chip.tone]}`}>

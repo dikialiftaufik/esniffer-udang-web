@@ -217,6 +217,7 @@
   "chart.xTitleBucket": "Waktu (WIB, UTC+7) · rata-rata per {bucket} · {count} titik",
   "panel.window": "{from} – {to} WIB",
   "panel.clock": "Jam server",
+  "panel.clockTime": "{time} WIB",
   "panel.unknown": "Status perangkat tidak diketahui",
   "panel.ingestWarning": "Ada alat mengirim tanpa pasangan chamber ({count} pesan ditolak 24 jam terakhir). Minta teknisi memasangkan alat ke chamber.",
   "panel.dhtFailed": "DHT-22 gagal membaca suhu/kelembapan.",
