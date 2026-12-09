@@ -63,3 +63,10 @@ export function serviceUnavailable(
 ): HttpError {
   return new HttpError(503, "SERVICE_UNAVAILABLE", message);
 }
+
+/** Kueri baca dihentikan Postgres karena melewati `statement_timeout`. */
+export function queryTimeout(
+  message = "Kueri data terlalu lama dan dihentikan setelah 15 detik. Persempit rentang waktu lalu coba lagi.",
+): HttpError {
+  return new HttpError(503, "QUERY_TIMEOUT", message);
+}

@@ -7,7 +7,8 @@
 import { validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseIsoDate, parseLimit, parseSnapshotWatermark, validateTimeRangeCalendar } from "../../../../server/http/validation.ts";
-import { getCurrentWatermark, prisma } from "../../../../server/db/client.ts";
+import { getCurrentWatermark } from "../../../../server/db/client.ts";
+import { withQueryTimeout } from "../../../../server/db/query-timeout.ts";
 import { HISTORY_INCLUDE, historyWhere, toHistoryItem } from "./history-rows.ts";
 
 /** Daftar tetap: hanya nama di sini yang boleh menjadi kolom ORDER BY. */
@@ -60,35 +61,40 @@ export async function getHistoryPage(
   const to = parseIsoDate(params.get("to"), "to", true)!;
   validateTimeRangeCalendar(from, to, 1);
 
-  const snapshotWatermark = parseSnapshotWatermark(
-    params.get("snapshotWatermark"),
-    await getCurrentWatermark(),
-  );
   const deviceId = params.get("deviceId") || undefined;
-  const where = historyWhere(chamberId, from, to, deviceId, {
-    lte: snapshotWatermark,
-  });
 
-  const readings = await prisma.sensorReading.findMany({
-    where,
-    // measuredAt tidak pernah null di sini; tanpa klausa NULLS, urutannya
-    // tetap bisa memakai indeks waktu.
-    orderBy: [
-      sort === "measuredAt"
-        ? { measuredAt: order }
-        : { [sort]: { sort: order, nulls: "last" } },
-      { historySequence: order },
-    ],
-    skip: (page - 1) * limit,
-    take: limit,
-    include: HISTORY_INCLUDE,
-  });
-  const total = await prisma.sensorReading.count({ where });
-  const aboveWatermarkCount = await prisma.sensorReading.count({
-    where: historyWhere(chamberId, from, to, deviceId, {
-      gt: snapshotWatermark,
-    }),
-  });
+  // Rentang panjang bisa lambat: dibatalkan Postgres setelah 15 dtk (503).
+  const { snapshotWatermark, readings, total, aboveWatermarkCount } =
+    await withQueryTimeout(async (tx) => {
+      const snapshotWatermark = parseSnapshotWatermark(
+        params.get("snapshotWatermark"),
+        await getCurrentWatermark(tx),
+      );
+      const where = historyWhere(chamberId, from, to, deviceId, {
+        lte: snapshotWatermark,
+      });
+      const readings = await tx.sensorReading.findMany({
+        where,
+        // measuredAt tidak pernah null di sini; tanpa klausa NULLS, urutannya
+        // tetap bisa memakai indeks waktu.
+        orderBy: [
+          sort === "measuredAt"
+            ? { measuredAt: order }
+            : { [sort]: { sort: order, nulls: "last" } },
+          { historySequence: order },
+        ],
+        skip: (page - 1) * limit,
+        take: limit,
+        include: HISTORY_INCLUDE,
+      });
+      const total = await tx.sensorReading.count({ where });
+      const aboveWatermarkCount = await tx.sensorReading.count({
+        where: historyWhere(chamberId, from, to, deviceId, {
+          gt: snapshotWatermark,
+        }),
+      });
+      return { snapshotWatermark, readings, total, aboveWatermarkCount };
+    });
 
   return jsonResponse(readings.map(toHistoryItem), {
     page,

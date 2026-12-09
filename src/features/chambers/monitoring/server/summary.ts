@@ -3,6 +3,7 @@ import { notFound } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseIsoDate, validateTimeRangeCalendar } from "../../../../server/http/validation.ts";
 import { prisma } from "../../../../server/db/client.ts";
+import { withQueryTimeout } from "../../../../server/db/query-timeout.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 import type { MetricKey } from "../../../../shared/dataset/freshness-reference.ts";
 import type {
@@ -44,9 +45,10 @@ const AGGREGATES = METRIC_KEYS.map((key) => {
  * satu pindai dengan MIN/MAX atas array terukur sekitar 20 kali lebih lambat.
  */
 async function aggregateRange(
+  db: Prisma.TransactionClient,
   rows: Prisma.Sql,
 ): Promise<Pick<RangeSummary, "rows" | "metrics">> {
-  const [stats] = await prisma.$queryRaw<Array<Record<string, unknown>>>(
+  const [stats] = await db.$queryRaw<Array<Record<string, unknown>>>(
     Prisma.sql`SELECT COUNT(*) AS total_count, ${Prisma.raw(AGGREGATES)} ${rows}`,
   );
 
@@ -57,7 +59,7 @@ async function aggregateRange(
       ) AS ${Prisma.raw(`${key}_${kind}`)}`,
     ),
   );
-  const [times] = await prisma.$queryRaw<Array<Record<string, Date | null>>>(
+  const [times] = await db.$queryRaw<Array<Record<string, Date | null>>>(
     Prisma.sql`SELECT ${Prisma.join(extremeTimes)} ${rows}`,
   );
 
@@ -76,7 +78,7 @@ async function aggregateRange(
     const order = Prisma.raw(
       `measured_at ${direction}, received_at ${direction}, history_sequence ${direction}`,
     );
-    const [row] = await prisma.$queryRaw<
+    const [row] = await db.$queryRaw<
       Array<{ value: number; measured_at: Date }>
     >(Prisma.sql`
       SELECT ${column}::float8 AS value, measured_at ${rows}
@@ -131,14 +133,18 @@ export async function getChamberSummary({ request, context }: ServiceEnv<{ chamb
   const rowsBetween = (start: Date) =>
     chamberReadingsBetween(chamber.id, start, to, deviceUuid);
 
-  const stats = await aggregateRange(rowsBetween(from));
-  // Jendela median dihitung dari `to`, tidak dipotong oleh `from`.
-  const [median] = await prisma.$queryRaw<
-    Array<{ median: number | null }>
-  >(Prisma.sql`
-    SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY mq137_raw::float8) AS median
-    ${rowsBetween(new Date(to.getTime() - MEDIAN_WINDOW_MS))}
-  `);
+  // Rentang panjang bisa lambat: dibatalkan Postgres setelah 15 dtk (503).
+  const { stats, median } = await withQueryTimeout(async (tx) => {
+    const stats = await aggregateRange(tx, rowsBetween(from));
+    // Jendela median dihitung dari `to`, tidak dipotong oleh `from`.
+    const [median] = await tx.$queryRaw<
+      Array<{ median: number | null }>
+    >(Prisma.sql`
+      SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY mq137_raw::float8) AS median
+      ${rowsBetween(new Date(to.getTime() - MEDIAN_WINDOW_MS))}
+    `);
+    return { stats, median };
+  });
 
   const summary: RangeSummary = {
     from: from.toISOString(),
