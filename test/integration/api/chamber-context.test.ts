@@ -267,6 +267,14 @@ describe("HTTP API v1: konteks batch chamber", () => {
     });
   });
 
+  it("grup yang ditempatkan sesudah `at` tidak dipakai", async () => {
+    // Grup dibuat sekarang: riwayat sebelum itu belum punya batch.
+    assert.deepStrictEqual(
+      await contextOf(codes.assigned, "2020-01-01T00:00:00.000Z"),
+      { batch: null, groups: [], activeSession: null },
+    );
+  });
+
   it("memakai waktu sekarang bila `at` tidak dikirim", async () => {
     const data = await contextOf(codes.live);
     assert.strictEqual(data.activeSession.sessionId, `${BATCH_C}-SR-H0`);

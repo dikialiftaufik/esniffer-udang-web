@@ -13,7 +13,7 @@ const UUID_REGEX =
 
 /**
  * Batch sesi terakhir chamber ini sampai `at`; bila belum ada sesi, batch dari
- * grup terbaru yang ditempatkan di chamber ini.
+ * grup terbaru yang sudah ditempatkan di chamber ini pada `at`.
  */
 async function findBatch(chamberId: string, at: Date) {
   const select = {
@@ -28,7 +28,7 @@ async function findBatch(chamberId: string, at: Date) {
       select,
     })) ??
     (await prisma.sampleGroup.findFirst({
-      where: { chamberId },
+      where: { chamberId, createdAt: { lte: at } },
       orderBy: { createdAt: "desc" },
       select,
     }));
