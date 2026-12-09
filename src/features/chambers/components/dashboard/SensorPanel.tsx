@@ -84,7 +84,7 @@ export default function SensorPanel(props: SensorPanelProps) {
     locale,
   });
   const note = modeNote(anchor, formatSampleInterval(chart.intervalMs, locale));
-  const chip = connectionChip(connection, locale);
+  const chip = connectionChip(connection, locale, anchor);
   const ingestRejected = useIngestWarning();
   const seenAt = connection?.lastSeenAt ?? props.lastMeasuredAt;
   const seenMs = seenAt ? Date.parse(seenAt) : Number.NaN;

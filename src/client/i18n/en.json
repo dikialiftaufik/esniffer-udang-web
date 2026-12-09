@@ -106,6 +106,7 @@
   "panel.label": "Sensor chart",
   "panel.connectionStatus": "Connection status",
   "panel.online": "Online",
+  "panel.onlineNoData": "Online · no new data",
   "panel.offlineSince": "Offline · last seen {time} WIB",
   "panel.modeLabel": "Data mode",
   "panel.modeLive": "Live",

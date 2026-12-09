@@ -68,6 +68,18 @@ test("chip koneksi: online, offline dengan waktu terakhir terlihat, tidak diketa
   assert.equal(connectionChip(null, "id").key, "page.noDevice");
 });
 
+test("chip ONLINE netral saat jendela berhenti di data terakhir (banner offline tampil)", () => {
+  const online = { state: "ONLINE" as const, lastSeenAt: at(NOW) };
+  const stale = connectionChip(online, "id", "last-data");
+  assert.equal(stale.tone, "neutral");
+  assert.equal(translate("id", stale.key, stale.params), "Online · tanpa data baru");
+  assert.equal(translate("en", stale.key, stale.params), "Online · no new data");
+  assert.equal(connectionChip(online, "id", "now").tone, "on");
+  assert.equal(connectionChip(online, "id", "pinned").tone, "on");
+  // OFFLINE tetap merah: sejalan dengan banner.
+  assert.equal(connectionChip({ state: "OFFLINE", lastSeenAt: null }, "id", "last-data").tone, "off");
+});
+
 test("label rentang panjang memakai kata lengkap", () => {
   const id = (key: string) => rangeLabel(key as never, (k, p) => translate("id", k, p), "long");
   const en = (key: string) => rangeLabel(key as never, (k, p) => translate("en", k, p), "long");

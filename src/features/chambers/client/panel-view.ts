@@ -47,13 +47,23 @@ export interface ConnectionInfo {
 /**
  * Chip status koneksi dari `connection.state`. Selalu teks + titik, jadi status
  * tidak hanya dibedakan warna. Tanpa perangkat → netral "Belum ada perangkat".
+ *
+ * Saat jendela live berhenti di data terakhir (`anchor` "last-data", data lebih
+ * tua dari 15 dtk) panel menampilkan banner offline. Server bisa masih menandai
+ * perangkat ONLINE; chip lalu netral "Online · tanpa data baru" supaya tidak
+ * tampil hijau di samping banner merah.
  */
 export function connectionChip(
   connection: ConnectionInfo | null,
   locale: Locale,
+  anchor: TimeWindow["anchor"] = "now",
 ): TextRef & { tone: ChipTone } {
   if (!connection) return { tone: "neutral", key: "page.noDevice", params: {} };
-  if (connection.state === "ONLINE") return { tone: "on", key: "panel.online", params: {} };
+  if (connection.state === "ONLINE") {
+    return anchor === "last-data"
+      ? { tone: "neutral", key: "panel.onlineNoData", params: {} }
+      : { tone: "on", key: "panel.online", params: {} };
+  }
   if (connection.state === "OFFLINE") {
     const seenMs = connection.lastSeenAt ? Date.parse(connection.lastSeenAt) : Number.NaN;
     const time = Number.isFinite(seenMs) ? formatDateTime(locale, seenMs) : "—";

@@ -106,6 +106,7 @@
   "panel.label": "Grafik sensor",
   "panel.connectionStatus": "Status koneksi",
   "panel.online": "Online",
+  "panel.onlineNoData": "Online · tanpa data baru",
   "panel.offlineSince": "Offline · terakhir terlihat {time} WIB",
   "panel.modeLabel": "Mode data",
   "panel.modeLive": "Live",
