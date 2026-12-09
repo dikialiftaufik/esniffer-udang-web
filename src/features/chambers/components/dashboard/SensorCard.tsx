@@ -6,25 +6,23 @@ import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { formatDateTime, formatNumber } from "../../../../client/i18n/format";
 import { useMenu } from "../../../../components/shell/dashboard/useMenu";
 import { Icon } from "../../../../components/shell/dashboard/icons";
-import {
-  classifyMq137,
-  type StorageKind,
-} from "../../../../shared/dataset/freshness-reference.ts";
-import type { CardView } from "../../client/card-view";
+import type { StorageKind } from "../../../../shared/dataset/freshness-reference.ts";
 import {
   badgeView,
   changeView,
+  freshnessOf,
   gaugeZones,
   popoverAlign,
   referenceSections,
   type BadgeTone,
   type SensorCardMeta,
+  type SensorCardView,
 } from "../../client/sensor-cards";
 import SensorInfoPopover from "./SensorInfoPopover";
 
 export interface SensorCardProps {
   meta: SensorCardMeta;
-  view: CardView;
+  view: SensorCardView;
   /** Label rentang pendek untuk baris perubahan, mis. "15 mnt". */
   rangeLabel: string;
   /** Akhir jendela (epoch ms) bila bukan live; tampil sebagai "Pada … WIB". */
@@ -83,11 +81,9 @@ export default function SensorCard({
   const badge = badgeView(view.badge);
   const change = changeView(view.change, meta.decimals);
   const zones = gaugeZones();
-  const isStatusBadge =
-    view.badge === "fresh" || view.badge === "edible" || view.badge === "spoiled";
-  // Dasar status hanya ada untuk MQ-137 yang sedang berstatus.
-  const basis = meta.key === "mq137" && isStatusBadge ? median30s : null;
-  const currentStatus = basis !== null ? classifyMq137(basis) : null;
+  // Status dan dasarnya (median) hanya ada untuk MQ-137 yang sedang berstatus.
+  const currentStatus = meta.key === "mq137" ? freshnessOf(view.badge) : null;
+  const basis = currentStatus ? median30s : null;
 
   const changeText = change
     ? t("card.changeOver", {

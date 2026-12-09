@@ -12,13 +12,15 @@ import {
   CARD_ORDER,
   SENSOR_CARDS,
   badgeView,
-  buildCardViews,
+  buildCardViews as buildViews,
   changeView,
   gaugeZones,
   latestQualities,
   popoverAlign,
   referenceSections,
   statusWindow,
+  summaryState,
+  type SummaryState,
 } from "../../../../../src/features/chambers/client/sensor-cards.ts";
 import type { ChamberContext } from "../../../../../src/shared/telemetry/context.ts";
 import type {
@@ -52,6 +54,16 @@ const summary = (overrides: Partial<RangeSummary["metrics"]> = {}): RangeSummary
   },
   mq137Median30s: 480,
 });
+
+/** Ringkasan rentang dan status sama-sama termuat, kecuali ditentukan lain. */
+function buildCardViews(
+  input: Omit<Parameters<typeof buildViews>[0], "rangeState" | "statusState"> & {
+    rangeState?: SummaryState;
+    statusState?: SummaryState;
+  },
+) {
+  return buildViews({ rangeState: "ready", statusState: "ready", ...input });
+}
 
 const ok = { mq137: "OK", mq136: "OK", mq4: "OK", temp: "OK", hum: "OK" } as const;
 const session: ChamberContext = {
@@ -120,8 +132,8 @@ test("status MQ-137 dari median 30 dtk, bukan nilai terakhir rentang", () => {
   assert.equal(views.mq137.badge, "edible");
 });
 
-test("ringkasan belum termuat atau kosong: nilai null di semua kartu, tanpa status", () => {
-  for (const s of [null, summary({ mq137: empty, mq136: empty, mq4: empty, temp: empty, hum: empty })]) {
+test("ringkasan termuat tetapi kosong: nilai null di semua kartu, tanpa status", () => {
+  for (const s of [summary({ mq137: empty, mq136: empty, mq4: empty, temp: empty, hum: empty })]) {
     const views = buildCardViews({
       summary: s,
       mq137Median30s: null,
@@ -288,4 +300,106 @@ test("popover menempel ke sisi yang muat di layar", () => {
   assert.equal(popoverAlign({ left: 190, right: 359 }, 375, 300), "right");
   assert.equal(popoverAlign({ left: 20, right: 270 }, 1440, 300), "left");
   assert.equal(popoverAlign({ left: 1200, right: 1360 }, 1440, 300), "right");
+});
+
+test("sedang dimuat atau menunggu bukan 'Tidak ada data': badge memuat dan angka null", () => {
+  for (const rangeState of ["loading", "idle"] as const) {
+    // Walau ada ringkasan lama (mis. rentang sebelumnya), kartu tidak menampilkannya.
+    for (const s of [null, summary()]) {
+      const views = buildCardViews({
+        summary: s,
+        rangeState,
+        mq137Median30s: 480,
+        quality: ok,
+        context: session,
+      });
+      for (const key of CARD_ORDER) {
+        assert.equal(views[key].badge, "loading", `${rangeState} ${key}`);
+        assert.equal(views[key].value, null, key);
+        assert.equal(views[key].change, null, key);
+        assert.equal(views[key].gaugePercent, null, key);
+        assert.equal(views[key].isLastValid, false, key);
+      }
+    }
+  }
+});
+
+test("pengambilan gagal tanpa data: badge tidak tersedia, bukan 'Tidak ada data'", () => {
+  const views = buildCardViews({
+    summary: null,
+    rangeState: "failed",
+    mq137Median30s: null,
+    quality: ok,
+    context: session,
+  });
+  for (const key of CARD_ORDER) {
+    assert.equal(views[key].badge, "unavailable", key);
+    assert.equal(views[key].value, null, key);
+  }
+});
+
+test("hasil termuat dan kosong tetap 'Tidak ada data'", () => {
+  const views = buildCardViews({
+    summary: summary({ mq137: empty, mq136: empty, mq4: empty, temp: empty, hum: empty }),
+    mq137Median30s: null,
+    quality: ok,
+    context: session,
+  });
+  assert.equal(views.mq136.badge, "noData");
+  assert.equal(views.mq137.badge, "noData");
+});
+
+test("ringkasan rentang termuat, status 30 dtk masih dimuat: angka tampil, status tidak", () => {
+  const views = buildCardViews({
+    summary: summary(),
+    statusState: "loading",
+    mq137Median30s: 480,
+    quality: ok,
+    context: session,
+  });
+  assert.equal(views.mq137.value, 700);
+  assert.equal(views.mq137.badge, "loading");
+  assert.equal(views.mq137.gaugePercent, null);
+  assert.equal(views.mq136.badge, "support", "kartu lain tidak menunggu status");
+});
+
+test("median tidak dipakai bila status gagal: tidak tersedia, tanpa gauge", () => {
+  const views = buildCardViews({
+    summary: summary(),
+    statusState: "failed",
+    mq137Median30s: 480,
+    quality: ok,
+    context: session,
+  });
+  assert.equal(views.mq137.badge, "unavailable");
+  assert.equal(views.mq137.gaugePercent, null);
+});
+
+test("status yang tertunda tidak mengubah 'Tanpa sampel' dan 'Sensor error'", () => {
+  const noSession = buildCardViews({
+    summary: summary(),
+    statusState: "loading",
+    mq137Median30s: null,
+    quality: ok,
+    context: { ...session, activeSession: null },
+  });
+  assert.equal(noSession.mq137.badge, "noSample");
+  const error = buildCardViews({
+    summary: summary(),
+    statusState: "failed",
+    mq137Median30s: null,
+    quality: { ...ok, mq137: "SENSOR_ERROR" },
+    context: session,
+  });
+  assert.equal(error.mq137.badge, "sensorError");
+});
+
+test("keadaan ringkasan: data menang atas galat, kecuali galat diutamakan", () => {
+  const base = { hasData: false, isLoading: false, error: null as string | null };
+  assert.equal(summaryState(base), "idle");
+  assert.equal(summaryState({ ...base, isLoading: true }), "loading");
+  assert.equal(summaryState({ ...base, error: "x" }), "failed");
+  assert.equal(summaryState({ ...base, hasData: true, error: "x" }), "ready");
+  assert.equal(summaryState({ ...base, hasData: true, error: "x" }, true), "failed");
+  assert.equal(summaryState({ ...base, hasData: true }, true), "ready");
 });

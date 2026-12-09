@@ -25,6 +25,9 @@ export interface SensorCardsProps {
   quality: Record<SeriesKey, string | null>;
   selected: SeriesKey;
   onSelect: (sensor: SeriesKey) => void;
+  /** /latest gagal dan belum ada data (perangkat tidak diketahui). */
+  latestFailed?: boolean;
+  onRetryLatest?: () => void;
 }
 
 /** Lima kartu sensor; semua angkanya dihitung dari jendela waktu halaman. */
@@ -38,9 +41,20 @@ export default function SensorCards({
   quality,
   selected,
   onSelect,
+  latestFailed,
+  onRetryLatest,
 }: SensorCardsProps) {
   const { t } = useI18n();
-  const cards = useSensorCards({ chamberId, deviceId, timeWindow, streamTick, context, quality });
+  const cards = useSensorCards({
+    chamberId,
+    deviceId,
+    timeWindow,
+    streamTick,
+    context,
+    quality,
+    latestFailed,
+    retryLatest: onRetryLatest,
+  });
   const label = rangeLabel(range, t);
   const atMs = timeWindow.anchor === "now" ? null : timeWindow.toMs;
 
@@ -48,6 +62,7 @@ export default function SensorCards({
     <section className="flex flex-col gap-3">
       <ul
         aria-label={t("card.listLabel")}
+        aria-busy={cards.rangeState === "loading"}
         className="m-0 grid list-none grid-cols-5 gap-4 p-0 max-[1280px]:grid-cols-3 max-[760px]:grid-cols-2"
       >
         {CARD_ORDER.map((key) => (
@@ -64,7 +79,7 @@ export default function SensorCards({
           />
         ))}
       </ul>
-      {cards.error && (
+      {cards.failed && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-[var(--tx)]">
           <span>{t("card.error")}</span>
           <button

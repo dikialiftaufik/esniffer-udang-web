@@ -12,7 +12,7 @@ import {
   type StorageKind,
 } from "../../../shared/dataset/freshness-reference.ts";
 import type { ChamberContext } from "../../../shared/telemetry/context.ts";
-import type { MetricSummary, RangeSummary } from "../../../shared/telemetry/summary.ts";
+import type { RangeSummary } from "../../../shared/telemetry/summary.ts";
 import { cardView, type CardBadge, type CardView } from "./card-view.ts";
 import type { TimeWindow } from "./ranges.ts";
 import { SERIES_KEYS, type SeriesKey } from "./series.ts";
@@ -94,15 +94,6 @@ export function statusWindow(window: TimeWindow): TimeWindow {
   return { fromMs: window.toMs - STATUS_WINDOW_MS, toMs: window.toMs, anchor: window.anchor };
 }
 
-const EMPTY_METRIC: MetricSummary = {
-  count: 0,
-  first: null,
-  last: null,
-  min: null,
-  max: null,
-  avg: null,
-};
-
 interface ReadingCell {
   quality?: string | null;
 }
@@ -131,25 +122,92 @@ export function latestQualities(
   return out;
 }
 
+/**
+ * Keadaan satu ringkasan: belum diminta (`idle`, mis. menunggu /latest),
+ * sedang dimuat tanpa data milik jendela ini (`loading`), gagal tanpa data
+ * (`failed`), atau data tersedia (`ready`).
+ */
+export type SummaryState = "idle" | "loading" | "failed" | "ready";
+
+/**
+ * Keadaan dari hasil `useRangeSummary`. `errorWins`: galat membatalkan data
+ * lama (dipakai ringkasan status, yang tidak boleh tampil basi); tanpa itu data
+ * lama tetap dipakai walau pengambilan ulang gagal.
+ */
+export function summaryState(
+  result: { hasData: boolean; isLoading: boolean; error: string | null },
+  errorWins = false,
+): SummaryState {
+  if (errorWins && result.error) return "failed";
+  if (result.hasData) return "ready";
+  if (result.error) return "failed";
+  return result.isLoading ? "loading" : "idle";
+}
+
+/** Badge kartu: status dari `cardView` ditambah dua keadaan pengambilan data. */
+export type DisplayBadge = CardBadge | "loading" | "unavailable";
+export type SensorCardView = Omit<CardView, "badge"> & { badge: DisplayBadge };
+
+/** Status kesegaran dari badge; null bila badge bukan status. */
+export function freshnessOf(badge: DisplayBadge): FreshnessStatus | null {
+  return badge === "fresh" || badge === "edible" || badge === "spoiled" ? badge : null;
+}
+
 interface CardViewsInput {
   /** Null = belum termuat: semua kartu kosong ("—"), tidak pernah nol. */
   summary: RangeSummary | null;
+  /** Keadaan ringkasan rentang; selain `ready` kartu tidak menampilkan angka. */
+  rangeState: SummaryState;
   /** Median MQ-137 30 dtk dari ringkasan jendela sempit. */
   mq137Median30s: number | null;
+  /** Keadaan ringkasan 30 dtk; selain `ready` status MQ-137 tidak boleh tampil. */
+  statusState: SummaryState;
   quality: Record<SeriesKey, string | null>;
   context: ChamberContext | null;
 }
 
-export function buildCardViews(input: CardViewsInput): Record<SeriesKey, CardView> {
-  const out = {} as Record<SeriesKey, CardView>;
-  for (const key of SERIES_KEYS)
-    out[key] = cardView({
+function placeholderView(badge: "loading" | "unavailable"): SensorCardView {
+  return {
+    value: null,
+    change: null,
+    direction: null,
+    isLastValid: false,
+    lastValidAt: null,
+    badge,
+    gaugePercent: null,
+  };
+}
+
+/**
+ * Kartu untuk satu keadaan data. Sedang dimuat atau gagal bukan "tidak ada
+ * data": "Tidak ada data" hanya untuk hasil yang sudah termuat dan kosong. Saat
+ * sesi aktif tetapi median 30 dtk belum ada (dimuat/gagal), MQ-137 tidak
+ * menampilkan status, supaya median jendela lama atau yang basi tidak terbaca
+ * sebagai kondisi sekarang.
+ */
+export function buildCardViews(input: CardViewsInput): Record<SeriesKey, SensorCardView> {
+  const out = {} as Record<SeriesKey, SensorCardView>;
+  const pending = input.rangeState === "loading" || input.rangeState === "idle";
+  const blocked = pending || input.rangeState === "failed";
+  const statusReady = input.statusState === "ready";
+  for (const key of SERIES_KEYS) {
+    if (blocked || !input.summary) {
+      out[key] = placeholderView(pending ? "loading" : "unavailable");
+      continue;
+    }
+    const metric = input.summary.metrics[key];
+    const view = cardView({
       metric: key,
-      summary: input.summary?.metrics[key] ?? EMPTY_METRIC,
+      summary: metric,
       quality: input.quality[key],
       context: input.context,
-      mq137Median30s: input.mq137Median30s,
+      mq137Median30s: statusReady ? input.mq137Median30s : null,
     });
+    out[key] =
+      key === "mq137" && !statusReady && view.badge === "noData" && metric.count > 0
+        ? { ...view, badge: input.statusState === "failed" ? "unavailable" : "loading" }
+        : view;
+  }
   return out;
 }
 
@@ -162,7 +220,7 @@ export interface BadgeView {
   tone: BadgeTone;
 }
 
-const BADGES: Record<CardBadge, BadgeView> = {
+const BADGES: Record<DisplayBadge, BadgeView> = {
   fresh: { labelKey: "status.fresh", icon: "checkCircle", tone: "fresh" },
   edible: { labelKey: "status.edible", icon: "hourglass", tone: "edible" },
   spoiled: { labelKey: "status.spoiled", icon: "xCircle", tone: "spoiled" },
@@ -170,9 +228,11 @@ const BADGES: Record<CardBadge, BadgeView> = {
   support: { labelKey: "status.support", icon: "dash", tone: "neutral" },
   sensorError: { labelKey: "status.sensorError", icon: "alert", tone: "error" },
   noData: { labelKey: "status.noData", icon: "dash", tone: "neutral" },
+  loading: { labelKey: "card.loading", icon: "dash", tone: "neutral" },
+  unavailable: { labelKey: "card.unavailable", icon: "alert", tone: "neutral" },
 };
 
-export function badgeView(badge: CardBadge): BadgeView {
+export function badgeView(badge: DisplayBadge): BadgeView {
   return BADGES[badge];
 }
 

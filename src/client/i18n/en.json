@@ -84,6 +84,8 @@
   "card.lastValid": "Last valid: {time} WIB",
   "card.changeOver": "{change} / {range}",
   "card.error": "Card statistics could not be loaded.",
+  "card.loading": "Loading…",
+  "card.unavailable": "Unavailable",
 
   "status.fresh": "Fresh",
   "status.edible": "Edible",

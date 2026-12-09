@@ -37,7 +37,7 @@ export default function Dashboard() {
   const { tick: streamTick, status: streamStatus } = useChamberStream(
     mappedChamberId || null,
   );
-  const { data, requestState, isDegraded, resolvedChamberId } =
+  const { data, requestState, isDegraded, resolvedChamberId, refetch } =
     useChamberLatest(rawChamberId, { paused: streamStatus === "live" });
 
   // Extract first device status if available
@@ -273,6 +273,8 @@ export default function Dashboard() {
         quality={latestQualities(shown?.values, timeWindow.anchor)}
         selected={dash.sensor}
         onSelect={(sensor) => dash.set({ sensor })}
+        latestFailed={data === null && requestState === "error"}
+        onRetryLatest={refetch}
       />
 
       {/* Status: permintaan, koneksi, kesegaran */}

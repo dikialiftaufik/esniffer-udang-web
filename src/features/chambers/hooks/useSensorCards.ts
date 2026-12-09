@@ -2,7 +2,7 @@
 
 import type { ChamberContext } from "../../../shared/telemetry/context.ts";
 import type { TimeWindow } from "../client/ranges";
-import { buildCardViews, statusWindow } from "../client/sensor-cards";
+import { buildCardViews, statusWindow, summaryState } from "../client/sensor-cards";
 import type { SeriesKey } from "../client/series";
 import type { StreamTick } from "./useChamberStream";
 import { useRangeSummary } from "./useRangeSummary";
@@ -18,6 +18,10 @@ interface UseSensorCardsArgs {
   context: ChamberContext | null;
   /** Kualitas pembacaan terbaru per sensor (`latestQualities`). */
   quality: Record<SeriesKey, string | null>;
+  /** /latest gagal dan belum ada data: tanpa perangkat kartu tidak bisa memilih ringkasan. */
+  latestFailed?: boolean;
+  /** Mengulang /latest; dipakai tombol coba lagi saat `latestFailed`. */
+  retryLatest?: () => void;
 }
 
 /**
@@ -34,6 +38,8 @@ export function useSensorCards({
   streamTick,
   context,
   quality,
+  latestFailed = false,
+  retryLatest,
 }: UseSensorCardsArgs) {
   const rangeSummary = useRangeSummary({
     chamberId,
@@ -48,10 +54,31 @@ export function useSensorCards({
     deviceId,
   });
 
-  const mq137Median30s = statusSummary.summary?.mq137Median30s ?? null;
+  const waiting = chamberId === "";
+  const rangeState = waiting && latestFailed
+    ? "failed"
+    : summaryState({
+        hasData: rangeSummary.summary !== null,
+        isLoading: waiting || rangeSummary.isLoading,
+        error: rangeSummary.error,
+      });
+  // Galat pada ringkasan status membatalkan median lama: status yang basi tampil
+  // yakin padahal tidak lagi benar. Poll berikutnya (2 dtk) memulihkannya.
+  const statusState = summaryState(
+    {
+      hasData: statusSummary.summary !== null,
+      isLoading: waiting || statusSummary.isLoading,
+      error: statusSummary.error,
+    },
+    true,
+  );
+  const mq137Median30s =
+    statusState === "ready" ? (statusSummary.summary?.mq137Median30s ?? null) : null;
   const views = buildCardViews({
     summary: rangeSummary.summary,
+    rangeState,
     mq137Median30s,
+    statusState,
     quality,
     context,
   });
@@ -59,8 +86,9 @@ export function useSensorCards({
   return {
     views,
     mq137Median30s,
-    isLoading: rangeSummary.isLoading,
-    error: rangeSummary.summary === null ? rangeSummary.error : null,
-    retry: rangeSummary.retry,
+    rangeState,
+    statusState,
+    failed: rangeState === "failed",
+    retry: waiting && retryLatest ? retryLatest : rangeSummary.retry,
   };
 }
