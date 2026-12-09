@@ -77,13 +77,6 @@
     "review": "2026-12-31"
   },
   {
-    "path": "features/notifications/components/NotificationBell.tsx",
-    "max": 450,
-    "reason": "Lonceng notifikasi: daftar, status baca, dan popover; kandidat dipecah menjadi NotificationList + useNotifications.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
     "path": "features/batches/hooks/useBatchDetail.ts",
     "max": 400,
     "reason": "Orkestrasi detail batch (fetch, mutasi, kalibrasi) yang menunggu pemisahan useBatchMutations.",
