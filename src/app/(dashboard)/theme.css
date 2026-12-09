@@ -49,6 +49,9 @@
   --avtx: #ffffff;
   --badge: #dc2626;
   --badgetx: #ffffff;
+
+  /* Garis kiri grup suhu dingin (SD); suhu ruang (SR) memakai --navontx. */
+  --sd: #3267c8;
 }
 
 .v2[data-theme="dark"] {
@@ -94,6 +97,8 @@
   --avtx: #ffffff;
   --badge: #dc2626;
   --badgetx: #ffffff;
+
+  --sd: #4c82de;
 }
 
 /* Zona gauge sama di kedua tema. */

@@ -1,25 +1,27 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import { useServerNow } from "../../../client/useServerNow";
 import { formatWibDateTime, formatWibTime } from "../../../shared/time/datetime.ts";
-import { useAuth } from "../../auth/client/AuthProvider";
+import { rangeMs, resolveWindow } from "../client/ranges";
 import { displayCaption, resolveSensorDisplays } from "../client/sensor-display";
 import { GAS_COLORS, SENSOR_COLORS } from "../client/sensor-colors";
 import ChartPanel from "../components/ChartPanel";
+import BatchContextStrip from "../components/dashboard/BatchContextStrip";
+import DashboardHead from "../components/dashboard/DashboardHead";
 import ExportPanel from "../components/ExportPanel";
 import MetricCard from "../components/MetricCard";
 import SensorCard from "../components/SensorCard";
+import { useChamberContext } from "../hooks/useChamberContext";
 import { useChamberLatest } from "../hooks/useChamberLatest";
 import { useChamberStream } from "../hooks/useChamberStream";
+import { useDashboardState } from "../hooks/useDashboardState";
 import { useIngestWarning } from "../hooks/useIngestWarning";
 
 const FRESHNESS_THRESHOLD_SECONDS = 15;
 
 export default function Dashboard() {
-  const router = useRouter();
   const params = useParams();
   const rawChamberId = params?.chamberId as string;
 
@@ -68,43 +70,6 @@ export default function Dashboard() {
 
   // Peringatan alat tanpa pasangan chamber (pesannya ditolak worker).
   const ingestWarn = useIngestWarning();
-  const { apiFetch, user } = useAuth();
-
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const handleDeleteChamber = async () => {
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      const targetId = resolvedChamberId || mappedChamberId || rawChamberId;
-      const res = await apiFetch(
-        `/api/v1/chambers/${encodeURIComponent(targetId)}`,
-        {
-          method: "DELETE",
-        },
-      );
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(
-          errJson?.error?.message ||
-            `Gagal menghapus chamber (HTTP ${res.status})`,
-        );
-      }
-      setIsDeleteDialogOpen(false);
-      router.replace("/");
-      router.refresh();
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Terjadi kesalahan saat menghapus chamber";
-      setDeleteError(msg);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
 
   useEffect(() => {
     // Stop any previous ticker
@@ -150,6 +115,21 @@ export default function Dashboard() {
     currentAt: shown?.measuredAt ?? null,
     nowMs,
   });
+
+  // Keadaan halaman bersama: satu jendela waktu dipakai kartu, grafik, dan tabel.
+  const dash = useDashboardState();
+  const lastDataMs = shown?.measuredAt ? Date.parse(shown.measuredAt) : null;
+  const timeWindow = resolveWindow({
+    mode: dash.mode,
+    rangeMs: rangeMs(dash.range),
+    startMs: dash.startMs,
+    nowMs,
+    lastDataMs: lastDataMs !== null && Number.isFinite(lastDataMs) ? lastDataMs : null,
+  });
+  const batchContext = useChamberContext(
+    resolvedChamberId || rawChamberId || "",
+    timeWindow.anchor === "now" ? null : timeWindow.toMs,
+  );
   const dhtError =
     shown?.values?.temperatureC?.quality === "SENSOR_ERROR" ||
     shown?.values?.humidityPercent?.quality === "SENSOR_ERROR";
@@ -273,50 +253,24 @@ export default function Dashboard() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Status Bar: 4 Independent Dimensions */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-mono font-bold text-white tracking-wide">
-            {chamberName}
-          </span>
-          {deviceStatus && (
-            <span className="text-xs font-mono text-white/60">
-              ({deviceStatus.device.name || deviceStatus.device.mqttDeviceId})
-            </span>
-          )}
-        </div>
+      <DashboardHead
+        chamberId={resolvedChamberId || mappedChamberId || rawChamberId}
+        chamberName={chamberName}
+        deviceName={deviceStatus ? deviceStatus.device.name || deviceStatus.device.mqttDeviceId : null}
+        isLoaded={data !== null}
+      />
+      <BatchContextStrip
+        context={batchContext.context}
+        isLoading={batchContext.isLoading}
+        error={batchContext.error}
+        onRetry={batchContext.retry}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          {renderRequestStatusPill()}
-          {renderConnectionPill()}
-          {renderFreshnessPill()}
-          {user?.role === "ADMIN" && (
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteError(null);
-                setIsDeleteDialogOpen(true);
-              }}
-              title={`Hapus ${chamberName}`}
-              className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-mono font-medium text-rose-300 hover:text-white bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 hover:border-rose-500/60 transition-colors focus:outline-none focus:ring-1 focus:ring-rose-400"
-            >
-              <svg
-                className="w-3 h-3 text-rose-300"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
-                />
-              </svg>
-              <span>Hapus Chamber</span>
-            </button>
-          )}
-        </div>
+      {/* Status: permintaan, koneksi, kesegaran */}
+      <div className="flex flex-wrap items-center gap-2">
+        {renderRequestStatusPill()}
+        {renderConnectionPill()}
+        {renderFreshnessPill()}
       </div>
 
       {/* Peringatan ingest: alat tanpa pasangan chamber */}
@@ -456,24 +410,6 @@ export default function Dashboard() {
           unitColor={SENSOR_COLORS.temperature.text}
         />
       </div>
-
-      <ConfirmDialog
-        open={isDeleteDialogOpen}
-        title={`Hapus ${chamberName}?`}
-        message={`Apakah Anda yakin ingin menghapus ${chamberName}? Jika belum ada data riwayat, chamber akan dihapus secara permanen. Jika sudah ada data sensor atau sesi pengukuran, chamber akan dinonaktifkan (diarsipkan) dengan aman tanpa menghilangkan riwayat.`}
-        confirmLabel="Ya, Hapus"
-        cancelLabel="Batal"
-        tone="danger"
-        busy={isDeleting}
-        error={deleteError}
-        onCancel={() => {
-          if (!isDeleting) {
-            setIsDeleteDialogOpen(false);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={handleDeleteChamber}
-      />
     </div>
   );
 }

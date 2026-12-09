@@ -47,6 +47,13 @@
   "page.subtitle": "{chamber} · {device}. Select a sensor card to show its chart.",
   "page.noDevice": "No device assigned",
   "page.allChambers": "All chambers",
+  "page.deleteChamber": "Delete chamber",
+  "page.deleteTitle": "Delete {chamber}?",
+  "page.deleteMessage": "Are you sure you want to delete {chamber}? If it has no history yet, the chamber is removed permanently. If it already has sensor data or measurement sessions, it is deactivated (archived) safely and the history is kept.",
+  "page.deleteConfirm": "Yes, delete",
+  "page.deleteCancel": "Cancel",
+  "page.deleteFailed": "Failed to delete the chamber (HTTP {status}).",
+  "page.deleteUnexpected": "Something went wrong while deleting the chamber.",
 
   "context.label": "Context of the batch in progress",
   "context.batch": "Batch",
@@ -57,6 +64,8 @@
   "context.viewDetails": "View details",
   "context.none": "No batch in this chamber yet",
   "context.lastBatch": "Last batch",
+  "context.loading": "Loading batch context…",
+  "context.error": "The batch context could not be loaded.",
 
   "sensor.temp": "Temperature",
   "sensor.hum": "Humidity",
