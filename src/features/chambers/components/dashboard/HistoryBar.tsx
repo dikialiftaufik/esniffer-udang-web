@@ -37,12 +37,14 @@ export default function HistoryBar({ startMs, rangeMs, nowMs, onStart, onShift, 
     setErrorKey(null);
   }
 
-  const check = (value: string, final: boolean) => {
+  // Ketikan hanya divalidasi; awal baru diterapkan saat blur atau Enter agar
+  // setiap ketikan tidak memuat ulang grafik, kartu, dan tabel.
+  const check = (value: string, commit: boolean) => {
     const result = parseStart(value, nowMs);
     if ("startMs" in result) {
       setErrorKey(null);
-      if (result.startMs !== startMs) onStart(result.startMs);
-    } else if (final || result.errorKey === "history.startError") {
+      if (commit && result.startMs !== startMs) onStart(result.startMs);
+    } else if (commit || result.errorKey === "history.startError") {
       setErrorKey(result.errorKey);
     }
   };
@@ -69,6 +71,9 @@ export default function HistoryBar({ startMs, rangeMs, nowMs, onStart, onShift, 
             check(e.target.value, false);
           }}
           onBlur={(e) => check(e.target.value, true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") check(e.currentTarget.value, true);
+          }}
           className="v2-mono box-border min-h-11 rounded-[10px] border border-current bg-[var(--inp)] px-3 text-sm font-medium text-[var(--tx)] aria-invalid:border-[var(--danger)] aria-invalid:outline aria-invalid:outline-2 aria-invalid:outline-[var(--danger)]"
         />
         <button type="button" onClick={() => onShift(-1)} title={t("history.previousHint")} className={BUTTON}>

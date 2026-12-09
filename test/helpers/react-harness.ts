@@ -66,6 +66,7 @@ export function createReactHarness() {
     },
     useRef: (initial: unknown) => memo(() => ({ current: initial }), []),
     useMemo: memo,
+    useId: () => memo(() => `:r${cursor}:`, []),
     useCallback: (callback: unknown, deps: unknown[]) =>
       memo(() => callback, deps),
     useEffect: (run: () => unknown, deps?: unknown[]) => {
