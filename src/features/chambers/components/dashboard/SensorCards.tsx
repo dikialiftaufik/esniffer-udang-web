@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "../../../../client/i18n/I18nProvider";
+import { useHydrated } from "../../../../client/useHydrated";
 import type { ChamberContext } from "../../../../shared/telemetry/context.ts";
 import { rangeLabel } from "../../client/range-label";
 import type { RangeKey, TimeWindow } from "../../client/ranges";
@@ -34,8 +35,12 @@ export default function SensorCards({
   onSelect,
 }: SensorCardsProps) {
   const { t } = useI18n();
+  const hydrated = useHydrated();
   const label = rangeLabel(range, t);
-  const atMs = timeWindow.anchor === "now" ? null : timeWindow.toMs;
+  // Akhir jendela bisa berasal dari jam (URL riwayat tanpa `start`, atau jendela
+  // live yang berhenti di data terakhir); jam server dan browser berbeda, jadi
+  // "Pada … WIB" baru ditulis setelah hidrasi agar HTML server tetap cocok.
+  const atMs = !hydrated || timeWindow.anchor === "now" ? null : timeWindow.toMs;
 
   return (
     <section className="flex flex-col gap-3">

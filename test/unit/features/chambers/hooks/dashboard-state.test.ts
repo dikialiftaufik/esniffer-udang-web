@@ -125,3 +125,19 @@ test("parameter lain di URL tidak hilang", () => {
   assert.match(h.replaced[0], /sensor=temp/);
   assert.match(h.replaced[0], /^\/chamber\/CH-01\?/);
 });
+
+test("URL riwayat tanpa start yang sah ditulis ulang sekali dengan jangkar", () => {
+  const h = setup("mode=history&range=15m");
+  assert.equal(h.replaced.length, 1);
+  assert.match(h.replaced[0], /start=2026-12-09T02%3A45%3A00.000Z/);
+  h.ui.render();
+  assert.equal(h.replaced.length, 1, "URL yang sudah punya start tidak ditulis lagi");
+  assert.equal(setup("mode=history&start=bukan").replaced.length, 1);
+  assert.equal(setup("mode=history&start=2026-12-08T00%3A00%3A00.000Z").replaced.length, 0);
+  assert.equal(setup("range=1h").replaced.length, 0);
+});
+
+test("start epoch ms diterima seperti ISO", () => {
+  const s = setup(`mode=history&start=${Date.parse("2026-12-08T00:00:00.000Z")}`).ui.current;
+  assert.equal(s.startMs, Date.parse("2026-12-08T00:00:00.000Z"));
+});

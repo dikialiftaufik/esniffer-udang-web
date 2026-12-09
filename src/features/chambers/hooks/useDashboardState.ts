@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { serverNowMs } from "../../../client/client-clock";
 import { parseRange, rangeMs, type RangeKey } from "../client/ranges";
 import { SERIES_KEYS, type SeriesKey } from "../client/series";
@@ -26,6 +26,13 @@ interface ParamsReader {
   get(name: string): string | null;
 }
 
+/** `start` dari URL: ISO (yang ditulis halaman) atau epoch ms; selain itu null. */
+function parseStartParam(raw: string | null): number | null {
+  if (!raw) return null;
+  const ms = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
 /**
  * State dari query URL; nilai tak dikenal jatuh ke bawaan. `anchorMs` mengisi
  * awal jendela bila URL riwayat tidak membawa `start` yang sah.
@@ -35,8 +42,8 @@ function readState(params: ParamsReader, anchorMs: number): DashboardState {
   const sensor = SERIES_KEYS.find((key) => key === params.get("sensor")) ?? DEFAULT_SENSOR;
   const view = params.get("view") === "table" ? "table" : "chart";
   const mode = params.get("mode") === "history" ? "history" : "live";
-  const start = Date.parse(params.get("start") ?? "");
-  const startMs = mode === "history" ? (Number.isFinite(start) ? start : anchorMs - rangeMs(range)) : null;
+  const start = parseStartParam(params.get("start"));
+  const startMs = mode === "history" ? (start ?? anchorMs - rangeMs(range)) : null;
   return { range, sensor, view, mode, startMs };
 }
 
@@ -48,7 +55,12 @@ function readState(params: ParamsReader, anchorMs: number): DashboardState {
  * `startMs` terisi setiap kali mode riwayat aktif. Tanpa itu jendela riwayat
  * akan ikut bergeser bersama jam: masuk riwayat lewat `set` memakai awal yang
  * diberikan pemanggil atau "satu rentang sebelum sekarang"; URL riwayat tanpa
- * `start` memakai jangkar yang dibekukan saat halaman dibuka.
+ * `start` memakai jangkar yang dibekukan saat halaman dibuka, lalu jangkar itu
+ * ditulis ke URL (sekali, setelah mount) supaya muat ulang dan tautan menunjuk
+ * jendela yang sama.
+ *
+ * Jangkar berasal dari jam, jadi nilainya di server dan di browser berbeda:
+ * teks yang diturunkan darinya baru boleh ditulis setelah hidrasi (`useHydrated`).
  */
 export function useDashboardState() {
   const router = useRouter();
@@ -74,6 +86,12 @@ export function useDashboardState() {
     },
     [state, searchParams, router, pathname],
   );
+
+  // URL riwayat tanpa `start` yang sah → tulis jangkar yang sedang dipakai.
+  const needsStart = state.mode === "history" && parseStartParam(searchParams.get("start")) === null;
+  useEffect(() => {
+    if (needsStart) set({});
+  }, [needsStart, set]);
 
   return { ...state, set };
 }
