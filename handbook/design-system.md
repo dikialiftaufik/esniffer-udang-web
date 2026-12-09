@@ -611,7 +611,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 - Kepala: judul `{sensor} · {gas}`, baris jendela (`15 menit terakhir · {awal} – {akhir} WIB`), catatan mode (live + kerapatan data terukur, riwayat, atau offline), jam server WIB, chip koneksi, segmen Live/Riwayat dan Grafik/Tabel, pemilih rentang (listbox berkelompok Menit/Jam/Hari/Bulan).
 - Chip koneksi selalu teks + titik: `Online` (hijau), `Offline · terakhir terlihat … WIB` (merah), `Status perangkat tidak diketahui`/`Belum ada perangkat` (netral). Saat jendela live berhenti di data terakhir (data > 15 dtk, banner offline tampil) perangkat yang masih ONLINE ditulis netral `Online · tanpa data baru`, sehingga chip tidak bertentangan dengan banner.
-- Riwayat: "Mulai dari (WIB)" (`datetime-local`), Sebelumnya/Berikutnya satu rentang, "Kembali ke live". State (`range`, `sensor`, `view`, `mode`, `start`) disimpan di query URL; URL riwayat tanpa `start` yang sah ditulis ulang dengan jangkar setelah mount.
+- Riwayat: "Mulai dari (WIB)" (`datetime-local`, diterapkan saat blur atau Enter; waktu di masa depan langsung ditolak dengan `role="alert"`), Sebelumnya/Berikutnya satu rentang, "Kembali ke live". State (`range`, `sensor`, `view`, `mode`, `start`) disimpan di query URL; URL riwayat tanpa `start` yang sah ditulis ulang dengan jangkar setelah mount.
 - Tile: Terakhir, Terendah, Tertinggi, Rata-rata, Perubahan (%) dari jendela yang sama dengan kartu.
 - Teks yang bergantung pada jam (jam server, jendela live, "Pada … WIB") baru ditulis setelah hidrasi (`useHydrated`), supaya HTML server dan render pertama klien sama.
 
@@ -662,7 +662,7 @@ Tampilan Tabel pada panel grafik: semua sensor per baris (waktu WIB, MQ-136, MQ-
 
 - Jendela dan `snapshotWatermark` dibekukan saat tabel dibuka, saat rentang/mode/perangkat/chamber berubah, atau Refresh; halaman, urutan, dan CSV memakai batas yang sama.
 - Bekukan ulang karena lingkup berubah mengosongkan baris dan total pada render yang sama (galat atau CSV tidak memakai data jendela lain). Refresh mempertahankan baris lama (redup) sampai halaman baru datang.
-- State: memuat (juga selama Refresh dengan total 0), kosong, galat + "Coba lagi", baris baru di atas snapshot, CSV terlalu besar (413), CSV tersimpan.
+- State: memuat (juga selama Refresh dengan total 0), kosong, galat + "Coba lagi" (termasuk kueri yang dihentikan setelah 15 dtk, 503 `QUERY_TIMEOUT`), baris baru di atas snapshot, CSV terlalu besar (413; batasnya diatur server, jadi pesan tidak menyebut angka dan tidak ada peringatan dini), CSV tersimpan.
 - Baris berkualitas waktu `UNKNOWN` menautkan audit pembacaan perangkat (tab baru).
 
 ### 11.9 NotificationBell dan SuccessNotice
