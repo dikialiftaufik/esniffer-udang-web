@@ -10,16 +10,17 @@ import CreateChamberModal from "../../../features/chambers/components/CreateCham
 import AccountMenu from "./AccountMenu";
 import ChamberMenu, { type RoomItem, type RoomsState } from "./ChamberMenu";
 import LanguageMenu from "./LanguageMenu";
+import MobileNav from "./MobileNav";
 import NotificationPanel from "./NotificationPanel";
 import ThemeToggle from "./ThemeToggle";
 
 /**
- * Navbar dashboard v2 (tinggi 72 px, radius 16, grid `1fr auto 1fr`): logo,
+ * Navbar dashboard v2 (tinggi 64 px, radius 16, grid `1fr auto 1fr`): logo,
  * Ruang Deteksi + Batch, lalu bahasa, tema, lonceng, dan akun.
  *
- * Layar sempit: 768–1023 px tetap satu baris (nama bahasa disembunyikan, hanya
- * bendera). Di bawah 768 px menu utama pindah ke baris kedua selebar header
- * dan logo tinggal ikon (nama tetap di label tautan), semua target tetap 44 px.
+ * Mobile-first: di bawah 768 px satu baris berisi logo, lonceng, akun, dan
+ * tombol menu (hamburger). Ruang Deteksi, Batch, bahasa, dan tema pindah ke
+ * laci `MobileNav`. 768–1023 px: satu baris, bahasa hanya bendera.
  */
 export default function DashboardHeader() {
   const { t } = useI18n();
@@ -67,7 +68,7 @@ export default function DashboardHeader() {
 
   return (
     <>
-      <header className="box-border grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 rounded-2xl border border-[var(--bd)] bg-[var(--nav)] px-3 py-2.5 md:h-[72px] md:grid-cols-[auto_1fr_auto] md:gap-x-4 md:px-5 md:py-0 lg:grid-cols-[1fr_auto_1fr]">
+      <header className="box-border grid h-16 grid-cols-[1fr_auto] items-center gap-x-4 rounded-2xl border border-[var(--bd)] bg-[var(--nav)] pl-4 pr-3 md:grid-cols-[auto_1fr_auto] md:px-6 lg:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"
           aria-label={t("nav.home")}
@@ -80,20 +81,20 @@ export default function DashboardHeader() {
             width={127}
             height={44}
             priority
-            className="v2-logo-light block h-11 w-auto max-sm:w-11 max-sm:object-cover max-sm:object-left"
+            className="v2-logo-light block h-10 w-auto"
           />
           <Image
             src="/logo-esniffer-v2-dark.png"
             alt=""
             width={127}
             height={44}
-            className="v2-logo-dark block h-11 w-auto max-sm:w-11 max-sm:object-cover max-sm:object-left"
+            className="v2-logo-dark block h-10 w-auto"
           />
         </Link>
 
         <nav
           aria-label={t("nav.mainMenu")}
-          className="order-last col-span-2 flex gap-1 border-t border-[var(--bd)] pt-2 md:order-none md:col-span-1 md:justify-self-center md:border-t-0 md:pt-0"
+          className="hidden gap-1 md:flex md:justify-self-center"
         >
           <ChamberMenu
             rooms={rooms}
@@ -104,19 +105,29 @@ export default function DashboardHeader() {
           />
           <Link
             href="/batches"
-            className="inline-flex min-h-11 items-center rounded-[10px] border-b-[3px] border-transparent px-[18px] text-[15px] font-semibold text-[var(--lab)] no-underline hover:bg-[var(--hov)]"
+            className="box-border inline-flex h-10 items-center rounded-lg border-b-2 border-transparent px-4 text-sm font-semibold text-[var(--lab)] no-underline hover:bg-[var(--hov)]"
           >
             {t("nav.batch")}
           </Link>
         </nav>
 
-        <div className="flex items-center justify-end gap-2 md:gap-2.5">
-          <LanguageMenu />
-          <ThemeToggle />
+        <div className="flex items-center justify-end gap-2">
+          <div className="hidden items-center gap-2 md:flex">
+            <LanguageMenu />
+            <ThemeToggle />
+          </div>
           <NotificationPanel />
           {user && (
             <AccountMenu user={user} onAddRoom={() => setIsCreateOpen(true)} />
           )}
+          <MobileNav
+            rooms={rooms}
+            currentChamberParam={currentChamberParam}
+            isBatchPage={parts[1] === "batches"}
+            isAdmin={user?.role === "ADMIN"}
+            onAddRoom={() => setIsCreateOpen(true)}
+            onRetry={reloadRooms}
+          />
         </div>
       </header>
 

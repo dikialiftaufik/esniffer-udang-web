@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { chamberDisplayName } from "../../../client/i18n/chamber-name";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "./icons";
 import { divider, menuItem, menuItemBase, optionCheck, optionItem, panel } from "./styles";
@@ -51,7 +52,7 @@ export default function ChamberMenu({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-current={currentChamberParam ? "page" : undefined}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border-b-[3px] border-transparent px-[18px] text-[15px] font-semibold text-[var(--lab)] hover:bg-[var(--hov)] aria-[current=page]:border-[var(--navontx)] aria-[current=page]:bg-[var(--navon)] aria-[current=page]:text-[var(--navontx)]"
+        className="box-border inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border-b-2 border-transparent px-4 text-sm font-semibold text-[var(--lab)] hover:bg-[var(--hov)] aria-[current=page]:border-[var(--navontx)] aria-[current=page]:bg-[var(--navon)] aria-[current=page]:text-[var(--navontx)]"
       >
         <span>{t("nav.rooms")}</span>
         <Icon
@@ -105,7 +106,7 @@ export default function ChamberMenu({
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <b className="truncate text-[15px] font-semibold group-aria-checked:font-bold">
-                    {room.name}
+                    {chamberDisplayName(room.name, t)}
                   </b>
                   <small className="truncate text-xs text-[var(--mu)] group-aria-checked:text-[var(--navontx)]">
                     {room.deviceNames.length > 0

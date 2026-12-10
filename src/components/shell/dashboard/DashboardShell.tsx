@@ -32,7 +32,7 @@ export default function DashboardShell({
 
   return (
     <div className={`v2 ${fontClassName} flex min-h-dvh flex-col`}>
-      <div className="relative mx-auto box-border flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-4 pb-10 pt-4 md:px-8">
+      <div className="relative mx-auto box-border flex w-full max-w-[1920px] flex-1 flex-col gap-4 px-4 pb-8 pt-4 md:px-8">
         <a
           href="#konten-utama"
           className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-[var(--navontx)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--nav)]"

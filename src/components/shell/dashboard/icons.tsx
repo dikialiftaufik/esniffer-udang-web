@@ -31,6 +31,8 @@ const PATHS = {
   chevronRight: "m9 18 6-6-6-6",
   refresh: "M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5",
   download: "M12 3v12m0 0-5-5m5 5 5-5M4 21h16",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  calendar: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

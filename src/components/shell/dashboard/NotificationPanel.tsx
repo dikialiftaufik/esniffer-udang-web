@@ -5,7 +5,7 @@ import { formatDateTime } from "../../../client/i18n/format";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { useNotifications } from "../../../features/notifications/hooks/useNotifications";
 import { Icon } from "./icons";
-import { closeButton, iconButton, panel } from "./styles";
+import { closeButton, iconButton, panel, panelSheet } from "./styles";
 import { useMenu } from "./useMenu";
 
 type Tab = "all" | "unread";
@@ -67,7 +67,7 @@ export default function NotificationPanel() {
         <div
           role="dialog"
           aria-label={t("notif.title")}
-          className={`${panel} right-0 flex w-[400px] flex-col overflow-hidden`}
+          className={`${panel} ${panelSheet} right-0 flex w-[400px] flex-col overflow-hidden`}
         >
           <div className="pb-1.5 pl-4 pr-3 pt-2.5">
             <div className="flex items-center justify-between gap-3">
@@ -114,7 +114,7 @@ export default function NotificationPanel() {
             ))}
           </div>
 
-          <div role="tabpanel" className="max-h-[400px] overflow-auto">
+          <div role="tabpanel" className="max-h-[min(400px,calc(100dvh-240px))] overflow-auto">
             {shown.map((item) => (
               <button
                 key={item.id}

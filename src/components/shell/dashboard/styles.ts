@@ -1,12 +1,18 @@
 /** Kelas bersama navbar v2 (mockup: .ib, .np/.am/.lm, .mi, .lo, .dv, .nx). Warna hanya lewat token. */
 
-/** Tombol ikon 44×44. */
+/** Tombol ikon 40×40 (grid 8 pt). */
 export const iconButton =
-  "relative inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--bd)] bg-[var(--nav)] text-[var(--lab)] hover:bg-[var(--hov)] aria-expanded:border-[var(--navontx)] aria-expanded:bg-[var(--navon)]";
+  "relative inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--bd)] bg-[var(--nav)] text-[var(--lab)] hover:bg-[var(--hov)] aria-expanded:border-[var(--navontx)] aria-expanded:bg-[var(--navon)]";
 
 /** Panel menu yang menggantung di bawah pemicunya. */
 export const panel =
-  "absolute top-[52px] z-40 box-border max-w-[calc(100vw-32px)] rounded-[14px] border border-[var(--menubd)] bg-[var(--menu)] text-[var(--tx)] shadow-[0_12px_28px_var(--shadow)]";
+  "absolute top-12 z-40 box-border max-w-[calc(100vw-32px)] rounded-[14px] border border-[var(--menubd)] bg-[var(--menu)] text-[var(--tx)] shadow-[0_12px_28px_var(--shadow)]";
+
+/**
+ * Di bawah 768 px panel navbar menjadi lembar selebar layar tepat di bawah
+ * navbar (tidak terpotong tepi layar walau pemicunya tidak di ujung kanan).
+ */
+export const panelSheet = "max-md:fixed max-md:inset-x-4 max-md:top-24 max-md:w-auto max-md:max-w-none";
 
 /** Baris aksi di menu, tanpa warna (warna teks diwarisi dari panel). */
 export const menuItemBase =

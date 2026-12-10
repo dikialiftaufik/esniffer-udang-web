@@ -24,9 +24,9 @@ export default function LanguageMenu() {
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`${t("nav.language")}: ${nameOf(locale)}`}
-        className="box-border inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--bd)] bg-[var(--nav)] px-3 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]"
+        className="box-border inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-[var(--bd)] bg-[var(--nav)] px-3 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]"
       >
-        <span className={`v2-flag v2-flag-${locale} h-5 w-7`} aria-hidden="true" />
+        <span className={`v2-flag v2-flag-${locale} h-4 w-6`} aria-hidden="true" />
         <span className="hidden lg:inline">{nameOf(locale)}</span>
         <Icon
           name="chevronDown"

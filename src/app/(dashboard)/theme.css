@@ -15,6 +15,8 @@
   --st: #dde5ee;
   --hov: #d9e2ec;
   --bd: #b9c6d6;
+  /* Border kontrol (tombol garis, select). */
+  --ctl: #475569;
   --tx: #0f172a;
   --mu: #475569;
   --lab: #334155;
@@ -37,9 +39,13 @@
   --tipbg: #0f172a;
   --tiptx: #ffffff;
   --tipmu: #cbd5e1;
-  /* Isi area grafik (opasitas) dan garis banner riwayat. */
+  /* Isi area grafik (opasitas) dan garis banner peringatan. */
   --aro: 0.14;
   --wbd: #ca9a17;
+  /* Info (teal tema): banner mode riwayat. Bukan kuning agar tidak mirip kartu Suhu. */
+  --infobg: #ccfbf1;
+  --infobd: #0f766e;
+  --infotx: #0f766e;
 
   /* Status kesegaran (latar / teks). */
   --fresh-bg: #dcfce7;
@@ -61,53 +67,64 @@
   --sd: #3267c8;
 }
 
+/*
+ * Tema gelap "grafit": netral dengan sedikit rona dingin, bukan navy jenuh.
+ * Kedalaman dibuat dari tangga kecerahan surface (bg < nav < st < hov), bukan
+ * bayangan; border tipis rendah kontras; teks tidak putih murni agar nyaman
+ * dibaca lama. Warna jenuh hanya untuk data (sensor) dan status.
+ */
 :root[data-v2-theme="dark"] .v2 {
   color-scheme: dark;
-  --bg: #0b1220;
-  --nav: #111b2e;
-  --st: #16233a;
-  --hov: #1b2b46;
-  --bd: #2a3a55;
-  --tx: #e8eef6;
-  --mu: #a9b8cc;
-  --lab: #cbd5e1;
-  --axis: #7c8da6;
-  --menu: #16233a;
-  --menubd: #3b4f70;
-  --inp: #0b1424;
-  --navon: #0f3a38;
-  --navontx: #5eead4;
-  --onbg: #12301f;
-  --onbd: #22c55e;
-  --ontx: #86efac;
-  --offbg: #3b1618;
-  --offbd: #f87171;
-  --offtx: #fca5a5;
-  --wbg: #2a2412;
-  --wtx: #e5b93c;
-  --danger: #fca5a5;
-  --dangerbg: #3b1618;
-  --tipbg: #e8eef6;
-  --tiptx: #0f172a;
-  --tipmu: #475569;
-  --aro: 0.22;
-  --wbd: #ca9a17;
+  --bg: #0c0e12;
+  --nav: #14171c;
+  --st: #1a1e24;
+  --hov: #222730;
+  --bd: #262b33;
+  --ctl: #4a525e;
+  --tx: #e6e9ee;
+  --mu: #9aa3b0;
+  --lab: #c4cad3;
+  --axis: #828b97;
+  --menu: #1a1e24;
+  --menubd: #323844;
+  --inp: #101317;
+  --navon: #12302c;
+  --navontx: #5fd9c6;
+  --onbg: #102a1c;
+  --onbd: #34c37a;
+  --ontx: #8ee6b4;
+  --offbg: #2e1517;
+  --offbd: #e06c6c;
+  --offtx: #f4a5a5;
+  --wbg: #2a2211;
+  --wtx: #e8c35e;
+  --danger: #f4a5a5;
+  --dangerbg: #2e1517;
+  /* Tooltip gelap terangkat (bukan terang terbalik) agar tidak menyilaukan. */
+  --tipbg: #232830;
+  --tiptx: #e6e9ee;
+  --tipmu: #a3acb8;
+  --aro: 0.18;
+  --wbd: #a8831f;
+  --infobg: #12302c;
+  --infobd: #2c7d72;
+  --infotx: #5fd9c6;
 
-  --fresh-bg: #123221;
-  --fresh-tx: #86efac;
-  --edible-bg: #3a2a0a;
-  --edible-tx: #fcd34d;
-  --spoiled-bg: #3b1416;
-  --spoiled-tx: #fca5a5;
+  --fresh-bg: #112b1d;
+  --fresh-tx: #8ee6b4;
+  --edible-bg: #2e2410;
+  --edible-tx: #f2cf6b;
+  --spoiled-bg: #2e1517;
+  --spoiled-tx: #f4a5a5;
 
-  --shadow: rgba(0, 0, 0, 0.55);
-  --unr: #14283a;
+  --shadow: rgba(0, 0, 0, 0.5);
+  --unr: #152826;
   --av: #0f766e;
   --avtx: #ffffff;
-  --badge: #dc2626;
+  --badge: #e5484d;
   --badgetx: #ffffff;
 
-  --sd: #4c82de;
+  --sd: #5b8de0;
 }
 
 /* Zona gauge sama di kedua tema. */
@@ -118,17 +135,26 @@
 }
 
 /* Warna sensor: `--c` garis, `--t` latar kartu, `--tx2` teks, `--ic` di atas `--c`. */
-.v2 .c-mq4 { --c: #00996f; --t: #d9f0e8; --tx2: #00644a; --ic: #ffffff; }
-.v2 .c-mq136 { --c: #b87500; --t: #f8eacb; --tx2: #7a4b00; --ic: #ffffff; }
-.v2 .c-mq137 { --c: #d4579a; --t: #fbe3ef; --tx2: #8f1f5c; --ic: #ffffff; }
-.v2 .c-temp { --c: #9a4300; --t: #f8e3d3; --tx2: #7a3500; --ic: #ffffff; }
+.v2 .c-mq137 { --c: #00996f; --t: #d9f0e8; --tx2: #00644a; --ic: #ffffff; }
+.v2 .c-mq136 { --c: #ad4c98; --t: #f6e1f0; --tx2: #7d2f6c; --ic: #ffffff; }
+.v2 .c-mq4 { --c: #475569; --t: #e3e8ef; --tx2: #334155; --ic: #ffffff; }
+.v2 .c-temp { --c: #c26f00; --t: #f8eacb; --tx2: #7a4b00; --ic: #ffffff; }
 .v2 .c-hum { --c: #0072b2; --t: #dcebf5; --tx2: #00548a; --ic: #ffffff; }
 
-:root[data-v2-theme="dark"] .v2 .c-mq4 { --c: #009e73; --t: #0f2a24; --tx2: #4fd1a8; --ic: #0f172a; }
-:root[data-v2-theme="dark"] .v2 .c-mq136 { --c: #e69f00; --t: #2e2208; --tx2: #ffc24d; --ic: #0f172a; }
-:root[data-v2-theme="dark"] .v2 .c-mq137 { --c: #d985b3; --t: #2d1a25; --tx2: #f0b0ce; --ic: #0f172a; }
-:root[data-v2-theme="dark"] .v2 .c-temp { --c: #d55e00; --t: #2e1b10; --tx2: #ff9a5c; --ic: #0f172a; }
-:root[data-v2-theme="dark"] .v2 .c-hum { --c: #1f86c7; --t: #10243a; --tx2: #7cc0ee; --ic: #0f172a; }
+/*
+ * Gelap: kartu hampir netral, hanya diberi rona 8% warna sensor di atas surface
+ * (`--nav`), supaya lima kartu tidak menjadi lima blok warna. Identitas sensor
+ * dibawa garis atas kartu, satuan, dan grafik.
+ */
+:root[data-v2-theme="dark"] .v2 :is(.c-mq137, .c-mq136, .c-mq4, .c-temp, .c-hum) {
+  --t: color-mix(in srgb, var(--c) 8%, var(--nav));
+  --ic: #0c0e12;
+}
+:root[data-v2-theme="dark"] .v2 .c-mq137 { --c: #1fb488; --tx2: #6fd9b6; }
+:root[data-v2-theme="dark"] .v2 .c-mq136 { --c: #d084b8; --tx2: #eab0dc; }
+:root[data-v2-theme="dark"] .v2 .c-mq4 { --c: #94a3b8; --tx2: #c4cdd9; }
+:root[data-v2-theme="dark"] .v2 .c-temp { --c: #e3a03a; --tx2: #f5c46e; }
+:root[data-v2-theme="dark"] .v2 .c-hum { --c: #3c9be0; --tx2: #8cc8f2; }
 
 .v2 {
   background: var(--bg);
@@ -175,6 +201,21 @@
     linear-gradient(to top right, transparent calc(50% - 3px), #ffffff calc(50% - 3px), #ffffff calc(50% + 3px), transparent calc(50% + 3px)),
     linear-gradient(to bottom right, transparent calc(50% - 3px), #ffffff calc(50% - 3px), #ffffff calc(50% + 3px), transparent calc(50% + 3px)),
     #012169;
+}
+
+/* Laci menu mobile (MobileNav) masuk dari kanan. */
+@keyframes v2-drawer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Halaman tidak ikut bergulir saat laci/dialog modal terbuka. */
+:root:has(.v2 dialog[open]) {
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

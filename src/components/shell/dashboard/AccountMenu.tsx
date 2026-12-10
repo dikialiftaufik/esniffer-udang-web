@@ -9,7 +9,7 @@ import {
   type AuthUser,
 } from "../../../features/auth/client/AuthProvider";
 import { Icon } from "./icons";
-import { avatar, divider, iconButton, menuItem, menuItemBase, panel } from "./styles";
+import { avatar, divider, iconButton, menuItem, menuItemBase, panel, panelSheet } from "./styles";
 import { useMenu } from "./useMenu";
 
 export interface AccountMenuProps {
@@ -58,7 +58,7 @@ export default function AccountMenu({ user, onAddRoom }: AccountMenuProps) {
         aria-label={t("account.menu")}
         className={iconButton}
       >
-        <span className={`${avatar} h-[30px] w-[30px] text-sm`} aria-hidden="true">
+        <span className={`${avatar} h-7 w-7 text-sm`} aria-hidden="true">
           {initial}
         </span>
       </button>
@@ -78,7 +78,7 @@ export default function AccountMenu({ user, onAddRoom }: AccountMenuProps) {
           role="menu"
           aria-label={t("account.menu")}
           onKeyDown={onPanelKeyDown}
-          className={`${panel} right-0 w-72 p-1.5`}
+          className={`${panel} ${panelSheet} right-0 w-72 p-1.5`}
         >
           <div className="flex items-center gap-3 p-2.5">
             <span className={`${avatar} h-11 w-11 text-lg`} aria-hidden="true">
