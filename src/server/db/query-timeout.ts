@@ -16,8 +16,14 @@ const SET_STATEMENT_TIMEOUT = "SET LOCAL statement_timeout = '15s'";
 /** SQLSTATE query_canceled (termasuk karena statement_timeout). */
 const QUERY_CANCELED = "57014";
 /**
- * Batas transaksi interaktif Prisma (bawaan 5 dtk) harus di atas 15 dtk agar
- * yang memutus selalu Postgres dengan galat yang jelas, bukan Prisma.
+ * Galat Prisma saat transaksi interaktif melewati `timeout`-nya. Satu kueri
+ * dibatasi 15 dtk oleh Postgres, tetapi beberapa kueri berurutan dalam satu
+ * transaksi bisa melewati batas total ini lebih dulu.
+ */
+const PRISMA_TRANSACTION_TIMEOUT = "P2028";
+/**
+ * Batas total transaksi interaktif Prisma (bawaan 5 dtk); di atas 15 dtk agar
+ * satu kueri lambat diputus Postgres lebih dulu.
  */
 const TRANSACTION_TIMEOUT_MS = 20_000;
 /** Menunggu koneksi pool selama batas koneksi pool (bawaan Prisma 2 dtk). */
@@ -26,7 +32,11 @@ const MAX_WAIT_MS = 5_000;
 export function isStatementTimeout(err: unknown): boolean {
   if (typeof err !== "object" || err === null) return false;
   const code = (err as { code?: unknown }).code;
-  return postgresErrorCode(err) === QUERY_CANCELED || code === QUERY_CANCELED;
+  return (
+    postgresErrorCode(err) === QUERY_CANCELED ||
+    code === QUERY_CANCELED ||
+    code === PRISMA_TRANSACTION_TIMEOUT
+  );
 }
 
 /** Galat batas waktu → 503 QUERY_TIMEOUT; galat lain diteruskan apa adanya. */

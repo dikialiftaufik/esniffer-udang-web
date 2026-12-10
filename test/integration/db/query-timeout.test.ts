@@ -56,6 +56,26 @@ describe("Batas waktu kueri baca (statement_timeout)", () => {
     assert.match(body.error.message, /15 detik/);
   });
 
+  it("transaksi yang melewati batas waktu Prisma (P2028) juga menjadi 503 QUERY_TIMEOUT", async () => {
+    let err: unknown;
+    try {
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRawUnsafe("SELECT pg_sleep(0.3)::text");
+          await tx.$queryRawUnsafe("SELECT 1");
+        },
+        { timeout: 50 },
+      );
+    } catch (caught) {
+      err = caught;
+    }
+    assert.ok(err, "transaksi seharusnya diputus batas waktu Prisma");
+    assert.equal(isStatementTimeout(err), true);
+    const mapped = mapQueryTimeout(err);
+    assert.ok(mapped instanceof HttpError);
+    assert.equal(mapped.code, "QUERY_TIMEOUT");
+  });
+
   it("galat lain tidak ikut dipetakan", () => {
     const other = new Error("boom");
     assert.equal(isStatementTimeout(other), false);
