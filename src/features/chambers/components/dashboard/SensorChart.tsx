@@ -41,7 +41,9 @@ export interface SensorChartProps {
   onUnpin: () => void;
 }
 
-const MARGIN = { top: 16, right: 24, left: 8, bottom: 4 };
+// Atas 24 px: label Maks (24 px + jarak 12 px di atas titik) muat di atas plot,
+// karena yAxis menjaga titik ekstrem ≥ 10 % tinggi plot dari tepi.
+const MARGIN = { top: 24, right: 24, left: 8, bottom: 4 };
 const Y_AXIS_WIDTH = 84;
 const MARKER_SLACK_MS = 2_000;
 
@@ -67,7 +69,9 @@ function MarkerLabel({
   const height = 24;
   const rawX = place === "left" ? cx - width - 12 : cx - width / 2;
   const x = Math.max(bounds[0], Math.min(rawX, bounds[1] - width));
-  const y = place === "above" ? cy - height - 12 : place === "below" ? cy + 12 : cy - height / 2;
+  const rawY = place === "above" ? cy - height - 12 : place === "below" ? cy + 12 : cy - height / 2;
+  // Jaring pengaman: tepi atas kotak (termasuk garis 1 px) tidak pernah keluar dari SVG.
+  const y = Math.max(1, rawY);
   return (
     <g pointerEvents="none">
       <rect x={x} y={y} width={width} height={height} rx={6} fill="var(--nav)" stroke="var(--c)" />
