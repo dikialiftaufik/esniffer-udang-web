@@ -1,6 +1,6 @@
 /**
  * Model lima kartu sensor dashboard: urutan, identitas, badge, gauge, baris
- * perubahan, dan tabel rentang referensi. Murni tanpa React agar aturan
+ * perubahan. Murni tanpa React agar aturan
  * tampilan dapat diuji tanpa DOM.
  */
 
@@ -8,8 +8,6 @@ import type { MessageKey } from "../../../client/i18n/translate.ts";
 import {
   FRESHNESS_REFERENCE,
   MQ137_GAUGE_MAX,
-  type FreshnessStatus,
-  type StorageKind,
 } from "../../../shared/dataset/freshness-reference.ts";
 import type { ChamberContext } from "../../../shared/telemetry/context.ts";
 import type { RangeSummary } from "../../../shared/telemetry/summary.ts";
@@ -18,7 +16,7 @@ import type { TimeWindow } from "./ranges.ts";
 import { SERIES_KEYS, type SeriesKey } from "./series.ts";
 
 /** Urutan kartu dari kiri ke kanan. */
-export const CARD_ORDER = ["mq136", "mq4", "mq137", "hum", "temp"] as const satisfies readonly SeriesKey[];
+export const CARD_ORDER = ["mq137", "mq136", "mq4", "temp", "hum"] as const satisfies readonly SeriesKey[];
 
 export interface SensorCardMeta {
   key: SeriesKey;
@@ -99,7 +97,7 @@ interface ReadingCell {
 }
 
 /** Kunci nilai pada pembacaan terbaru untuk tiap kunci seri. */
-const READING_KEY = {
+export const READING_KEY = {
   mq137: "mq137Raw",
   mq136: "mq136Raw",
   mq4: "mq4Raw",
@@ -147,11 +145,6 @@ export function summaryState(
 /** Badge kartu: status dari `cardView` ditambah dua keadaan pengambilan data. */
 export type DisplayBadge = CardBadge | "loading" | "unavailable";
 export type SensorCardView = Omit<CardView, "badge"> & { badge: DisplayBadge };
-
-/** Status kesegaran dari badge; null bila badge bukan status. */
-export function freshnessOf(badge: DisplayBadge): FreshnessStatus | null {
-  return badge === "fresh" || badge === "edible" || badge === "spoiled" ? badge : null;
-}
 
 interface CardViewsInput {
   /** Null = belum termuat: semua kartu kosong ("—"), tidak pernah nol. */
@@ -227,8 +220,7 @@ const BADGES: Record<DisplayBadge, BadgeView> = {
   fresh: { labelKey: "status.fresh", icon: "checkCircle", tone: "fresh" },
   edible: { labelKey: "status.edible", icon: "hourglass", tone: "edible" },
   spoiled: { labelKey: "status.spoiled", icon: "xCircle", tone: "spoiled" },
-  noSample: { labelKey: "status.noSample", icon: "dash", tone: "neutral" },
-  support: { labelKey: "status.support", icon: "dash", tone: "neutral" },
+  none: { labelKey: "status.noSample", icon: "dash", tone: "neutral" },
   sensorError: { labelKey: "status.sensorError", icon: "alert", tone: "error" },
   noData: { labelKey: "status.noData", icon: "dash", tone: "neutral" },
   loading: { labelKey: "card.loading", icon: "dash", tone: "neutral" },
@@ -277,57 +269,4 @@ export function gaugeZones(): GaugeZones {
     edible: (edibleEnd - freshEnd) * 100,
     spoiled: (1 - edibleEnd) * 100,
   };
-}
-
-const STATUS_ORDER: readonly FreshnessStatus[] = ["fresh", "edible", "spoiled"];
-
-export interface ReferenceRow {
-  status: FreshnessStatus;
-  /** Kedua batas null = belum ada data ("Belum ada data"). */
-  min: number | null;
-  max: number | null;
-}
-
-export interface ReferenceSection {
-  /** Null = satu tabel tanpa judul kondisi simpan. */
-  storage: StorageKind | null;
-  rows: ReferenceRow[];
-}
-
-function rowsOf(storage: StorageKind, metric: SeriesKey): ReferenceRow[] {
-  return STATUS_ORDER.map((status) => {
-    const range = FRESHNESS_REFERENCE[storage][metric][status];
-    return { status, min: range?.min ?? null, max: range?.max ?? null };
-  });
-}
-
-/**
- * Tabel rentang untuk popover info. Ada sesi aktif: tiga baris untuk kondisi
- * simpan sesi itu. Tanpa sesi: kedua tabel (suhu ruang lalu suhu dingin); bila
- * isinya identik (MQ-137) cukup satu tabel tanpa judul kondisi.
- */
-export function referenceSections(
-  metric: SeriesKey,
-  storage: StorageKind | null,
-): ReferenceSection[] {
-  if (storage) return [{ storage, rows: rowsOf(storage, metric) }];
-  const room = rowsOf("ROOM_TEMP", metric);
-  const cold = rowsOf("COLD", metric);
-  if (JSON.stringify(room) === JSON.stringify(cold)) return [{ storage: null, rows: room }];
-  return [
-    { storage: "ROOM_TEMP", rows: room },
-    { storage: "COLD", rows: cold },
-  ];
-}
-
-/** Sisi kartu tempat popover menempel agar tidak keluar dari layar. */
-export function popoverAlign(
-  card: { left: number; right: number },
-  viewportWidth: number,
-  popoverWidth: number,
-  margin = 16,
-): "left" | "right" {
-  if (card.left + popoverWidth <= viewportWidth - margin) return "left";
-  if (card.right - popoverWidth >= margin) return "right";
-  return "left";
 }

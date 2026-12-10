@@ -5,7 +5,7 @@
  * karena keduanya membaca `metric.min`/`metric.max` yang sama.
  */
 
-import { formatClock, formatDateTime, formatNumber } from "../../../client/i18n/format.ts";
+import { formatClock, formatDay, formatNumber } from "../../../client/i18n/format.ts";
 import type { Locale, MessageKey } from "../../../client/i18n/translate.ts";
 import { percentChange, type MetricSummary, type Point } from "../../../shared/telemetry/summary.ts";
 import type { TextRef } from "./panel-view.ts";
@@ -24,7 +24,7 @@ interface StatTilesInput {
   decimals: number;
   unit: string;
   locale: Locale;
-  /** Jendela lebih dari sehari: jam ditulis bersama tanggal. */
+  /** Jam ditulis bersama hari dan tanggal ("Kamis, 7 Okt 2026 13:14:30"). */
   withDate: boolean;
 }
 
@@ -44,7 +44,7 @@ export function statTiles({ metric, decimals, unit, locale, withDate }: StatTile
   const timeOf = (point: Point | null | undefined): TextRef | null => {
     const ms = point ? Date.parse(point.at) : Number.NaN;
     if (!Number.isFinite(ms)) return null;
-    const time = withDate ? formatDateTime(locale, ms) : formatClock(ms);
+    const time = withDate ? `${formatDay(locale, ms)} ${formatClock(ms)}` : formatClock(ms);
     return { key: "stats.atTime", params: { time } };
   };
   const count = metric?.count ?? 0;

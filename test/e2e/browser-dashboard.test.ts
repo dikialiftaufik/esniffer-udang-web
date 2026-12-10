@@ -483,7 +483,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
   });
 
   it("3. Chamber online: chip Online, nilai suhu/kelembapan dari data nyata (format id)", async () => {
-    // Data segar (< 15 dtk) supaya chip hijau "Online", bukan "Online · tanpa data baru".
+    // Data segar (< 15 dtk) supaya chip hijau "Terhubung", bukan "Terhubung · tanpa data baru".
     // Disegarkan lagi setelah halaman terbuka: memuat halaman bisa makan > 15 dtk saat CI lambat.
     const refresh = () =>
       prisma.sensorReading.updateMany({
@@ -503,11 +503,11 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
 
     const chip = await connectionChip();
     assert.equal(chip.tone, "on", `Chip koneksi device 1 harus online (hijau); chip: "${chip.text}"`);
-    assert.match(chip.text, /^Online$/, `Chip harus tepat "Online", dapat: "${chip.text}"`);
+    assert.match(chip.text, /^Terhubung$/, `Chip harus tepat "Terhubung", dapat: "${chip.text}"`);
 
     const text = await bodyText();
     assert.ok(
-      !text.includes("Perangkat offline sejak"),
+      !text.includes("Perangkat terputus sejak"),
       "Chamber online tidak boleh menampilkan banner offline",
     );
     assert.ok(text.includes("°C"), "Suhu harus memiliki satuan °C");
@@ -530,17 +530,17 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
 
   it("5. Chamber offline: chip dan banner Offline dari data chamber itu sendiri", async () => {
     await openChamber(chamber2Id);
-    await waitForText("Offline · terakhir terlihat");
+    await waitForText("Terputus · terakhir terlihat");
 
     // Chip milik chamber 2 sendiri: Offline, bukan Online sisa chamber 1.
     const chip = await connectionChip();
     assert.equal(chip.tone, "off", `Chip koneksi chamber 2 harus offline; chip: "${chip.text}"`);
-    assert.match(chip.text, /^Offline · terakhir terlihat/, `Chip chamber 2: "${chip.text}"`);
-    assert.doesNotMatch(chip.text, /Online/, "Chip chamber 2 tidak boleh Online");
+    assert.match(chip.text, /^Terputus · terakhir terlihat/, `Chip chamber 2: "${chip.text}"`);
+    assert.doesNotMatch(chip.text, /Terhubung/, "Chip chamber 2 tidak boleh Terhubung");
 
     const text = await bodyText();
     assert.ok(
-      text.includes("Perangkat offline sejak"),
+      text.includes("Perangkat terputus sejak"),
       "Data lebih tua dari 15 dtk harus menampilkan banner offline",
     );
     assert.ok(text.includes("21,0"), "Suhu chamber 2 (21,0 °C) harus tampil");
@@ -678,7 +678,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       waitUntil: "domcontentloaded",
     });
     await waitForText("Chamber Browser Beta");
-    await waitForText("Offline · terakhir terlihat");
+    await waitForText("Terputus · terakhir terlihat");
     await new Promise((r) => setTimeout(r, 1500));
 
     const chip = await connectionChip();
@@ -687,7 +687,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       "off",
       `Chamber 2 harus menampilkan Offline, bukan Online dari Chamber 1; chip: "${chip.text}"`,
     );
-    assert.doesNotMatch(chip.text, /Online/, "Chip chamber 2 tidak boleh Online");
+    assert.doesNotMatch(chip.text, /Terhubung/, "Chip chamber 2 tidak boleh Terhubung");
 
     const text = await bodyText();
     assert.ok(
@@ -802,7 +802,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       await ensureLoggedIn();
       await openChamber(chamber1Id);
       // Data > 15 dtk: jendela berhenti di data terakhir, chip tidak lagi hijau.
-      await waitForText("Online · tanpa data baru");
+      await waitForText("Terhubung · tanpa data baru");
       await waitForText("28,5");
 
       let outage = false;

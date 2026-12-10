@@ -7,6 +7,8 @@ export interface StripGroup {
   /** Lencana teks (status tidak hanya lewat warna). */
   badge: "SR" | "SD";
   nameKey: MessageKey;
+  /** Grup yang sesi pengukurannya sedang berjalan. */
+  active: boolean;
   stageNumber: number;
   timepointCode: string;
 }
@@ -15,8 +17,6 @@ export type StripView =
   | { kind: "none" }
   | {
       kind: "batch";
-      /** Batch terkunci sudah selesai, jadi bukan lagi yang "berjalan". */
-      labelKey: "context.batch" | "context.lastBatch";
       batchId: string;
       href: string;
       /** Null bila asal pasar kosong (tampil sebagai "—"). */
@@ -32,19 +32,27 @@ const GROUPS: Record<StorageKind, Pick<StripGroup, "badge" | "nameKey">> = {
 /** Suhu ruang lebih dulu, dingin kemudian. */
 const GROUP_ORDER: StorageKind[] = ["ROOM_TEMP", "COLD"];
 
-/** Bentuk strip batch dari konteks chamber: label, tautan, dan grup berurutan. */
+/**
+ * Bentuk strip batch dari konteks chamber. Batch, lokasi, dan tahap hanya
+ * tampil saat ada sesi pengukuran yang berjalan; tanpa sesi, batch terakhir
+ * bukan kondisi ruang deteksi sekarang, jadi strip menyatakan tidak ada pengujian.
+ */
 export function stripView(context: ChamberContext): StripView {
   const batch = context.batch;
-  if (!batch) return { kind: "none" };
+  const session = context.activeSession;
+  if (!batch || !session) return { kind: "none" };
   const groups = [...context.groups]
     .sort(
       (a, b) =>
         GROUP_ORDER.indexOf(a.storageCondition) - GROUP_ORDER.indexOf(b.storageCondition),
     )
-    .map((group) => ({ ...GROUPS[group.storageCondition], ...group }));
+    .map((group) => ({
+      ...GROUPS[group.storageCondition],
+      ...group,
+      active: group.storageCondition === session.storageCondition,
+    }));
   return {
     kind: "batch",
-    labelKey: batch.locked ? "context.lastBatch" : "context.batch",
     batchId: batch.batchId,
     href: `/batches/${encodeURIComponent(batch.batchId)}`,
     marketSource: batch.marketSource.trim() === "" ? null : batch.marketSource,

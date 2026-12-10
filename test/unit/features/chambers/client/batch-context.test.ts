@@ -6,7 +6,12 @@ import type { ChamberContext } from "../../../../../src/shared/telemetry/context
 const context = (over: Partial<ChamberContext> = {}): ChamberContext => ({
   batch: { batchId: "BT-1", marketSource: "Pasar A", locked: false },
   groups: [],
-  activeSession: null,
+  activeSession: {
+    sessionId: "S-1",
+    storageCondition: "ROOM_TEMP",
+    startedAtUtc: "2026-12-10T00:00:00.000Z",
+    endsAtUtc: "2026-12-10T06:00:00.000Z",
+  },
   ...over,
 });
 
@@ -14,21 +19,21 @@ test("tanpa batch: tampilan kosong", () => {
   assert.deepEqual(stripView(context({ batch: null })), { kind: "none" });
 });
 
-test("batch berjalan memakai label Batch dan tautan detail", () => {
+test("tanpa sesi berjalan: tidak ada pengujian, batch terakhir tidak ditampilkan", () => {
+  assert.deepEqual(stripView(context({ activeSession: null })), { kind: "none" });
+  assert.deepEqual(
+    stripView(context({ activeSession: null, batch: { batchId: "BT-1", marketSource: "P", locked: true } })),
+    { kind: "none" },
+  );
+});
+
+test("sesi berjalan: batch, lokasi, dan tautan detail", () => {
   const view = stripView(context());
   assert.equal(view.kind, "batch");
   if (view.kind !== "batch") return;
-  assert.equal(view.labelKey, "context.batch");
   assert.equal(view.batchId, "BT-1");
   assert.equal(view.href, "/batches/BT-1");
   assert.equal(view.marketSource, "Pasar A");
-});
-
-test("batch terkunci memakai label Batch terakhir", () => {
-  const view = stripView(
-    context({ batch: { batchId: "BT-1", marketSource: "Pasar A", locked: true } }),
-  );
-  assert.equal(view.kind === "batch" && view.labelKey, "context.lastBatch");
 });
 
 test("ID batch di tautan di-encode", () => {
@@ -57,10 +62,10 @@ test("grup: suhu ruang (SR) lebih dulu, lalu dingin (SD), apa pun urutan masukny
   assert.equal(view.kind, "batch");
   if (view.kind !== "batch") return;
   assert.deepEqual(
-    view.groups.map((g) => [g.badge, g.nameKey, g.stageNumber, g.timepointCode]),
+    view.groups.map((g) => [g.badge, g.nameKey, g.stageNumber, g.timepointCode, g.active]),
     [
-      ["SR", "context.roomTemp", 9, "H48"],
-      ["SD", "context.cold", 3, "H12"],
+      ["SR", "context.roomTemp", 9, "H48", true],
+      ["SD", "context.cold", 3, "H12", false],
     ],
   );
 });

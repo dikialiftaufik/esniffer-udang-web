@@ -57,7 +57,7 @@ test("chip koneksi: online, offline dengan waktu terakhir terlihat, tidak diketa
   assert.equal(off.tone, "off");
   assert.equal(
     translate("id", off.key, off.params),
-    "Offline · terakhir terlihat 8 Des 2026 13:41:07 WIB",
+    "Terputus · 8 Des 2026 13:41:07 WIB",
   );
   assert.equal(connectionChip({ state: "OFFLINE", lastSeenAt: null }, "id").params.time, "—");
   assert.deepEqual(connectionChip({ state: "UNKNOWN", lastSeenAt: null }, "id"), {
@@ -72,7 +72,7 @@ test("chip ONLINE netral saat jendela berhenti di data terakhir (banner offline 
   const online = { state: "ONLINE" as const, lastSeenAt: at(NOW) };
   const stale = connectionChip(online, "id", "last-data");
   assert.equal(stale.tone, "neutral");
-  assert.equal(translate("id", stale.key, stale.params), "Online · tanpa data baru");
+  assert.equal(translate("id", stale.key, stale.params), "Terhubung · tanpa data baru");
   assert.equal(translate("en", stale.key, stale.params), "Online · no new data");
   assert.equal(connectionChip(online, "id", "now").tone, "on");
   assert.equal(connectionChip(online, "id", "pinned").tone, "on");
@@ -114,15 +114,15 @@ test("tile: nilai, jam, jumlah titik, dan perubahan persen dari ringkasan", () =
   );
   const sub = tiles.map((tile) => (tile.sub ? translate("id", tile.sub.key, tile.sub.params) : null));
   assert.deepEqual(sub, [
-    "Pukul 13:41:07 WIB",
-    "Pukul 13:35:57 WIB",
-    "Pukul 13:26:19 WIB",
+    "13:41:07 WIB",
+    "13:35:57 WIB",
+    "13:26:19 WIB",
     "Dari 1.801 titik data",
     "Dibanding awal rentang",
   ]);
 });
 
-test("tile: jendela lebih dari sehari menyebut tanggal; DHT satu desimal", () => {
+test("tile: withDate menyebut hari dan tanggal; DHT satu desimal", () => {
   const tiles = statTiles({
     metric: { ...metric, last: point(30.62, NOW), min: point(29.95, NOW), max: point(31, NOW), avg: 30.4 },
     decimals: 1,
@@ -132,7 +132,7 @@ test("tile: jendela lebih dari sehari menyebut tanggal; DHT satu desimal", () =>
   });
   assert.equal(tiles[0].value, "30.6 °C");
   assert.equal(tiles[1].value, "30.0 °C");
-  assert.deepEqual(tiles[0].sub, { key: "stats.atTime", params: { time: "8 Dec 2026 13:41:07" } });
+  assert.deepEqual(tiles[0].sub, { key: "stats.atTime", params: { time: "Tuesday, 8 Dec 2026 13:41:07" } });
 });
 
 test("tile: tanpa data → —; satu titik atau awal nol → perubahan —", () => {

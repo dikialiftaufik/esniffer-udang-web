@@ -575,7 +575,7 @@ function CreateChamberDialog({
                   maxLength={100}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="mis. Chamber 2 (Kolam B)"
+                  placeholder="mis. Chamber 3"
                   className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-cyan-400"
                 />
                 <span className="text-[10px] font-mono text-white/40">

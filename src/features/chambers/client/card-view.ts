@@ -2,8 +2,9 @@
  * Model tampilan kartu sensor dari statistik rentang. Murni tanpa React.
  *
  * Aturan yang dijaga di sini: data kosong tetap null (bukan nol), dan status
- * kesegaran hanya untuk MQ-137, hanya saat ada sesi pengukuran di chamber, dan
- * dari median 30 detik terakhir (bukan nilai terakhir yang berkedip).
+ * kesegaran hanya saat ada sesi pengukuran di chamber, dari median MQ-137 30
+ * detik terakhir (bukan nilai terakhir yang berkedip). Status itu milik sampel,
+ * jadi semua kartu menampilkan status yang sama; gauge hanya pada MQ-137.
  */
 
 import {
@@ -17,8 +18,8 @@ import { changeOf, type MetricSummary } from "../../../shared/telemetry/summary.
 
 export type CardBadge =
   | FreshnessStatus
-  | "noSample"
-  | "support"
+  /** Tanpa sesi pengukuran: tidak ada sampel yang dinilai, badge tidak tampil. */
+  | "none"
   | "sensorError"
   | "noData";
 
@@ -63,21 +64,22 @@ function directionOf(change: number | null): CardView["direction"] {
 
 /**
  * Prioritas badge: kualitas terbaru ≠ OK → sensorError; rentang tanpa nilai →
- * noData; selain MQ-137 → support; MQ-137 tanpa sesi yang masih berjalan di
- * akhir jendela → noSample; selain itu status dari `classifyMq137(median)`. Tanpa median yang terbatas tidak ada
- * status (noData), karena NaN akan terbaca "busuk".
+ * noData; tanpa sesi yang masih berjalan di akhir jendela → none (tidak ada
+ * sampel yang dinilai); selain itu status sampel dari `classifyMq137(median)`.
+ * Tanpa median yang terbatas tidak ada status (MQ-137 noData, kartu lain none),
+ * karena NaN akan terbaca "busuk".
  */
 function badgeOf(input: CardViewInput): Pick<CardView, "badge" | "gaugePercent"> {
   const { metric, summary, quality, context, mq137Median30s, windowEndMs } = input;
   if (quality !== null && quality !== "OK")
     return { badge: "sensorError", gaugePercent: null };
   if (summary.count === 0) return { badge: "noData", gaugePercent: null };
-  if (metric !== "mq137") return { badge: "support", gaugePercent: null };
   const session = context?.activeSession;
   if (!session || !(Date.parse(session.endsAtUtc) > windowEndMs))
-    return { badge: "noSample", gaugePercent: null };
+    return { badge: "none", gaugePercent: null };
   if (mq137Median30s === null || !Number.isFinite(mq137Median30s))
-    return { badge: "noData", gaugePercent: null };
+    return { badge: metric === "mq137" ? "noData" : "none", gaugePercent: null };
+  if (metric !== "mq137") return { badge: classifyMq137(mq137Median30s), gaugePercent: null };
   const percent = (mq137Median30s / MQ137_GAUGE_MAX) * 100;
   return {
     badge: classifyMq137(mq137Median30s),

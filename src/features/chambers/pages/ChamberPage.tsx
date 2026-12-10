@@ -1,10 +1,12 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { chamberDisplayName } from "../../../client/i18n/chamber-name";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { useServerNow } from "../../../client/useServerNow";
 import { dhtBanner } from "../client/panel-banners";
-import { rangeMs, resolveWindow } from "../client/ranges";
+import { rangeLabel } from "../client/range-label";
+import { resolveWindow } from "../client/ranges";
 import { resolveSensorDisplays } from "../client/sensor-display";
 import { latestQualities } from "../client/sensor-cards";
 import BatchContextStrip from "../components/dashboard/BatchContextStrip";
@@ -15,7 +17,7 @@ import SensorPanel from "../components/dashboard/SensorPanel";
 import { useChamberContext } from "../hooks/useChamberContext";
 import { useChamberLatest } from "../hooks/useChamberLatest";
 import { useChamberStream } from "../hooks/useChamberStream";
-import { useDashboardState } from "../hooks/useDashboardState";
+import { spanOf, useDashboardState } from "../hooks/useDashboardState";
 import { useSensorCards } from "../hooks/useSensorCards";
 
 export default function Dashboard() {
@@ -73,7 +75,7 @@ export default function Dashboard() {
   const lastDataMs = shown?.measuredAt ? Date.parse(shown.measuredAt) : null;
   const timeWindow = resolveWindow({
     mode: dash.mode,
-    rangeMs: rangeMs(dash.range),
+    rangeMs: spanOf(dash),
     startMs: dash.startMs,
     nowMs,
     lastDataMs: lastDataMs !== null && Number.isFinite(lastDataMs) ? lastDataMs : null,
@@ -96,13 +98,13 @@ export default function Dashboard() {
     retryLatest: refetch,
   });
 
-  const chamberName =
-    data?.chamber?.name || t("page.chamberFallback", { id: resolvedChamberId || rawChamberId });
+  const chamberName = data?.chamber?.name
+    ? chamberDisplayName(data.chamber.name, t)
+    : t("page.chamberFallback", { id: resolvedChamberId || rawChamberId });
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3">
       <DashboardHead
-        chamberId={resolvedChamberId || mappedChamberId || rawChamberId}
         chamberName={chamberName}
         deviceName={deviceStatus ? deviceStatus.device.name || deviceStatus.device.mqttDeviceId : null}
         isLoaded={data !== null}
@@ -112,14 +114,15 @@ export default function Dashboard() {
         isLoading={batchContext.isLoading}
         error={batchContext.error}
         onRetry={batchContext.retry}
+        isHistory={timeWindow.anchor === "pinned"}
       />
       <SensorCards
         cards={cards}
         timeWindow={timeWindow}
-        range={dash.range}
-        context={batchContext.context}
+        rangeText={dash.endMs !== null ? t("picker.customShort") : rangeLabel(dash.range, t)}
         selected={dash.sensor}
         onSelect={(sensor) => dash.set({ sensor })}
+        displays={display}
       />
       <SensorPanel
         chamberId={data ? chamberId : ""}

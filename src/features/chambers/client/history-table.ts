@@ -4,7 +4,7 @@
  */
 
 import type { TimeWindow } from "./ranges.ts";
-import type { SeriesKey } from "./series.ts";
+import { CARD_ORDER, READING_KEY } from "./sensor-cards.ts";
 
 export const PAGE_SIZES = [10, 25, 50, 100] as const;
 export const DEFAULT_PAGE_SIZE = 25;
@@ -18,18 +18,15 @@ export type SortField =
   | "humidityPercent";
 export type SortOrder = "asc" | "desc";
 
-/** Kolom sensor dari kiri ke kanan setelah kolom Waktu (urutan kartu). */
-export const SENSOR_COLUMNS = [
-  { sensor: "mq136", sort: "mq136Raw", field: "mq136Raw" },
-  { sensor: "mq4", sort: "mq4Raw", field: "mq4Raw" },
-  { sensor: "mq137", sort: "mq137Raw", field: "mq137Raw" },
-  { sensor: "hum", sort: "humidityPercent", field: "humidityPercent" },
-  { sensor: "temp", sort: "temperatureC", field: "temperatureC" },
-] as const satisfies readonly {
-  sensor: SeriesKey;
-  sort: SortField;
-  field: "mq136Raw" | "mq4Raw" | "mq137Raw" | "humidityPercent" | "temperatureC";
-}[];
+/**
+ * Kolom sensor dari kiri ke kanan setelah kolom Waktu. Diturunkan dari
+ * `CARD_ORDER`, jadi urutan tabel selalu sama dengan urutan kartu.
+ */
+export const SENSOR_COLUMNS = CARD_ORDER.map((sensor) => ({
+  sensor,
+  sort: READING_KEY[sensor],
+  field: READING_KEY[sensor],
+}));
 
 /**
  * Kunci pembekuan: berubah → tabel membekukan jendela dan snapshot baru.

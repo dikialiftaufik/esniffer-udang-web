@@ -161,14 +161,9 @@ test("banner DHT: hanya bila suhu/kelembapan SENSOR_ERROR; menyebut data valid t
   );
 });
 
-test("banner panel: offline (dengan aksi riwayat), server bermasalah, ingest, DHT — urut dan tanpa yang tidak berlaku", () => {
-  assert.deepEqual(
-    panelBanners({ anchor: "now", offlineSinceMs: null, isDegraded: false, ingestRejected: null, dht: null, locale: "id" }),
-    [],
-  );
+test("banner panel: server bermasalah, ingest, DHT — urut; offline bukan banner (sudah di chip koneksi)", () => {
+  assert.deepEqual(panelBanners({ isDegraded: false, ingestRejected: null, dht: null }), []);
   const all = panelBanners({
-    anchor: "last-data",
-    offlineSinceMs: NOW,
     isDegraded: true,
     ingestRejected: 7,
     dht: dhtBanner({
@@ -176,25 +171,14 @@ test("banner panel: offline (dengan aksi riwayat), server bermasalah, ingest, DH
       temperature: display(null, false, null),
       humidity: display(null, false, null),
     }),
-    locale: "id",
   });
   assert.deepEqual(
     all.map((banner) => [banner.id, banner.action, banner.role]),
     [
-      ["offline", "browse-history", "status"],
       ["degraded", null, "status"],
       ["ingest", null, "alert"],
       ["dht", null, "status"],
     ],
   );
-  assert.equal(
-    translate("id", all[0].parts[0].key, all[0].parts[0].params),
-    "Perangkat offline sejak 8 Des 2026 13:41:07 WIB. Menampilkan data tersimpan terakhir.",
-  );
-  assert.match(translate("id", all[2].parts[0].key, all[2].parts[0].params), /\(7 pesan ditolak/);
-  // Jendela riwayat (tersemat) bukan offline walau data lama.
-  assert.deepEqual(
-    panelBanners({ anchor: "pinned", offlineSinceMs: NOW, isDegraded: false, ingestRejected: null, dht: null, locale: "id" }),
-    [],
-  );
+  assert.match(translate("id", all[1].parts[0].key, all[1].parts[0].params), /\(7 pesan ditolak/);
 });

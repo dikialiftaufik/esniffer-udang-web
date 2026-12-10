@@ -55,23 +55,23 @@ const active: ChamberContext = {
 
 test("tanpa sesi: MQ-137 tidak diberi status", () => {
   const view = cardView({ ...mq137Input, context: noSession });
-  assert.equal(view.badge, "noSample");
+  assert.equal(view.badge, "none");
   assert.equal(view.gaugePercent, null);
 });
 
 test("sesi yang berakhir sebelum akhir jendela tidak memberi status (konteks basi)", () => {
   const ended = cardView({ ...mq137Input, context: active, windowEndMs: Date.parse("2026-12-09T04:30:00.000Z") });
-  assert.equal(ended.badge, "noSample");
+  assert.equal(ended.badge, "none");
   assert.equal(ended.gaugePercent, null);
   // Akhir sesi tidak termasuk: tepat di akhir jendela sudah selesai.
   const atEnd = cardView({ ...mq137Input, context: active, windowEndMs: Date.parse("2026-12-09T04:00:00.000Z") });
-  assert.equal(atEnd.badge, "noSample");
+  assert.equal(atEnd.badge, "none");
   const running = cardView({ ...mq137Input, context: active, windowEndMs: Date.parse("2026-12-09T03:59:59.999Z") });
   assert.equal(running.badge, "fresh");
 });
 
 test("konteks belum termuat (null) dibaca sama dengan tanpa sesi", () => {
-  assert.equal(cardView(mq137Input).badge, "noSample");
+  assert.equal(cardView(mq137Input).badge, "none");
 });
 
 test("sesi aktif: status dari median, bukan nilai terakhir", () => {
@@ -136,11 +136,13 @@ test("sensor error dengan nilai di rentang: angka ditandai nilai valid terakhir"
   assert.equal(ok.lastValidAt, null);
 });
 
-test("selain MQ-137 selalu pendukung, tanpa status dan gauge", () => {
+test("selain MQ-137 ikut status sampel dari median MQ-137, tanpa gauge", () => {
   for (const metric of ["mq136", "mq4", "temp", "hum"] as const) {
     const view = cardView({ ...mq137Input, metric, context: active });
-    assert.equal(view.badge, "support", metric);
+    assert.equal(view.badge, "fresh", metric);
     assert.equal(view.gaugePercent, null, metric);
+    assert.equal(cardView({ ...mq137Input, metric, context: noSession }).badge, "none", metric);
+    assert.equal(cardView({ ...mq137Input, metric, context: active, mq137Median30s: null }).badge, "none", metric);
   }
   assert.equal(
     cardView({ ...mq137Input, metric: "temp", summary: emptyMetric }).badge,

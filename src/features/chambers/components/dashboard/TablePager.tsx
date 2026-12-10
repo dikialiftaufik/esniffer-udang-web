@@ -4,11 +4,7 @@ import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { formatNumber } from "../../../../client/i18n/format";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { pageCountOf, pageItems, rowRange } from "../../client/history-table";
-
-const BUTTON =
-  "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[10px] border border-[var(--bd)] bg-[var(--nav)] px-2 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)] disabled:cursor-not-allowed disabled:opacity-40";
-const CURRENT =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] border border-[var(--navontx)] bg-[var(--navon)] px-2 text-sm font-bold text-[var(--navontx)]";
+import { BUTTON, BUTTON_CURRENT, BUTTON_ICON, CONTROL_ICON } from "./controls";
 
 interface TablePagerProps {
   page: number;
@@ -29,17 +25,17 @@ export default function TablePager({ page, pageSize, total, shown, onPage }: Tab
   const num = (n: number) => formatNumber(locale, n, 0);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-      <p aria-live="polite" className="m-0 text-[13px] text-[var(--mu)]">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+      <p aria-live="polite" className="m-0 text-sm leading-5 text-[var(--mu)]">
         {t("table.showing", { from: num(from), to: num(to), total: num(total) })}
       </p>
-      <nav aria-label={t("table.pagination")} className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className={BUTTON} disabled={first} aria-label={t("table.firstPage")} onClick={() => onPage(1)}>
-          <Icon name="chevronLeft" size={18} />
-          <Icon name="chevronLeft" size={18} className="-ml-3" />
+      <nav aria-label={t("table.pagination")} className="flex flex-wrap items-center gap-2">
+        <button type="button" className={BUTTON_ICON} disabled={first} aria-label={t("table.firstPage")} onClick={() => onPage(1)}>
+          <Icon name="chevronLeft" size={CONTROL_ICON} />
+          <Icon name="chevronLeft" size={CONTROL_ICON} className="-ml-2" />
         </button>
-        <button type="button" className={BUTTON} disabled={first} aria-label={t("table.previousPage")} onClick={() => onPage(page - 1)}>
-          <Icon name="chevronLeft" size={18} />
+        <button type="button" className={BUTTON_ICON} disabled={first} aria-label={t("table.previousPage")} onClick={() => onPage(page - 1)}>
+          <Icon name="chevronLeft" size={CONTROL_ICON} />
         </button>
         {pageItems(page, count).map((item, i) =>
           item === "gap" ? (
@@ -50,7 +46,7 @@ export default function TablePager({ page, pageSize, total, shown, onPage }: Tab
             <button
               key={item}
               type="button"
-              className={item === page ? CURRENT : BUTTON}
+              className={`${item === page ? BUTTON_CURRENT : BUTTON} min-w-10`}
               aria-label={t("table.page", { page: item })}
               aria-current={item === page ? "page" : undefined}
               onClick={() => onPage(item)}
@@ -59,12 +55,12 @@ export default function TablePager({ page, pageSize, total, shown, onPage }: Tab
             </button>
           ),
         )}
-        <button type="button" className={BUTTON} disabled={last} aria-label={t("table.nextPage")} onClick={() => onPage(page + 1)}>
-          <Icon name="chevronRight" size={18} />
+        <button type="button" className={BUTTON_ICON} disabled={last} aria-label={t("table.nextPage")} onClick={() => onPage(page + 1)}>
+          <Icon name="chevronRight" size={CONTROL_ICON} />
         </button>
-        <button type="button" className={BUTTON} disabled={last} aria-label={t("table.lastPage")} onClick={() => onPage(count)}>
-          <Icon name="chevronRight" size={18} />
-          <Icon name="chevronRight" size={18} className="-ml-3" />
+        <button type="button" className={BUTTON_ICON} disabled={last} aria-label={t("table.lastPage")} onClick={() => onPage(count)}>
+          <Icon name="chevronRight" size={CONTROL_ICON} />
+          <Icon name="chevronRight" size={CONTROL_ICON} className="-ml-2" />
         </button>
       </nav>
     </div>

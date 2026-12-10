@@ -7,7 +7,7 @@ import type { ChartNotice } from "../client/chart-notice";
 const BOX =
   "flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--bd)] p-4 text-center text-sm";
 const BUTTON =
-  "inline-flex min-h-11 cursor-pointer items-center rounded-[10px] border border-[var(--mu)] bg-[var(--nav)] px-3.5 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]";
+  "inline-flex min-h-11 cursor-pointer items-center rounded-[10px] border border-[var(--ctl)] bg-[var(--nav)] px-3.5 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]";
 
 /** Spinner saat muat penuh pertama (belum ada baris sama sekali). */
 export function ChartLoading() {

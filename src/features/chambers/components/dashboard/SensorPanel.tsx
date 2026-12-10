@@ -4,17 +4,16 @@ import type { ReactNode } from "react";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { useHydrated } from "../../../../client/useHydrated";
 import type { RangeSummary } from "../../../../shared/telemetry/summary.ts";
-import { formatSampleInterval } from "../../client/cadence";
 import { xTitle, yTitleKey } from "../../client/chart-view";
 import { canGoNext, historyStartFor, shiftStart } from "../../client/history-nav";
 import { panelBanners, type PanelBanner } from "../../client/panel-banners";
-import { connectionChip, modeNote, windowParams, type ConnectionInfo } from "../../client/panel-view";
+import { connectionChip, windowParams, type ConnectionInfo } from "../../client/panel-view";
 import { rangeLabel } from "../../client/range-label";
-import { rangeMs as rangeMsOf, type TimeWindow } from "../../client/ranges";
+import type { TimeWindow } from "../../client/ranges";
 import { SENSOR_CARDS } from "../../client/sensor-cards";
 import { statTiles } from "../../client/stat-tiles";
 import type { StreamTick } from "../../hooks/useChamberStream";
-import type { useDashboardState } from "../../hooks/useDashboardState";
+import { spanOf, type useDashboardState } from "../../hooks/useDashboardState";
 import { useIngestWarning } from "../../hooks/useIngestWarning";
 import { useSensorChart } from "../../hooks/useSensorChart";
 import { ChartLoading } from "../ChartStateViews";
@@ -24,7 +23,6 @@ import PanelHeader from "./PanelHeader";
 import SensorChart from "./SensorChart";
 import StatTiles from "./StatTiles";
 
-const DAY = 86_400_000;
 
 export interface SensorPanelProps {
   /** Kosong = belum boleh mengambil data grafik. */
@@ -65,10 +63,13 @@ export default function SensorPanel(props: SensorPanelProps) {
     typeof meta.name === "string"
       ? `${name} · ${t(meta.subtitleKey)}`
       : t(dash.sensor === "temp" ? "sensor.tempTitle" : "sensor.humTitle");
-  const rangeMs = rangeMsOf(dash.range);
-  const rangeText = rangeLabel(dash.range, t, "long");
+  const rangeMs = spanOf(dash);
+  const isCustom = dash.endMs !== null;
+  const rangeText = isCustom ? t("picker.customLong") : rangeLabel(dash.range, t, "long");
   const isHistory = dash.mode === "history";
-  const rangeHead = t(isHistory ? "panel.rangeSpan" : "panel.rangeLast", { range: rangeText });
+  const rangeHead = isCustom
+    ? t("picker.customHead")
+    : t(isHistory ? "panel.rangeSpan" : "panel.rangeLast", { range: rangeText });
   const windowLine = `${rangeHead} · ${t("panel.window", windowParams(locale, fromMs, toMs))}`;
 
   const { attachBody, ...chart } = useSensorChart({
@@ -83,21 +84,15 @@ export default function SensorPanel(props: SensorPanelProps) {
     sensorName: name,
     locale,
   });
-  const note = modeNote(anchor, formatSampleInterval(chart.intervalMs, locale));
   const chip = connectionChip(connection, locale, anchor);
   const ingestRejected = useIngestWarning();
-  const seenAt = connection?.lastSeenAt ?? props.lastMeasuredAt;
-  const seenMs = seenAt ? Date.parse(seenAt) : Number.NaN;
   const banners = panelBanners({
-    anchor,
-    offlineSinceMs: Number.isFinite(seenMs) ? seenMs : null,
     isDegraded: props.isDegraded,
     ingestRejected,
     dht: props.dht,
-    locale,
   });
   const metric = props.summary?.metrics[dash.sensor] ?? null;
-  const tiles = statTiles({ metric, decimals: meta.decimals, unit: meta.unit, locale, withDate: toMs - fromMs > DAY });
+  const tiles = statTiles({ metric, decimals: meta.decimals, unit: meta.unit, locale, withDate: true });
   const x = xTitle({
     stepMs: chart.stepMs,
     intervalMs: chart.intervalMs,
@@ -119,12 +114,12 @@ export default function SensorPanel(props: SensorPanelProps) {
     dash.set({ mode: "history", startMs });
   const goLive = () => dash.set({ mode: "live" });
   const lastMs = props.lastMeasuredAt ? Date.parse(props.lastMeasuredAt) : Number.NaN;
-  const sectionClass = `${meta.colorClass} box-border flex min-w-0 flex-col gap-4 rounded-2xl border border-[var(--bd)] bg-[var(--nav)] px-6 pb-6 pt-5 max-[760px]:px-4`;
+  const sectionClass = `${meta.colorClass} box-border flex min-w-0 flex-col gap-4 rounded-2xl border border-[var(--bd)] bg-[var(--nav)] px-6 py-4 max-[760px]:px-4`;
 
   // Jam server dan jendela live berbeda antara HTML server dan klien: tunggu hidrasi.
   if (!hydrated)
     return (
-      <section aria-label={t("panel.label")} aria-busy="true" className={`${sectionClass} h-[640px]`}>
+      <section aria-label={t("panel.label")} aria-busy="true" className={`${sectionClass} h-[560px]`}>
         <ChartLoading />
       </section>
     );
@@ -133,28 +128,29 @@ export default function SensorPanel(props: SensorPanelProps) {
     <section aria-label={t("panel.label")} className={sectionClass}>
       <PanelHeader
         title={title}
-        windowLine={windowLine}
-        note={t(note.key, note.params)}
         nowMs={props.nowMs}
         chip={{ tone: chip.tone, text: t(chip.key, chip.params) }}
         mode={dash.mode}
         view={dash.view}
         range={dash.range}
-        rangeButtonLabel={isHistory ? t("panel.rangeSelected", { range: rangeText }) : rangeHead}
+        rangeButtonLabel={
+          isCustom ? rangeText : isHistory ? t("panel.rangeSelected", { range: rangeText }) : rangeHead
+        }
         onMode={(mode) => (mode === "history" ? enterHistory() : goLive())}
         onView={(view) => dash.set({ view })}
         onRange={(range) => dash.set({ range })}
       />
       {isHistory && dash.startMs !== null && (
         <HistoryBar
-          startMs={dash.startMs}
-          rangeMs={rangeMs}
+          fromMs={fromMs}
+          toMs={toMs}
           nowMs={props.nowMs}
-          onStart={(startMs) => dash.set({ startMs })}
+          onApplyRange={(startMs, endMs) => dash.set({ startMs, endMs })}
+          canGoNext={canGoNext(fromMs, rangeMs, props.nowMs)}
           onShift={(direction) => {
-            const startMs = shiftStart(dash.startMs ?? fromMs, rangeMs, direction);
-            if (direction < 0 || canGoNext(dash.startMs ?? fromMs, rangeMs, props.nowMs))
-              dash.set({ startMs });
+            if (direction > 0 && !canGoNext(fromMs, rangeMs, props.nowMs)) return;
+            const startMs = shiftStart(fromMs, rangeMs, direction);
+            dash.set({ startMs, endMs: isCustom ? startMs + rangeMs : null });
           }}
           onLive={goLive}
         />

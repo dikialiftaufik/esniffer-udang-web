@@ -1,6 +1,5 @@
 /**
- * Model kartu sensor: urutan, badge, gauge, baris perubahan, tabel referensi,
- * dan label rentang.
+ * Model kartu sensor: urutan, badge, gauge, baris perubahan, dan label rentang.
  */
 
 import assert from "node:assert/strict";
@@ -16,8 +15,6 @@ import {
   changeView,
   gaugeZones,
   latestQualities,
-  popoverAlign,
-  referenceSections,
   statusWindow,
   summaryState,
   type SummaryState,
@@ -79,7 +76,7 @@ const session: ChamberContext = {
 };
 
 test("urutan kartu: MQ-136, MQ-4, MQ-137, Kelembapan, Suhu", () => {
-  assert.deepEqual([...CARD_ORDER], ["mq136", "mq4", "mq137", "hum", "temp"]);
+  assert.deepEqual([...CARD_ORDER], ["mq137", "mq136", "mq4", "temp", "hum"]);
   assert.equal(SENSOR_CARDS.mq136.image, "/mq136.png");
   assert.equal(SENSOR_CARDS.hum.image, "/dht22.png");
   assert.equal(SENSOR_CARDS.temp.image, "/dht22.png");
@@ -96,7 +93,7 @@ test("desimal gas 0 dan DHT 1, dengan satuan masing-masing", () => {
   );
 });
 
-test("hanya MQ-137 yang punya status; empat kartu lain 'Pendukung'", () => {
+test("semua kartu memakai status sampel dari median MQ-137; hanya MQ-137 punya gauge", () => {
   const views = buildCardViews({
     summary: summary(),
     mq137Median30s: 480,
@@ -105,19 +102,19 @@ test("hanya MQ-137 yang punya status; empat kartu lain 'Pendukung'", () => {
   });
   assert.equal(views.mq137.badge, "fresh");
   for (const key of ["mq136", "mq4", "hum", "temp"] as const) {
-    assert.equal(views[key].badge, "support", key);
+    assert.equal(views[key].badge, "fresh", key);
     assert.equal(views[key].gaugePercent, null, key);
   }
 });
 
-test("MQ-137 tanpa sesi aktif: Tanpa sampel dan tanpa gauge", () => {
+test("MQ-137 tanpa sesi aktif: badge tidak tampil dan tanpa gauge", () => {
   const views = buildCardViews({
     summary: summary(),
     mq137Median30s: 480,
     quality: ok,
     context: { ...session, activeSession: null },
   });
-  assert.equal(views.mq137.badge, "noSample");
+  assert.equal(views.mq137.badge, "none");
   assert.equal(views.mq137.gaugePercent, null);
 });
 
@@ -181,7 +178,7 @@ test("kualitas pembacaan terbaru: jendela riwayat tidak memakainya", () => {
 });
 
 test("badge: setiap status punya ikon dan teks, bukan hanya warna", () => {
-  const all = ["fresh", "edible", "spoiled", "noSample", "support", "sensorError", "noData"] as const;
+  const all = ["fresh", "edible", "spoiled", "sensorError", "noData"] as const;
   const keys = new Set<string>();
   for (const badge of all) {
     const view = badgeView(badge);
@@ -192,8 +189,8 @@ test("badge: setiap status punya ikon dan teks, bukan hanya warna", () => {
   assert.equal(keys.size, all.length, "teks tiap badge berbeda");
   assert.equal(badgeView("fresh").tone, "fresh");
   assert.equal(badgeView("spoiled").tone, "spoiled");
-  assert.equal(badgeView("support").tone, "neutral");
-  assert.equal(translate("id", badgeView("support").labelKey), "Pendukung");
+  assert.equal(badgeView("noData").tone, "neutral");
+  assert.equal(translate("id", badgeView("edible").labelKey), "Dapat dikonsumsi");
 });
 
 test("gauge: zona dari ambang MQ-137 berjumlah 100 persen", () => {
@@ -251,56 +248,9 @@ test("label rentang pendek mengikuti panjang rentang dan bahasa", () => {
   assert.equal(labels.size, RANGE_KEYS.length, "tiap rentang punya label berbeda");
 });
 
-test("referensi dengan sesi aktif: tiga baris untuk kondisi simpan sesi itu", () => {
-  const [section, ...rest] = referenceSections("temp", "COLD");
-  assert.equal(rest.length, 0);
-  assert.equal(section.storage, "COLD");
-  assert.deepEqual(
-    section.rows.map((r) => r.status),
-    ["fresh", "edible", "spoiled"],
-  );
-  assert.deepEqual([section.rows[0].min, section.rows[0].max], [29.7, 32.9]);
-  assert.deepEqual([section.rows[1].min, section.rows[1].max], [29.9, 33.3]);
-  const room = referenceSections("temp", "ROOM_TEMP")[0];
-  assert.deepEqual([room.rows[0].min, room.rows[0].max], [31.8, 34.5]);
-});
-
-test("referensi tanpa sesi: dua tabel, suhu ruang lalu suhu dingin", () => {
-  const sections = referenceSections("mq136", null);
-  assert.deepEqual(
-    sections.map((s) => s.storage),
-    ["ROOM_TEMP", "COLD"],
-  );
-  assert.equal(sections[0].rows[0].min, 972);
-  assert.equal(sections[1].rows[0].min, 967);
-});
-
-test("rentang yang belum ada datanya (busuk suhu dingin) bernilai null", () => {
-  const cold = referenceSections("mq4", "COLD")[0];
-  assert.equal(cold.rows[2].status, "spoiled");
-  assert.deepEqual([cold.rows[2].min, cold.rows[2].max], [null, null]);
-});
-
-test("MQ-137 tanpa sesi: ambang sama di kedua kondisi, cukup satu tabel tanpa judul kondisi", () => {
-  const sections = referenceSections("mq137", null);
-  assert.equal(sections.length, 1);
-  assert.equal(sections[0].storage, null);
-  assert.deepEqual(
-    sections[0].rows.map((r) => [r.min, r.max]),
-    [[0, 500], [501, 600], [601, 4095]],
-  );
-});
-
 test("jendela status: 30 detik terakhir dengan jangkar yang sama", () => {
   const w = statusWindow({ fromMs: 0, toMs: 1_000_000, anchor: "last-data" });
   assert.deepEqual(w, { fromMs: 970_000, toMs: 1_000_000, anchor: "last-data" });
-});
-
-test("popover menempel ke sisi yang muat di layar", () => {
-  assert.equal(popoverAlign({ left: 16, right: 180 }, 375, 300), "left");
-  assert.equal(popoverAlign({ left: 190, right: 359 }, 375, 300), "right");
-  assert.equal(popoverAlign({ left: 20, right: 270 }, 1440, 300), "left");
-  assert.equal(popoverAlign({ left: 1200, right: 1360 }, 1440, 300), "right");
 });
 
 test("sedang dimuat atau menunggu bukan 'Tidak ada data': badge memuat dan angka null", () => {
@@ -361,7 +311,7 @@ test("ringkasan rentang termuat, status 30 dtk masih dimuat: angka tampil, statu
   assert.equal(views.mq137.value, 700);
   assert.equal(views.mq137.badge, "loading");
   assert.equal(views.mq137.gaugePercent, null);
-  assert.equal(views.mq136.badge, "support", "kartu lain tidak menunggu status");
+  assert.equal(views.mq136.badge, "none", "kartu lain tidak menunggu status");
 });
 
 test("median tidak dipakai bila status gagal: tidak tersedia, tanpa gauge", () => {
@@ -384,11 +334,11 @@ test("sesi di konteks sudah berakhir sebelum akhir jendela: tanpa status", () =>
     context: session,
     windowEndMs: Date.parse("2026-12-09T04:00:01.000Z"),
   });
-  assert.equal(views.mq137.badge, "noSample");
+  assert.equal(views.mq137.badge, "none");
   assert.equal(views.mq137.gaugePercent, null);
 });
 
-test("status yang tertunda tidak mengubah 'Tanpa sampel' dan 'Sensor error'", () => {
+test("status yang tertunda tidak mengubah 'tanpa sesi' dan 'Sensor error'", () => {
   const noSession = buildCardViews({
     summary: summary(),
     statusState: "loading",
@@ -396,7 +346,7 @@ test("status yang tertunda tidak mengubah 'Tanpa sampel' dan 'Sensor error'", ()
     quality: ok,
     context: { ...session, activeSession: null },
   });
-  assert.equal(noSession.mq137.badge, "noSample");
+  assert.equal(noSession.mq137.badge, "none");
   const error = buildCardViews({
     summary: summary(),
     statusState: "failed",

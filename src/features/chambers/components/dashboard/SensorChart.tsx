@@ -40,7 +40,7 @@ export interface SensorChartProps {
   onUnpin: () => void;
 }
 
-const MARGIN = { top: 16, right: 20, left: 8, bottom: 4 };
+const MARGIN = { top: 16, right: 24, left: 8, bottom: 4 };
 const Y_AXIS_WIDTH = 84;
 const MARKER_SLACK_MS = 2_000;
 
@@ -61,7 +61,8 @@ function MarkerLabel({
   if (!viewBox) return null;
   const cx = (viewBox.x ?? 0) + (viewBox.width ?? 0) / 2;
   const cy = (viewBox.y ?? 0) + (viewBox.height ?? 0) / 2;
-  const width = text.length * 7.4 + 18;
+  // Lebar dibulatkan ke kelipatan 2 px agar tepi kotak tidak jatuh di setengah piksel.
+  const width = Math.ceil((text.length * 7.4 + 18) / 2) * 2;
   const height = 24;
   const rawX = place === "left" ? cx - width - 12 : cx - width / 2;
   const x = Math.max(bounds[0], Math.min(rawX, bounds[1] - width));
@@ -75,7 +76,7 @@ function MarkerLabel({
         dominantBaseline="central"
         textAnchor="middle"
         fill="var(--tx)"
-        fontSize={13}
+        fontSize={12}
         fontWeight={600}
       >
         {text}
@@ -100,12 +101,12 @@ function XTickLabel({
   if (!tick) return null;
   return (
     <g transform={`translate(${x ?? 0},${y ?? 0})`}>
-      <text textAnchor="middle" fill="var(--mu)" fontSize={13}>
+      <text textAnchor="middle" fill="var(--mu)" fontSize={12}>
         <tspan x={0} dy={14}>
           {tick.time}
         </tspan>
         {tick.date && (
-          <tspan x={0} dy={17} fontWeight={600} fill="var(--lab)">
+          <tspan x={0} dy={16} fontWeight={600} fill="var(--lab)">
             {tick.date}
           </tspan>
         )}
@@ -165,7 +166,7 @@ export default function SensorChart({
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={chart.rows} margin={MARGIN} accessibilityLayer>
           <CartesianGrid stroke="var(--bd)" vertical={false} />
-          <CartesianGrid stroke="var(--bd)" horizontal={false} strokeDasharray="2 5" strokeOpacity={0.55} />
+          <CartesianGrid stroke="var(--bd)" horizontal={false} strokeDasharray="2 6" strokeOpacity={0.55} />
           <XAxis
             dataKey="ts"
             type="number"
@@ -177,7 +178,7 @@ export default function SensorChart({
             minTickGap={12}
             height={44}
             tickLine={false}
-            axisLine={{ stroke: "var(--axis)", strokeWidth: 1.5 }}
+            axisLine={{ stroke: "var(--axis)", strokeWidth: 2 }}
           />
           <YAxis
             type="number"
@@ -186,26 +187,26 @@ export default function SensorChart({
             allowDataOverflow={false}
             width={Y_AXIS_WIDTH}
             tickFormatter={(value: number) => formatNumber(locale, value, axis.decimals)}
-            tick={{ fill: "var(--mu)", fontSize: 13 }}
+            tick={{ fill: "var(--mu)", fontSize: 12 }}
             tickLine={false}
             axisLine={false}
             label={{
               value: yTitle,
               angle: -90,
               position: "insideLeft",
-              style: { fill: "var(--lab)", fontSize: 13, fontWeight: 600, textAnchor: "middle" },
+              style: { fill: "var(--lab)", fontSize: 12, fontWeight: 600, textAnchor: "middle" },
             }}
           />
           <Tooltip
             content={<SensorTooltip sensor={sensor} />}
-            cursor={{ stroke: "var(--lab)", strokeWidth: 1.5, strokeDasharray: "4 4" }}
+            cursor={{ stroke: "var(--lab)", strokeWidth: 2, strokeDasharray: "4 4" }}
             isAnimationActive={false}
           />
           <Area
             type="linear"
             dataKey={sensor}
             stroke="var(--c)"
-            strokeWidth={2.5}
+            strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
             fill="var(--c)"
@@ -216,12 +217,12 @@ export default function SensorChart({
               const ts = dot.payload?.ts;
               if (typeof dot.cx !== "number" || typeof dot.cy !== "number" || ts === undefined || !isolated.has(ts))
                 return null;
-              return <circle cx={dot.cx} cy={dot.cy} r={3.5} fill="var(--c)" stroke="var(--nav)" strokeWidth={1.5} />;
+              return <circle cx={dot.cx} cy={dot.cy} r={4} fill="var(--c)" stroke="var(--nav)" strokeWidth={2} />;
             }}
-            activeDot={{ r: 6, fill: "var(--nav)", stroke: "var(--c)", strokeWidth: 2.5 }}
+            activeDot={{ r: 6, fill: "var(--nav)", stroke: "var(--c)", strokeWidth: 2 }}
           />
           {avg !== null && (
-            <ReferenceLine y={avg} stroke="var(--lab)" strokeWidth={1.5} strokeDasharray="6 5" />
+            <ReferenceLine y={avg} stroke="var(--lab)" strokeWidth={2} strokeDasharray="6 6" />
           )}
           {max && (
             <ReferenceDot
@@ -230,7 +231,7 @@ export default function SensorChart({
               r={6}
               fill="var(--nav)"
               stroke="var(--c)"
-              strokeWidth={2.5}
+              strokeWidth={2}
               label={<MarkerLabel text={t("chart.max", { value: fmt(max.value) })} place="above" bounds={bounds} />}
             />
           )}
@@ -241,7 +242,7 @@ export default function SensorChart({
               r={6}
               fill="var(--nav)"
               stroke="var(--c)"
-              strokeWidth={2.5}
+              strokeWidth={2}
               label={<MarkerLabel text={t("chart.min", { value: fmt(min.value) })} place="below" bounds={bounds} />}
             />
           )}
@@ -249,7 +250,7 @@ export default function SensorChart({
             <ReferenceDot
               x={last.ts}
               y={last.value}
-              r={7}
+              r={8}
               fill="var(--c)"
               stroke="var(--nav)"
               strokeWidth={2}
@@ -261,32 +262,31 @@ export default function SensorChart({
     );
 
   return (
-    <figure aria-label={ariaLabel} className="m-0 flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-[var(--mu)]">
+    <figure aria-label={ariaLabel} className="m-0 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs leading-4 text-[var(--mu)]">
         <span className="inline-flex items-center gap-2">
-          <i aria-hidden="true" className="inline-block w-[22px] border-t-[3px] border-[var(--c)]" />
+          <i aria-hidden="true" className="inline-block w-6 border-t-2 border-[var(--c)]" />
           {legendName}
         </span>
         <span className="inline-flex items-center gap-2">
-          <i aria-hidden="true" className="inline-block w-[22px] border-t-2 border-dashed border-[var(--lab)]" />
+          <i aria-hidden="true" className="inline-block w-6 border-t-2 border-dashed border-[var(--lab)]" />
           {t("stats.average")}
         </span>
         <span className="inline-flex items-center gap-2">
           <i
             aria-hidden="true"
-            className="inline-block h-2.5 w-2.5 rounded-full border-2 border-[var(--nav)] bg-[var(--c)] shadow-[0_0_0_1px_var(--c)]"
+            className="inline-block h-3 w-3 rounded-full border-2 border-[var(--nav)] bg-[var(--c)] shadow-[0_0_0_1px_var(--c)]"
           />
           {t("chart.marks")}
         </span>
-        <span className="ml-auto max-[760px]:ml-0">{t("chart.hint")}</span>
+        {/* Catatan cara membaca grafik di baris legenda (satu tempat untuk
+            "kunci" grafik), bukan baris kedua di bawah sumbu. */}
+        <span className="ml-auto max-[760px]:ml-0">{t("chart.gapsNote")}</span>
       </div>
-      <div ref={attachBody} className="h-[380px] w-full min-w-0 max-[760px]:h-[300px]">
+      <div ref={attachBody} className="h-[clamp(240px,round(down,calc(100dvh-680px),8px),416px)] w-full min-w-0 max-[760px]:h-[300px]">
         {body}
       </div>
-      <figcaption className="flex flex-col gap-1.5 text-center">
-        <span className="text-sm font-semibold text-[var(--lab)]">{xTitle}</span>
-        <span className="text-xs text-[var(--mu)]">{t("chart.gapsNote")}</span>
-      </figcaption>
+      <figcaption className="text-center text-sm font-semibold leading-5 text-[var(--lab)]">{xTitle}</figcaption>
     </figure>
   );
 }

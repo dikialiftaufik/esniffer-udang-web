@@ -166,7 +166,7 @@ test("ringkasan rentang termuat tetapi status masih dimuat: angka MQ-137 tampil,
   await h.ui.flush();
   assert.equal(views(h).mq137.value, 700);
   assert.equal(views(h).mq137.badge, "loading");
-  assert.equal(views(h).mq136.badge, "support");
+  assert.equal(views(h).mq136.badge, "none");
 });
 
 test("status dari median yang berhasil diambil", async () => {
@@ -190,7 +190,7 @@ test("jendela bergeser melewati akhir sesi saat /context basi: status hilang", a
   h.latest(true).respond(summaryOf(480));
   await h.ui.flush();
   assert.equal(h.ui.current.mq137Median30s, 480, "median tetap ada; hanya sesinya yang berakhir");
-  assert.equal(views(h).mq137.badge, "noSample");
+  assert.equal(views(h).mq137.badge, "none");
 });
 
 test("poll status gagal: median jadi null dan badge status hilang; poll berikutnya memulihkan", async () => {
