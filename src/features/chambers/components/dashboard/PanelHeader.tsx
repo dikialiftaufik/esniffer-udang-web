@@ -12,6 +12,8 @@ import RangeSelect from "./RangeSelect";
 export interface PanelHeaderProps {
   /** `{sensor} · {gas}`. */
   title: string;
+  /** Rentang waktu data mode Terkini (hari, tanggal, jam WIB); null = tidak ditampilkan. */
+  span: string | null;
   /** Jam server (epoch ms). */
   nowMs: number;
   chip: { tone: ChipTone; text: string };
@@ -92,12 +94,25 @@ export default function PanelHeader(props: PanelHeaderProps) {
   return (
     <div className="@container">
       <div className="flex flex-col gap-4 @min-[1360px]:flex-row @min-[1360px]:items-center @min-[1360px]:justify-between">
-        <h2
-          title={props.title}
-          className="m-0 min-w-0 text-xl font-bold leading-7 text-[var(--tx)] @min-[1360px]:truncate"
-        >
-          {props.title}
-        </h2>
+        {/* Judul lalu rentang data sebagai metadata: lebih kecil, bobot normal,
+            warna redup, jadi terbaca sebagai keterangan judul, bukan judul kedua. */}
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2
+            title={props.title}
+            className="m-0 min-w-0 text-xl font-bold leading-7 text-[var(--tx)] @min-[1360px]:truncate"
+          >
+            {props.title}
+          </h2>
+          {props.span && (
+            <p className="m-0 flex min-w-0 items-start gap-2 text-sm font-normal leading-5 text-[var(--mu)]">
+              <span aria-hidden="true" className="flex h-5 shrink-0 items-center">
+                <Icon name="calendar" size={CONTROL_ICON} />
+              </span>
+              <span className="sr-only">{t("panel.spanLabel")}:</span>
+              <span className="min-w-0">{props.span}</span>
+            </p>
+          )}
+        </div>
         {/* Dua kelompok: status (jam, koneksi) dan kontrol tampilan; jarak dalam
             kelompok 8 px, antarkelompok 24 px (hukum kedekatan). */}
         <div className="flex flex-col gap-2 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:items-center @min-[640px]:gap-x-6 @min-[1360px]:flex-nowrap">

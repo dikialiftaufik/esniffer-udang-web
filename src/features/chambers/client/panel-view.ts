@@ -3,9 +3,10 @@
  * koneksi perangkat. Murni tanpa React; kalimat lewat kunci kamus.
  */
 
-import { formatClock, formatDateTime } from "../../../client/i18n/format.ts";
+import { formatClock, formatDateTime, formatDay } from "../../../client/i18n/format.ts";
 import type { Locale, MessageKey } from "../../../client/i18n/translate.ts";
 import { toWibParts } from "../../../shared/time/datetime.ts";
+import { clockText } from "./date-range.ts";
 import type { TimeWindow } from "./ranges.ts";
 
 export interface TextRef {
@@ -26,6 +27,25 @@ export function windowParams(locale: Locale, fromMs: number, toMs: number) {
     from: formatDateTime(locale, fromMs),
     to: sameWibDay(fromMs, toMs) ? formatClock(toMs) : formatDateTime(locale, toMs),
   };
+}
+
+/**
+ * Rentang waktu jendela Terkini di bawah judul panel: hari, tanggal, dan jam
+ * awal–akhir WIB. Hari WIB yang sama → hari dan tanggal ditulis sekali;
+ * melewati tengah malam → keduanya ditulis di tiap ujung.
+ */
+export function liveSpan(locale: Locale, fromMs: number, toMs: number): TextRef {
+  const at = (ms: number) => `${formatDay(locale, ms)} ${clockText(ms, locale)}`;
+  return sameWibDay(fromMs, toMs)
+    ? {
+        key: "panel.spanDay",
+        params: {
+          day: formatDay(locale, fromMs),
+          from: clockText(fromMs, locale),
+          to: clockText(toMs, locale),
+        },
+      }
+    : { key: "panel.spanDays", params: { from: at(fromMs), to: at(toMs) } };
 }
 
 /** Baris kedua kepala panel: live (dengan jarak titik), riwayat, atau offline. */

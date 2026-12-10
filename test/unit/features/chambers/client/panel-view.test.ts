@@ -14,6 +14,7 @@ import {
 } from "../../../../../src/features/chambers/client/history-nav.ts";
 import {
   connectionChip,
+  liveSpan,
   modeNote,
   windowParams,
 } from "../../../../../src/features/chambers/client/panel-view.ts";
@@ -35,6 +36,18 @@ test("baris jendela: hari sama → tanggal sekali; beda hari → dua tanggal", (
     from: "7 Dec 2026 13:41:07",
     to: "8 Dec 2026 13:41:07",
   });
+});
+
+test("rentang Terkini: hari + tanggal sekali bila sehari; dua ujung lengkap bila lewat tengah malam", () => {
+  const id = liveSpan("id", NOW - 60 * MIN, NOW);
+  assert.equal(translate("id", id.key, id.params), "Selasa, 8 Des 2026 · 12:41–13:41 WIB");
+  const en = liveSpan("en", NOW - 60 * MIN, NOW);
+  assert.equal(translate("en", en.key, en.params), "Tuesday, 8 Dec 2026 · 12:41 PM–1:41 PM WIB");
+  const cross = liveSpan("id", NOW - 24 * 60 * MIN, NOW);
+  assert.equal(
+    translate("id", cross.key, cross.params),
+    "Senin, 7 Des 2026 13:41 – Selasa, 8 Des 2026 13:41 WIB",
+  );
 });
 
 test("catatan mode: live dengan cadence, riwayat, offline", () => {
