@@ -1,108 +1,69 @@
 "use client";
 
-import { useId, useState } from "react";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
-import type { MessageKey } from "../../../../client/i18n/translate";
 import { Icon } from "../../../../components/shell/dashboard/icons";
-import { wibDateTimeLocal } from "../../../../shared/time/datetime.ts";
-import { canGoNext, parseStart } from "../../client/history-nav";
+import DateRangePicker from "./DateRangePicker";
+import { BUTTON_ACTION, BUTTON_ON_TONE, CONTROL_ICON } from "./controls";
 
 export interface HistoryBarProps {
-  /** Awal jendela riwayat (epoch ms). */
-  startMs: number;
-  rangeMs: number;
-  /** Jam server; awal di masa depan ditolak. */
+  /** Jendela riwayat yang tampil (epoch ms). */
+  fromMs: number;
+  toMs: number;
+  /** Jam server; rentang di masa depan ditolak. */
   nowMs: number;
-  onStart: (startMs: number) => void;
-  /** Sebelumnya (−1) / Berikutnya (+1), tepat satu rentang. */
+  /** Rentang dari pemilih tanggal + jam. */
+  onApplyRange: (fromMs: number, toMs: number) => void;
+  /** Sebelumnya (−1) / Berikutnya (+1), tepat sepanjang jendela. */
   onShift: (direction: -1 | 1) => void;
+  /** Berikutnya hanya bila jendela barunya tidak di masa depan. */
+  canGoNext: boolean;
   onLive: () => void;
 }
 
-const BUTTON =
-  "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border border-current bg-transparent px-3.5 text-sm font-semibold text-inherit hover:bg-[var(--hov)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
-
-/** Bar mode riwayat: "Mulai dari (WIB)", geser satu rentang, kembali ke live. */
-export default function HistoryBar({ startMs, rangeMs, nowMs, onStart, onShift, onLive }: HistoryBarProps) {
+/** Bar mode riwayat: pemilih rentang tanggal + jam (WIB), geser satu jendela, kembali ke live. */
+export default function HistoryBar({
+  fromMs,
+  toMs,
+  nowMs,
+  onApplyRange,
+  onShift,
+  canGoNext,
+  onLive,
+}: HistoryBarProps) {
   const { t } = useI18n();
-  const inputId = useId();
-  const errorId = useId();
-  const [draft, setDraft] = useState(() => wibDateTimeLocal(new Date(startMs)));
-  const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
-  // Awal berubah dari luar (Sebelumnya/Berikutnya, URL): isi input ikut.
-  const [shownStart, setShownStart] = useState(startMs);
-  if (shownStart !== startMs) {
-    setShownStart(startMs);
-    setDraft(wibDateTimeLocal(new Date(startMs)));
-    setErrorKey(null);
-  }
-
-  // Ketikan hanya divalidasi; awal baru diterapkan saat blur atau Enter agar
-  // setiap ketikan tidak memuat ulang grafik, kartu, dan tabel.
-  const check = (value: string, commit: boolean) => {
-    const result = parseStart(value, nowMs);
-    if ("startMs" in result) {
-      setErrorKey(null);
-      if (commit && result.startMs !== startMs) onStart(result.startMs);
-    } else if (commit || result.errorKey === "history.startError") {
-      setErrorKey(result.errorKey);
-    }
-  };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-xl border border-[var(--wbd)] bg-[var(--wbg)] px-4 py-3 text-sm font-medium text-[var(--wtx)]">
-      <p role="status" className="m-0 flex items-center gap-2.5">
-        <Icon name="info" size={20} className="shrink-0" />
+    <div className="flex flex-col gap-3 rounded-xl border border-[var(--infobd)] bg-[var(--infobg)] p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-6 sm:gap-y-2 sm:py-2 text-sm font-medium text-[var(--infotx)]">
+      <p role="status" className="m-0 flex items-start gap-2 sm:items-center">
+        <Icon name="info" size={CONTROL_ICON} className="shrink-0" />
         <span>{t("history.message")}</span>
       </p>
-      <div className="flex flex-wrap items-center gap-2.5">
-        <label htmlFor={inputId} className="text-[13px] font-semibold">
-          {t("history.startFrom")}
-        </label>
-        <input
-          id={inputId}
-          type="datetime-local"
-          value={draft}
-          max={wibDateTimeLocal(new Date(nowMs))}
-          aria-invalid={errorKey !== null}
-          aria-describedby={errorKey ? errorId : undefined}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            check(e.target.value, false);
-          }}
-          onBlur={(e) => check(e.target.value, true)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") check(e.currentTarget.value, true);
-          }}
-          className="v2-mono box-border min-h-11 rounded-[10px] border border-current bg-[var(--inp)] px-3 text-sm font-medium text-[var(--tx)] aria-invalid:border-[var(--danger)] aria-invalid:outline aria-invalid:outline-2 aria-invalid:outline-[var(--danger)]"
-        />
-        <button type="button" onClick={() => onShift(-1)} title={t("history.previousHint")} className={BUTTON}>
-          <Icon name="chevronLeft" size={18} />
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="col-span-2 sm:col-span-1">
+          <DateRangePicker fromMs={fromMs} toMs={toMs} nowMs={nowMs} onApply={onApplyRange} />
+        </div>
+        <button type="button" onClick={() => onShift(-1)} title={t("history.previousHint")} className={`${BUTTON_ON_TONE} w-full sm:w-auto`}>
+          <Icon name="chevronLeft" size={CONTROL_ICON} />
           {t("history.previous")}
         </button>
         <button
           type="button"
           onClick={() => onShift(1)}
-          disabled={!canGoNext(startMs, rangeMs, nowMs)}
+          disabled={!canGoNext}
           title={t("history.nextHint")}
-          className={BUTTON}
+          className={`${BUTTON_ON_TONE} w-full sm:w-auto`}
         >
           {t("history.next")}
-          <Icon name="chevronRight" size={18} />
+          <Icon name="chevronRight" size={CONTROL_ICON} />
         </button>
         <button
           type="button"
           onClick={onLive}
-          className="inline-flex min-h-11 cursor-pointer items-center rounded-[10px] border border-[var(--navontx)] bg-[var(--navon)] px-3.5 text-sm font-semibold text-[var(--navontx)] hover:bg-[var(--hov)]"
+          className={`${BUTTON_ACTION} col-span-2 w-full sm:w-auto`}
         >
           {t("history.backToLive")}
         </button>
       </div>
-      {errorKey && (
-        <p id={errorId} role="alert" className="m-0 basis-full text-sm font-semibold text-[var(--danger)]">
-          {t(errorKey)}
-        </p>
-      )}
     </div>
   );
 }

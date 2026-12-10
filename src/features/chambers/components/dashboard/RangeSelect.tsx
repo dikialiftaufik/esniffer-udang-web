@@ -6,6 +6,7 @@ import { optionCheck, optionItem, panel } from "../../../../components/shell/das
 import { useMenu } from "../../../../components/shell/dashboard/useMenu";
 import { rangeLabel } from "../../client/range-label";
 import { RANGE_GROUPS, type RangeKey } from "../../client/ranges";
+import { BUTTON, CONTROL_ICON } from "./controls";
 
 export interface RangeSelectProps {
   value: RangeKey;
@@ -32,12 +33,12 @@ export default function RangeSelect({ value, label, onChange }: RangeSelectProps
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`${t("panel.rangeLabel")}: ${label}`}
-        className="inline-flex min-h-11 min-w-[168px] cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-[var(--mu)] bg-[var(--nav)] px-3.5 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]"
+        className={`${BUTTON} w-full min-w-40 justify-between @min-[640px]:w-auto`}
       >
         <span>{label}</span>
         <Icon
           name="chevronDown"
-          size={16}
+          size={CONTROL_ICON}
           className={`transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
         />
       </button>
@@ -48,7 +49,7 @@ export default function RangeSelect({ value, label, onChange }: RangeSelectProps
           role="listbox"
           aria-label={t("panel.rangeLabel")}
           onKeyDown={onPanelKeyDown}
-          className={`${panel} right-0 max-h-[440px] w-[240px] overflow-auto p-1.5`}
+          className={`${panel} left-0 right-0 top-12 max-h-[min(440px,60dvh)] w-auto overflow-auto p-2 @min-[640px]:left-auto @min-[640px]:w-[240px]`}
         >
           {RANGE_GROUPS.map((group, index) => (
             <div
@@ -60,7 +61,7 @@ export default function RangeSelect({ value, label, onChange }: RangeSelectProps
               <div
                 id={`range-group-${group.labelKey}`}
                 role="presentation"
-                className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--mu)]"
+                className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--mu)]"
               >
                 {t(group.labelKey)}
               </div>
@@ -74,7 +75,7 @@ export default function RangeSelect({ value, label, onChange }: RangeSelectProps
                     onChange(range);
                     close(true);
                   }}
-                  className={`${optionItem} min-h-11 text-[15px] font-medium`}
+                  className={`${optionItem} min-h-11 text-base font-medium`}
                 >
                   <span className="flex-1">{rangeLabel(range, t, "long")}</span>
                   <span className={optionCheck}>

@@ -17,6 +17,18 @@ export interface DashboardState {
   mode: DashboardMode;
   /** Awal jendela riwayat (epoch ms); selalu terisi di mode riwayat, null saat live. */
   startMs: number | null;
+  /**
+   * Akhir rentang khusus dari pemilih tanggal (epoch ms), hanya di mode riwayat.
+   * Null = jendela riwayat sepanjang `range` dari `startMs`.
+   */
+  endMs: number | null;
+}
+
+/** Panjang jendela: rentang khusus riwayat bila ada, selain itu `range`. */
+export function spanOf(state: Pick<DashboardState, "mode" | "range" | "startMs" | "endMs">): number {
+  if (state.mode === "history" && state.startMs !== null && state.endMs !== null)
+    return state.endMs - state.startMs;
+  return rangeMs(state.range);
 }
 
 /** MQ-137 penentu status, jadi sensor yang tampil pertama. */
@@ -44,12 +56,14 @@ function readState(params: ParamsReader, anchorMs: number): DashboardState {
   const mode = params.get("mode") === "history" ? "history" : "live";
   const start = parseStartParam(params.get("start"));
   const startMs = mode === "history" ? (start ?? anchorMs - rangeMs(range)) : null;
-  return { range, sensor, view, mode, startMs };
+  const end = parseStartParam(params.get("end"));
+  const endMs = startMs !== null && end !== null && end > startMs ? end : null;
+  return { range, sensor, view, mode, startMs, endMs };
 }
 
 /**
  * State dashboard yang tersimpan di query URL (`range, sensor, view, mode,
- * start`): tautan dan muat ulang mempertahankan tampilan. Parameter lain di URL
+ * start, end`): tautan dan muat ulang mempertahankan tampilan. Parameter lain di URL
  * tidak disentuh.
  *
  * `startMs` terisi setiap kali mode riwayat aktif. Tanpa itu jendela riwayat
@@ -73,8 +87,12 @@ export function useDashboardState() {
   const set = useCallback(
     (patch: Partial<DashboardState>) => {
       const next: DashboardState = { ...state, ...patch };
-      if (next.mode === "live") next.startMs = null;
-      else next.startMs ??= serverNowMs() - rangeMs(next.range);
+      // Memilih rentang dari daftar menggantikan rentang khusus.
+      if ("range" in patch && !("endMs" in patch)) next.endMs = null;
+      if (next.mode === "live") {
+        next.startMs = null;
+        next.endMs = null;
+      } else next.startMs ??= serverNowMs() - rangeMs(next.range);
       const params = new URLSearchParams(searchParams.toString());
       params.set("range", next.range);
       params.set("sensor", next.sensor);
@@ -82,6 +100,8 @@ export function useDashboardState() {
       params.set("mode", next.mode);
       if (next.startMs !== null) params.set("start", new Date(next.startMs).toISOString());
       else params.delete("start");
+      if (next.endMs !== null) params.set("end", new Date(next.endMs).toISOString());
+      else params.delete("end");
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     },
     [state, searchParams, router, pathname],
