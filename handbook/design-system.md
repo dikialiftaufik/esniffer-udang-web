@@ -4,8 +4,8 @@ Dokumentasi antarmuka yang diimplementasikan pada web monitoring dan pencatatan 
 
 | Metadata               | Keterangan                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------- |
-| Versi dokumen          | 1.1 (dashboard chamber v2: §4.3, §5.5, §11.3, §11.4, §11.8, §13)              |
-| Tanggal analisis       | 30 Oktober 2026                                                                 |
+| Versi dokumen          | 1.2 (dashboard chamber v2 mobile-first: §4.3–§4.4, §5.5, §8.5, §11.3–§11.4.6, §11.8, §13.4, §19.4) |
+| Tanggal analisis       | 30 Oktober 2026; dashboard v2 diperbarui 10 Desember 2026                       |
 | Basis kode             | Checkout lokal, commit `66ed478`                                                |
 | Status                 | Dokumentasi kondisi saat ini (_as implemented_)                                 |
 | Bahasa antarmuka utama | Bahasa Indonesia; beberapa istilah teknis berbahasa Inggris                     |
@@ -196,14 +196,42 @@ Dashboard chamber (`/chamber/[chamberId]`) memakai route group `src/app/(dashboa
 | Kelompok | Token | Pemakaian |
 | --- | --- | --- |
 | Surface | `--bg`, `--nav`, `--st`, `--hov`, `--menu`, `--inp` | Latar halaman, kartu/panel, tile statistik, hover, menu, input |
-| Teks dan garis | `--tx`, `--mu`, `--lab`, `--axis`, `--bd`, `--menubd` | Teks utama, teks redup, label, sumbu grafik, border |
+| Teks dan garis | `--tx`, `--mu`, `--lab`, `--axis`, `--bd`, `--ctl`, `--menubd` | Teks utama, teks redup, label, sumbu grafik, border surface, border kontrol (tombol garis, select), border menu |
 | Navigasi aktif | `--navon`, `--navontx` | Pilihan aktif, outline fokus |
-| Koneksi | `--onbg/--onbd/--ontx`, `--offbg/--offbd/--offtx` | Chip Online/Offline, banner offline |
-| Peringatan dan bahaya | `--wbg/--wtx/--wbd`, `--danger/--dangerbg` | Banner riwayat/CSV, galat, Hapus chamber |
+| Koneksi | `--onbg/--onbd/--ontx`, `--offbg/--offbd/--offtx` | Chip Terhubung/Terputus, titik Terkini aktif (hijau `--onbd`) |
+| Info | `--infobg/--infobd/--infotx` (terang `#ccfbf1`/`#0f766e`, gelap `#12302c`/`#2c7d72`/`#5fd9c6`) | Banner mode riwayat; aksi utamanya `BUTTON_ACTION` agar tidak menyatu dengan latar teal |
+| Peringatan dan bahaya | `--wbg/--wtx/--wbd`, `--danger/--dangerbg` | Banner server/ingest/DHT, galat, badge Sensor error; banner alat offline tetap `--off*` (merah) |
 | Status kesegaran | `--fresh-*`, `--edible-*`, `--spoiled-*`, `--zone-*` | Badge dan bar tiga zona MQ-137 (§13.4) |
 | Sensor | `--c`, `--t`, `--tx2`, `--ic` per kelas `.c-mq137`, `.c-mq136`, `.c-mq4`, `.c-temp`, `.c-hum` | Garis grafik, latar kartu, teks satuan, ikon di atas warna sensor (§5.5) |
 
 **Tema.** Terang adalah bawaan; gelap aktif lewat atribut `<html data-v2-theme="dark">`. Skrip pra-paint tetap (`src/components/shell/dashboard/theme-boot.ts`, dipasang di `<head>` layout root) membaca `localStorage` kunci `esniffer.theme` sebelum lukisan pertama, sehingga pengguna tema gelap tidak melihat kilatan terang. `setTheme` menulis atribut yang sama. Bahasa (`id`/`en`) disimpan di kunci `esniffer.locale`; semua teks dashboard lewat `t()` dari `src/client/i18n/{id,en}.json`.
+
+**Tema gelap "grafit".** Tema gelap dirancang untuk dipantau lama, bukan sebagai kebalikan tema terang:
+
+- **Netral, bukan navy.** Latar dan surface abu-abu sangat gelap dengan sedikit rona dingin. Warna jenuh hanya dipakai untuk data (sensor) dan status, sehingga mata tidak lelah oleh latar biru jenuh.
+- **Kedalaman dari tangga kecerahan.** `--bg` `#0c0e12` < `--nav` (kartu, panel, navbar) `#14171c` < `--st` (tile, menu) `#1a1e24` < `--hov` `#222730`. Bayangan hanya untuk lapisan melayang (menu, tooltip, laci).
+- **Garis tenang.** `--bd` `#262b33` untuk batas surface; `--ctl` `#4a525e` untuk tombol garis dan select. Dulu tombol memakai `--mu` sebagai border sehingga terlalu terang di tema gelap; `--ctl` terang sama dengan `--mu` (`#475569`), jadi tema terang tidak berubah.
+- **Teks tidak putih murni.** `--tx` `#e6e9ee` (14,8:1 di atas `--nav`), `--mu` `#9aa3b0` (7,1:1), `--axis` `#828b97` (5,2:1). Semua teks ≥ 4,5:1.
+- **Kartu sensor hampir netral.** `--t` gelap = `color-mix(in srgb, var(--c) 8%, var(--nav))`: rona tipis warna sensor di atas surface, bukan blok warna penuh. Identitas sensor dibawa garis atas kartu, satuan, tombol, dan garis grafik.
+- **Tooltip terangkat, tidak terbalik.** `--tipbg` gelap `#232830` (bukan terang) agar tidak menyilaukan di layar gelap.
+
+### 4.4 Skala ukuran dashboard v2 (grid 8 pt)
+
+Seluruh dashboard v2 memakai kelipatan 8 px; 4 px hanya untuk jarak mikro (ikon–teks di dalam badge, jarak baris nilai). Jangan menulis ukuran ganjil atau arbitrary seperti `text-[13px]`, `min-h-11`, `rounded-[10px]`, `px-3.5`, atau `py-2.5` di komponen v2 baru.
+
+| Peran | Nilai | Kelas Tailwind |
+| --- | --- | --- |
+| Tinggi kontrol (tombol, select, chip, segmen) | 40 px | `h-10` (dari `controls.ts`, §11.4.4) |
+| Target sentuh di laci menu mobile | 48 px | `min-h-12` |
+| Radius kontrol / tile / kartu & panel | 8 / 12 / 16 px | `rounded-lg` / `rounded-xl` / `rounded-2xl` |
+| Ikon di kontrol / ikon mandiri | 16 / 20 px | `CONTROL_ICON` / `size={20}` |
+| Jarak dalam kelompok / antarkelompok | 8 / 24 px | `gap-2` / `gap-x-6` (hukum kedekatan) |
+| Jarak antarkartu dan antarseksi | 16 px | `gap-4` |
+| Padding kartu, tile, panel | 16 / 16×12 / 24×16 px (16 di ponsel) | `p-4` / `px-4 py-3` / `px-6 py-4 max-[760px]:px-4` |
+| Teks: keterangan / isi & kontrol / judul kartu / judul panel / judul halaman | 12/16, 14/20, 16/24, 20/28, 24/32 px | `text-xs leading-4`, `text-sm leading-5`, `text-base leading-6`, `text-xl leading-7`, `text-2xl leading-8` |
+| Angka kartu / angka tile | 28/32, 20/28 px | `text-[28px] leading-8`, `text-xl leading-7` |
+
+Selalu pasangkan ukuran teks dengan `leading-*` kelipatan 4 px agar tinggi baris jatuh pada grid. Batas bawah teks adalah 12 px.
 
 ## 5. Color palette
 
@@ -273,17 +301,21 @@ Warna akhir surface transparan bergantung pada latar, orb, dan blur di belakangn
 
 ### 5.5 Warna seri sensor
 
-Satu warna per sensor (palet Okabe-Ito, aman buta warna), dipakai sama di garis grafik, latar dan garis atas kartu, legenda, satuan, dan kolom tabel terpilih. Sumber tunggal: kelas `.c-*` di `src/app/(dashboard)/theme.css`; `SENSOR_CARDS[sensor].colorClass` (`src/features/chambers/client/sensor-cards.ts`) memilih kelasnya. Modul HEX lama `sensor-colors.ts` sudah dihapus bersama grafik lama.
+Satu warna per sensor, dipakai sama di garis grafik, latar dan garis atas kartu, legenda, satuan, kolom tabel terpilih, dan tombol "Di grafik". Sumber tunggal: kelas `.c-*` di `src/app/(dashboard)/theme.css`; `SENSOR_CARDS[sensor].colorClass` (`src/features/chambers/client/sensor-cards.ts`) memilih kelasnya. Komponen tidak menulis HEX.
 
-| Sensor | Kelas | `--c` terang | `--c` gelap | Teks satuan `--tx2` terang / gelap |
-| --- | --- | --- | --- | --- |
-| MQ-137 / amonia (NH₃) | `.c-mq137` | `#d4579a` | `#d985b3` | `#8f1f5c` / `#f0b0ce` |
-| MQ-136 / hidrogen sulfida (H₂S) | `.c-mq136` | `#b87500` | `#e69f00` | `#7a4b00` / `#ffc24d` |
-| MQ-4 / metana (CH₄) | `.c-mq4` | `#00996f` | `#009e73` | `#00644a` / `#4fd1a8` |
-| DHT22 / suhu | `.c-temp` | `#9a4300` | `#d55e00` | `#7a3500` / `#ff9a5c` |
-| DHT22 / kelembapan | `.c-hum` | `#0072b2` | `#1f86c7` | `#00548a` / `#7cc0ee` |
+**Urutan tampil** (kiri → kanan) dipegang `CARD_ORDER` di `sensor-cards.ts`: MQ-137, MQ-136, MQ-4, Suhu, Kelembapan. Kartu, kolom tabel (`SENSOR_COLUMNS` diturunkan dari `CARD_ORDER`), dan CSV mengikuti urutan ini. Ubah urutan hanya di `CARD_ORDER`.
 
-`--c` adalah warna komponen grafis (garis, border); teks kecil memakai `--tx2` agar kontras teks ≥ 4,5:1. Warna sensor tidak dipakai untuk status; status memakai token status dan selalu disertai teks (§13.4, §14).
+| Sensor | Kelas | `--c` terang / gelap | `--t` (latar kartu) terang / gelap | `--tx2` (teks) terang / gelap | `--ic` (teks di atas `--c`) terang / gelap |
+| --- | --- | --- | --- | --- | --- |
+| MQ-137 / amonia (NH₃) | `.c-mq137` | `#00996f` / `#1fb488` | `#d9f0e8` / rona 8% | `#00644a` / `#6fd9b6` | `#ffffff` / `#0c0e12` |
+| MQ-136 / hidrogen sulfida (H₂S) | `.c-mq136` | `#ad4c98` / `#d084b8` (magenta-ungu) | `#f6e1f0` / rona 8% | `#7d2f6c` / `#eab0dc` | `#ffffff` / `#0c0e12` |
+| MQ-4 / metana (CH₄) | `.c-mq4` | `#475569` / `#94a3b8` (slate) | `#e3e8ef` / rona 8% | `#334155` / `#c4cdd9` | `#ffffff` / `#0c0e12` |
+| DHT22 / suhu | `.c-temp` | `#c26f00` / `#e3a03a` (oranye) | `#f8eacb` / rona 8% | `#7a4b00` / `#f5c46e` | `#ffffff` / `#0c0e12` |
+| DHT22 / kelembapan | `.c-hum` | `#0072b2` / `#3c9be0` | `#dcebf5` / rona 8% | `#00548a` / `#8cc8f2` | `#ffffff` / `#0c0e12` |
+
+"Rona 8%" = `color-mix(in srgb, var(--c) 8%, var(--nav))`, satu aturan untuk kelima sensor di tema gelap (§4.3). Kontras gelap: `--tx2` di atas `--t` ≥ 8,9:1, `--ic` di atas `--c` ≥ 6,4:1.
+
+`--c` adalah warna komponen grafis (garis, border, isi tombol terpilih); teks kecil memakai `--tx2` agar kontras teks ≥ 4,5:1 (terendah 6,0:1 pada palet ini). `--ic` terang dibuat putih untuk semua sensor atas permintaan pemilik produk, sehingga teks "Di grafik" pada MQ-137 (≈ 3,6:1) dan MQ-136 hanya memenuhi kontras teks tebal/besar; jangan memakai `--ic` di atas `--c` untuk teks reguler 12 px. Warna sensor tidak dipakai untuk status; status memakai token status dan selalu disertai teks (§13.4, §14).
 
 ## 6. Font dan typography
 
@@ -447,6 +479,30 @@ Dashboard memiliki `min-h-[550px]`. Area grafik memiliki `min-h-[320px]`, beruba
 
 Pemeriksaan mobile 390px hanya menjadi sampel. Keberadaan `overflow-hidden` pada shell tidak boleh dianggap bukti bahwa semua konten sudah bebas terpotong; uji isi panjang, banyak chamber, modal, dan zoom secara terpisah.
 
+### 8.5 Dashboard v2: mobile-first dan breakpoint
+
+Dashboard v2 ditulis **mobile-first**: kelas tanpa awalan adalah tampilan ponsel (375 px), lalu ditambah ke atas dengan `md:` (768 px) dan `xl:` (1280 px). Tiga lebar ini adalah token *narrow / medium / wide*; jangan menambah breakpoint baru untuk satu layar. Hindari `max-[…]:` untuk tata letak baru (beberapa sisa lama masih ada di `SensorPanel`/`SensorChart`); `max-sm:` hanya dipakai untuk mengubah satu perilaku di ponsel (lembar bawah pemilih tanggal, tombol CSV selebar penuh).
+
+| Area | < 768 px | 768–1279 px | ≥ 1280 px |
+| --- | --- | --- | --- |
+| Navbar | Satu baris 64 px: logo, lonceng, akun, hamburger; menu lain di laci (§11.4.2) | Satu baris; bahasa hanya bendera (< 1024) | Grid `1fr auto 1fr`, nama bahasa tampil |
+| Kepala halaman | Judul, subjudul, tombol "Semua ruang deteksi" bertumpuk | Satu baris bila muat | Satu baris |
+| Kartu sensor & tile statistik | 2 kolom; item terakhir selebar penuh | 3 kolom | 5 kolom |
+| Kepala panel | Container query (§11.4) | Container query | Container query |
+| Bar riwayat | Grid 2 kolom: pemilih tanggal & "Kembali ke terkini" selebar penuh | Berderet | Berderet |
+| Pemilih tanggal | Lembar bawah selebar layar; preset jadi chip geser | Popover 600 px | Popover 600 px |
+| Tabel | Scroll horizontal di dalam region; kolom Waktu menempel kiri | Sama | Biasanya muat tanpa scroll |
+
+**Container query vs media query.** Tata letak yang bergantung pada lebar *komponen* (kepala panel, kartu sensor) memakai `@container` Tailwind v4 (`@container` pada pembungkus, lalu `@min-[640px]:…`), bukan panjang teks atau lebar layar. Contoh: kepala panel satu baris hanya bila panel ≥ 1360 px, sehingga judul MQ-136 (terpanjang) dan MQ-4 (terpendek) tersusun sama; kartu < 240 px menyembunyikan foto dekoratif agar nama gas tidak terpotong.
+
+**Aturan wajib (hasil audit 375 px):**
+
+- Halaman tidak boleh bergulir horizontal di 375 dan 1280 px (`document.documentElement.scrollWidth <= clientWidth`). Tabel boleh bergulir di dalam satu region miliknya.
+- Kontrol yang berisi teks panjang (rentang tanggal) boleh dua baris di ponsel; jangan memaksa `whitespace-nowrap` tanpa rencana lebar.
+- Grup kontrol di ponsel memakai grid 2 kolom selebar penuh (`grid grid-cols-2 gap-2`), dibuka menjadi `flex` di breakpoint lebih lebar.
+- Popover/menu yang pemicunya tidak di tepi layar menjadi lembar selebar layar di ponsel (`panelSheet` di `styles.ts`, atau `max-sm:fixed max-sm:inset-x-…`).
+- Ingat urutan CSS Tailwind: kelas dasar bentrok tidak "menang" karena urutan di string. Untuk menimpa kelas bersama (mis. `whitespace-nowrap` dari `BUTTON`) pakai varian (`max-sm:whitespace-normal`), bukan kelas dasar kedua.
+
 ## 9. Surface, border, radius, dan elevation
 
 ### 9.1 Resep surface utama
@@ -594,30 +650,81 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.3 Kartu sensor dashboard v2
 
-**Sumber:** `src/features/chambers/components/dashboard/{SensorCards,SensorCard,SensorInfoPopover}.tsx`, model murni `src/features/chambers/client/{sensor-cards,card-view}.ts`, data `src/features/chambers/hooks/useSensorCards.ts`.
+**Sumber:** `src/features/chambers/components/dashboard/{SensorCards,SensorCard}.tsx`, model murni `src/features/chambers/client/{sensor-cards,card-view}.ts`, data `src/features/chambers/hooks/useSensorCards.ts`.
 
 | Aspek | Spesifikasi |
 | --- | --- |
-| Susunan | Lima kartu berurutan MQ-136, MQ-4, MQ-137, Kelembapan, Suhu; grid 5 kolom ≥ 1280 px, 3 kolom 760–1279 px, 2 kolom di bawahnya |
-| Isi | Foto sensor, nama, gas/subjudul, nilai terakhir pada jendela terpilih + satuan (`ADC`, `°C`, `% RH`), badge status + tombol info (popover rentang referensi), perubahan `↑/↓/— {nilai} / {rentang}`, bar tiga zona (MQ-137 saja), "Pada … WIB" bila jendela bukan live, tombol "Lihat grafik"/"Di grafik" |
-| Angka | Dihitung dari ringkasan rentang yang sama dengan tile panel (bukan nilai sesaat); pemisah desimal mengikuti bahasa (`28,5` / `28.5`); tanpa data `—`, bukan `0` |
-| Nilai + badge | Satu baris pada 1440 dan 1920 px; pada 5 kolom 1280–1699 px ukuran nilai, satuan, badge, dan jarak dirapatkan; lebih sempit badge turun ke baris berikutnya |
-| Pilih | Seluruh kartu dapat diklik (tombol "Lihat grafik" melebar dengan `::after`), `aria-pressed` menandai sensor di grafik; tombol info berada di atasnya dan tetap 44 px |
-| State | Memuat (`Memuat…`), tidak tersedia, galat + "Coba lagi", sensor error (nilai valid terakhir redup + waktunya) |
+| Susunan | Lima kartu menurut `CARD_ORDER` (MQ-137, MQ-136, MQ-4, Suhu, Kelembapan); grid mobile-first 2 → 3 (`md`) → 5 (`xl`) kolom, item terakhir selebar penuh pada 2 kolom; jarak 16 px |
+| Anatomi (atas → bawah) | Foto 40 px (disembunyikan bila kartu < 240 px) + nama (`text-base`) + gas/subjudul (`text-xs`, boleh dua baris pada kartu sempit), tanpa tombol info; nilai `text-[28px]` + satuan + badge; "Terakhir valid …" bila memakai nilai cadangan; perubahan `↑/↓/— {nilai} / {rentang}`; bar tiga zona (MQ-137 saja); tombol "Lihat grafik"/"Di grafik" 32 px di dasar kartu |
+| Angka | Dari ringkasan rentang yang sama dengan tile panel; pemisah desimal mengikuti bahasa; tanpa data `—`, bukan `0` |
+| Nilai cadangan | Jendela live tanpa nilai valid memakai nilai valid terakhir dari `/latest` (≤ 24 jam): angka redup + "Terakhir valid: … WIB" |
+| Badge | Hanya Segar / Dapat dikonsumsi / Busuk (§13.4), Sensor error, Tidak ada data, Memuat, Tidak tersedia. Tanpa sesi uji badge **tidak ditampilkan** (bukan "Tanpa sampel"/"Pendukung") |
+| Pilih | Seluruh kartu dapat diklik (`::after` tombol pilih menutupi kartu); `aria-pressed` menandai sensor di grafik; kartu terpilih border + cincin 2 px `--c`, tombol isi `--c` dengan teks `--ic` |
+| State | Memuat, tidak tersedia, galat + "Coba lagi" (`BUTTON`), sensor error |
 
 ### 11.4 Panel grafik dashboard v2
 
-**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
+**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,DateRangePicker,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
 
-- Kepala: judul `{sensor} · {gas}`, baris jendela (`15 menit terakhir · {awal} – {akhir} WIB`), catatan mode (live + kerapatan data terukur, riwayat, atau offline), jam server WIB, chip koneksi, segmen Live/Riwayat dan Grafik/Tabel, pemilih rentang (listbox berkelompok Menit/Jam/Hari/Bulan).
-- Chip koneksi selalu teks + titik: `Online` (hijau), `Offline · terakhir terlihat … WIB` (merah), `Status perangkat tidak diketahui`/`Belum ada perangkat` (netral). Saat jendela live berhenti di data terakhir (data > 15 dtk, banner offline tampil) perangkat yang masih ONLINE ditulis netral `Online · tanpa data baru`, sehingga chip tidak bertentangan dengan banner.
-- Riwayat: "Mulai dari (WIB)" (`datetime-local`, diterapkan saat blur atau Enter; waktu di masa depan langsung ditolak dengan `role="alert"`), Sebelumnya/Berikutnya satu rentang, "Kembali ke live". State (`range`, `sensor`, `view`, `mode`, `start`) disimpan di query URL; URL riwayat tanpa `start` yang sah ditulis ulang dengan jangkar setelah mount.
-- Tile: Terakhir, Terendah, Tertinggi, Rata-rata, Perubahan (%) dari jendela yang sama dengan kartu.
-- Teks yang bergantung pada jam (jam server, jendela live, "Pada … WIB") baru ditulis setelah hidrasi (`useHydrated`), supaya HTML server dan render pertama klien sama.
+- **Kepala (`PanelHeader`)**: judul `{sensor} · {gas}`, dua kelompok kontrol — status (chip jam server `HH:mm:ss WIB` + tanggal, chip koneksi) dan tampilan (segmen Terkini/Riwayat, segmen Grafik/Tabel, pemilih rentang). Tata letak memakai container query pada lebar panel:
+  - < 640 px: judul boleh dua baris; chip status berderet; Terkini/Riwayat | Grafik/Tabel dalam grid 2 kolom selebar panel; pemilih rentang selebar penuh. Ikon segmen disembunyikan < 400 px (titik Terkini tetap).
+  - 640–1359 px: judul di atas, status dan kontrol berderet di bawahnya.
+  - ≥ 1360 px: satu baris; judul dipotong "…" (teks penuh di `title`).
+- **Chip koneksi** selalu titik + teks: `Terhubung` (hijau), `Terputus · {tanggal jam} WIB` (merah), `Status perangkat tidak diketahui`/`Belum ada perangkat terpasang` (netral); ONLINE tetapi data > 15 dtk ditulis netral `Terhubung · tanpa data baru`. Banner "Perangkat terputus sejak …" sudah dihapus karena mengulang chip.
+- **Banner** (`panel-banners.ts`): hanya server bermasalah (degraded), pesan ingest ditolak, dan kegagalan DHT.
+- **Riwayat** (`HistoryBar`): banner Info teal (`--info*`, bukan kuning Warning agar tidak mirip kartu Suhu); pemilih rentang tanggal + jam (§11.4.3), Sebelumnya/Berikutnya menggeser satu rentang, "Kembali ke terkini". State URL: `range`, `sensor`, `view`, `mode`, `start`, `end` (rentang khusus; `end` hanya sah bila > `start`; mengganti `range` atau kembali ke terkini menghapus `end`).
+- **Tile** (`StatTiles`): Terakhir, Terendah, Tertinggi (keterangan waktu "Rabu, 7 Okt 2026 13:14:30 WIB"), Rata-rata ("Dari N titik data"), Perubahan (%, "Dibanding awal rentang"); keterangan boleh dua baris, tidak dipotong.
+- **Grafik**: legenda dan catatan celah satu baris di atas kanvas; tinggi kanvas `clamp(240px, round(down, 100dvh − 680px, 8px), 416px)` agar grafik + sumbu waktu muat satu layar 1920 × 1080, 300 px di ponsel.
+- Teks yang bergantung pada jam baru ditulis setelah hidrasi (`useHydrated`).
 
 ### 11.4.1 Navbar dashboard v2
 
-**Sumber:** `src/components/shell/dashboard/*`. Tinggi 72 px, radius 16, grid `1fr auto 1fr` (≥ 1024 px): logo, Ruang Deteksi (menu chamber) + Batch, lalu bahasa, tema, lonceng, akun. 768–1023 px tetap satu baris (tombol bahasa hanya bendera, nama bahasa di `aria-label`). Di bawah 768 px menu utama pindah ke baris kedua selebar header di bawah garis pemisah, dan logo tinggal ikon (nama tetap di label tautan). Semua target 44 px dan dapat dijangkau keyboard.
+**Sumber:** `src/components/shell/dashboard/{DashboardHeader,ChamberMenu,LanguageMenu,ThemeToggle,NotificationPanel,AccountMenu,MobileNav,styles}.tsx`. Tinggi 64 px, radius 16. ≥ 768 px: logo, Ruang Deteksi (menu chamber) + Batch di tengah, lalu bahasa, tema, lonceng, akun; semua kontrol 40 px. < 768 px: logo, lonceng, akun, dan tombol menu (hamburger) — Ruang Deteksi, Batch, bahasa, dan tema pindah ke laci (§11.4.2). Panel notifikasi dan menu akun di ponsel memakai `panelSheet` (lembar selebar layar di bawah navbar) supaya tidak terpotong.
+
+### 11.4.2 Menu mobile (MobileNav)
+
+**Sumber:** `src/components/shell/dashboard/MobileNav.tsx`.
+
+- `<dialog>` modal bawaan (`showModal()`): fokus terkunci, Esc menutup, fokus kembali ke pemicu, latar `backdrop:bg-black/40`; klik latar menutup. Halaman tidak bergulir saat dialog terbuka (`:root:has(.v2 dialog[open]) { overflow: hidden }` di `theme.css`).
+- Laci dari kanan, lebar `min(360px, 100vw − 48px)`, animasi `v2-drawer` 200 ms (mati pada `prefers-reduced-motion`). Tertutup otomatis bila jendela melebar ≥ 768 px.
+- Isi: kelompok **Ruang Deteksi** (tautan chamber + perangkat, `aria-current="page"` + centang untuk yang dibuka, "Tambah ruang deteksi" untuk ADMIN), **Batch**, lalu **Bahasa** dan **Tema** sebagai dua tombol pilihan `aria-pressed`. Baris dan pilihan minimum 48 px.
+
+### 11.4.3 Pemilih rentang tanggal (DateRangePicker)
+
+**Sumber:** `src/features/chambers/components/dashboard/DateRangePicker.tsx`, logika murni `src/features/chambers/client/date-range.ts` (diuji `test/unit/features/chambers/client/date-range.test.ts`).
+
+- Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), jam + menit awal/akhir, Batal/Terapkan. Rentang baru diterapkan hanya saat Terapkan.
+- Semua perhitungan dalam WIB (UTC+7 tetap). Jam 24 jam ("08", "13") untuk bahasa Indonesia; AM/PM hanya untuk bahasa Inggris.
+- Validasi (`checkRange`): belum lengkap, awal di masa depan, akhir ≤ awal, > 366 hari; akhir di masa depan dipotong ke sekarang. Galat `role="alert"`.
+- Ponsel: pemicu selebar penuh dan boleh dua baris; panel menjadi lembar bawah, preset menjadi chip yang digeser, tombol hari 40 px, Batal/Terapkan grid 2 kolom.
+
+### 11.4.4 Kontrol bersama (controls.ts)
+
+**Sumber:** `src/features/chambers/components/dashboard/controls.ts`. Semua tombol, select, chip, dan segmen dashboard v2 memakai konstanta ini; komponen tidak menulis tinggi, radius, atau ukuran teks kontrol sendiri.
+
+| Konstanta | Pemakaian |
+| --- | --- |
+| `BUTTON` | Tombol sekunder bergaris (border `--ctl`): Refresh, "Semua ruang deteksi", "Lihat detail", Batal, Coba lagi, tombol halaman |
+| `BUTTON_PRIMARY` | Aksi utama berwarna "aktif" (`--navon`): Terapkan, Kembali ke terkini |
+| `BUTTON_ACTION` | Aksi isi penuh (`--navontx`), mis. Unduh CSV — sengaja berbeda dari warna segmen terpilih agar aksi tidak terbaca sebagai pilihan aktif |
+| `BUTTON_ON_TONE` | Tombol di atas banner berwarna (mewarisi warna teks banner) |
+| `BUTTON_ICON` | Tombol ikon 40 × 40 |
+| `BUTTON_CURRENT` | Halaman aktif di paginasi |
+| `SELECT`, `CHIP`, `SEGMENT_GROUP`, `SEGMENT_BUTTON`, `CONTROL_LABEL`, `CONTROL_ICON` | Select, chip status, wadah + tombol segmen (`aria-pressed`), label kontrol, ukuran ikon 16 |
+
+Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-auto`), bukan dengan menyalin kelasnya. Kontrol navbar memakai `iconButton`/`panel`/`panelSheet` di `src/components/shell/dashboard/styles.ts` dengan ukuran yang sama (40 px, `rounded-lg`).
+
+### 11.4.5 Kepala halaman dan strip konteks batch
+
+**Sumber:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
+
+- Kepala: "Dashboard" + subjudul `{Ruang Deteksi N}. Pilih kartu sensor …` + tombol "Semua ruang deteksi". Tombol hapus chamber tidak ada di dashboard.
+- Nama chamber dari database (`Chamber 1`) ditampilkan lewat `chamberDisplayName()`: "Ruang Deteksi 1" (id) / "Chamber 1" (en). Istilah: *chamber* (en) = *ruang deteksi* (id).
+- Strip hanya menampilkan data nyata: tanpa batch **atau** tanpa sesi berjalan → "Tidak ada pengujian yang sedang berjalan di ruang deteksi ini." (riwayat: "… pada waktu ini."). Bila ada: Batch (tautan), Lokasi (`—` bila kosong), lalu kotak SR (suhu ruang) dan SD (suhu dingin) dengan Tahap + timepoint; grup yang sedang diukur diberi pil "Sedang diuji". Tidak ada data contoh/dummy.
+
+### 11.4.6 Teks sensor
+
+Subjudul kartu dan judul grafik DHT22: "DHT22 · Suhu udara" / "DHT22 · Kelembapan" dan "Suhu udara · DHT22" / "Kelembapan · DHT22" (tanpa kata "relatif"); judul sumbu Y kelembapan "Kelembapan (% RH)". Satuan tetap `% RH`.
 
 ### 11.5 Kartu batch dan pasangan data
 
@@ -658,12 +765,12 @@ Keberhasilan mengubah isi modal menjadi ringkasan pendaftaran/perangkat dengan w
 
 **Sumber:** `src/features/chambers/components/dashboard/{ReadingTable,TablePager}.tsx`, data `src/features/chambers/hooks/useHistoryTable.ts`.
 
-Tampilan Tabel pada panel grafik: semua sensor per baris (waktu WIB, MQ-136, MQ-4, MQ-137, kelembapan, suhu, kualitas waktu), kolom sensor terpilih disorot warna sensornya, header dapat diurutkan (`aria-sort`), 10/25/50/100 baris per halaman (bawaan 25), Refresh, dan Unduh CSV.
+Tampilan Tabel pada panel grafik: semua sensor per baris dengan urutan kolom sama dengan kartu (Waktu WIB, MQ-137, MQ-136, MQ-4, Suhu, Kelembapan — `SENSOR_COLUMNS` diturunkan dari `CARD_ORDER`), kolom sensor terpilih disorot warna sensornya, header 40 px dapat diurutkan (`aria-sort`), 10/25/50/100 baris per halaman (bawaan 25), Refresh (`BUTTON`), dan Unduh CSV (`BUTTON_ACTION`, selebar penuh di ponsel). Kolom "Kualitas waktu" sudah dihapus dari tampilan. Kolom Waktu menempel di kiri (`sticky left-0`) saat tabel digeser di ponsel.
 
 - Jendela dan `snapshotWatermark` dibekukan saat tabel dibuka, saat rentang/mode/perangkat/chamber berubah, atau Refresh; halaman, urutan, dan CSV memakai batas yang sama.
 - Bekukan ulang karena lingkup berubah mengosongkan baris dan total pada render yang sama (galat atau CSV tidak memakai data jendela lain). Refresh mempertahankan baris lama (redup) sampai halaman baru datang.
 - State: memuat (juga selama Refresh dengan total 0), kosong, galat + "Coba lagi" (termasuk kueri yang dihentikan setelah 15 dtk, 503 `QUERY_TIMEOUT`), baris baru di atas snapshot, CSV terlalu besar (413; batasnya diatur server, jadi pesan tidak menyebut angka dan tidak ada peringatan dini), CSV tersimpan.
-- Baris berkualitas waktu `UNKNOWN` menautkan audit pembacaan perangkat (tab baru).
+- Paginasi (`TablePager`): tombol 40 × 40 (`BUTTON_ICON`/`BUTTON`), halaman aktif `BUTTON_CURRENT`.
 
 ### 11.9 NotificationBell dan SuccessNotice
 
@@ -806,17 +913,17 @@ Data yang tidak ada tidak boleh diganti angka nol. Nilai raw ADC tidak boleh dil
 
 ### 13.4 Status kesegaran (aturan P1–P5)
 
-**Sumber:** `src/shared/dataset/freshness-reference.ts` (tabel ambang dan klasifikasi MQ-137), `src/features/chambers/client/sensor-cards.ts` (badge), `SensorInfoPopover.tsx`.
+**Sumber:** `src/shared/dataset/freshness-reference.ts` (tabel ambang dan klasifikasi MQ-137), `src/features/chambers/client/sensor-cards.ts` (badge).
 
 Status adalah **indikasi berbasis ambang** dari dua batch uji, bukan hasil model ML dan bukan uji laboratorium.
 
 | Aturan | Isi |
 | --- | --- |
-| P1 | Badge Segar / Dapat dikonsumsi / Busuk dan bar tiga zona hanya di kartu MQ-137 (penentu). Kartu lain berbadge netral "Pendukung"; popover info menampilkan rentang referensinya. |
-| P2 | Status hanya muncul bila ada sesi pengukuran di chamber itu pada akhir jendela. Di luar sesi: "Tanpa sampel". |
+| P1 | Status sampel dihitung dari MQ-137 (penentu). Semua kartu menampilkan badge Segar / Dapat dikonsumsi / Busuk yang sama selama ada sesi; bar tiga zona hanya di kartu MQ-137. Kartu tidak memuat tombol info rentang status (suhu ruang maupun suhu dingin); tabel ambang hanya dipakai klasifikasi. |
+| P2 | Status hanya muncul bila ada sesi pengukuran di chamber itu pada akhir jendela. Di luar sesi badge tidak ditampilkan (model: `none`), dan strip konteks menyatakan tidak ada pengujian. |
 | P3 | Tabel ambang suhu ruang atau suhu dingin dipilih dari `storageCondition` grup sesi aktif. |
-| P4 | Nilai yang dinilai adalah median MQ-137 30 detik terakhir jendela (disebut di popover), agar badge tidak berkedip di sekitar 500/600. |
-| P5 | Popover memuat kalimat "Indikasi dari ambang 2 batch uji, bukan hasil uji laboratorium." |
+| P4 | Nilai yang dinilai adalah median MQ-137 30 detik terakhir jendela, agar badge tidak berkedip di sekitar 500/600. |
+| P5 | Status tetap indikasi dari ambang 2 batch uji, bukan hasil uji laboratorium; sejak popover info dihapus (v1.3) kalimat ini tidak lagi tampil di kartu. |
 
 Badge selalu ikon + teks (tidak hanya warna). Ambang MQ-137: ≤ 500 Segar, 501–600 Dapat dikonsumsi, > 600 Busuk (kedua kondisi simpan).
 
@@ -826,14 +933,13 @@ Badge selalu ikon + teks (tidak hanya warna). Ambang MQ-137: ≤ 500 Segar, 501�
 
 | Domain/status                             | Visual             | Label/perlakuan                                              |
 | ----------------------------------------- | ------------------ | ------------------------------------------------------------ |
-| Perangkat ONLINE (dashboard v2)           | `--on*`            | Chip titik + “Online”                                        |
-| Perangkat ONLINE, data > 15 dtk           | Netral             | Chip “Online · tanpa data baru” + banner offline             |
-| Perangkat OFFLINE                         | `--off*`           | Chip “Offline · terakhir terlihat … WIB”                     |
+| Perangkat ONLINE (dashboard v2)           | `--on*`            | Chip titik + “Terhubung”                                     |
+| Perangkat ONLINE, data > 15 dtk           | Netral             | Chip “Terhubung · tanpa data baru”                           |
+| Perangkat OFFLINE                         | `--off*`           | Chip “Terputus · {tanggal jam} WIB”                          |
 | Koneksi belum pasti / tanpa perangkat     | Netral             | “Status perangkat tidak diketahui” / “Belum ada perangkat terpasang” |
-| Data basi (> 15 dtk)                      | `--off*`           | Banner “Perangkat offline sejak … WIB …” + aksi lihat riwayat |
 | Pengambilan data terganggu                | Peringatan         | Banner “Koneksi ke server bermasalah …”, data terakhir dipertahankan |
-| Grafik Live                               | Titik berdenyut (mati pada reduced motion) | Segmen “Live” aktif + kerapatan data       |
-| Grafik Riwayat                            | `--w*`             | Bar riwayat + segmen “Riwayat” aktif                         |
+| Grafik Live                               | Titik hijau `--onbd` berdenyut (mati pada reduced motion) | Segmen “Terkini” aktif           |
+| Grafik Riwayat                            | `--info*`          | Banner Info teal + segmen “Riwayat” aktif                    |
 | Status kesegaran MQ-137                   | `--fresh/edible/spoiled-*` | Ikon + “Segar”/“Dapat dikonsumsi”/“Busuk” (§13.4)    |
 | Sensor error pada kartu                   | `--danger`         | Badge “Sensor error”; nilai valid terakhir redup + waktunya  |
 | Batch terbuka                             | Emerald            | “Terbuka”                                                    |
@@ -841,9 +947,6 @@ Badge selalu ikon + teks (tidak hanya warna). Ambang MQ-137: ≤ 500 Segar, 501�
 | Sesi open                                 | Cyan               | `open`                                                       |
 | Sesi complete                             | Emerald            | `complete`                                                   |
 | Sesi incomplete                           | Netral             | `incomplete`, dengan penjelasan dan aksi ulang bila tersedia |
-| Kualitas waktu SYNCED                     | Emerald            | Badge tabel                                                  |
-| Kualitas waktu RECONSTRUCTED              | Amber              | Badge tabel                                                  |
-| Kualitas waktu lainnya                    | Netral             | Badge tabel                                                  |
 
 Koneksi, freshness, quality sensor, quality waktu, dan kondisi request adalah dimensi berbeda. Jangan menyatukannya menjadi satu badge “normal/error” karena makna informasinya akan hilang.
 
@@ -917,7 +1020,7 @@ Video login dijaga tetap ringan: `<picture>` membuat ponsel dan tablet portrait 
 
 Resolusi video mengikuti layar supaya tetap tajam saat diperbesar tanpa membebani layar kecil. Varian 720p dipakai bila cukup; 1080p dipasang bila piksel fisik area adegan (ukuran kontainer setelah `object-cover` × `devicePixelRatio`, termasuk zoom browser) melebihi 1280 × 1,1. Pilihan hanya naik, tidak pernah turun, dan tetap 720p di jaringan `2g`/`3g`. Di tiap varian browser memilih `<source>` pertama yang didukung: AV1 (string codec lengkap, mis. `av01.0.08M.08`, agar browser tanpa dekoder AV1 tidak mengunduhnya) → VP9 → H.264. Poster memakai `srcset` 1280w/1920w. Ketajaman maksimum tetap dibatasi video sumber (1080p hasil generator AI); zoom di atas itu butuh sumber beresolusi lebih tinggi. Semua aset dibuat ulang dengan `node scripts/media/encode-login-scene.mjs <video-sumber> <vN>` (butuh ffmpeg).
 
-Di luar login, belum ditemukan override aplikasi untuk `prefers-reduced-motion` atau kelas `motion-reduce` pada komponen yang dianalisis. Token durasi khusus produk, transisi modal terpadu, dan aturan easing per jenis interaksi belum tersedia.
+Dashboard v2 mematikan animasi dan transisi untuk `prefers-reduced-motion: reduce` secara global di `.v2` (`theme.css`); animasi baru memakai `motion-safe:`. Gerak yang dipakai: titik Live berdenyut, chevron menu berputar 150 ms, laci menu mobile masuk dari kanan 200 ms `ease-out` (`@keyframes v2-drawer`). Hanya `transform`/`opacity` yang dianimasikan. Di luar login dan dashboard v2, belum ditemukan override reduced motion.
 
 ## 17. Accessibility
 
@@ -933,6 +1036,7 @@ Di luar login, belum ditemukan override aplikasi untuk `prefers-reduced-motion` 
 - Header tabel memakai `th scope="col"`.
 - Warna status disertai label teks; null sensor tidak dipresentasikan sebagai nol.
 - Banyak kontrol menggunakan `focus-visible:ring-2` dan minimum target 44px.
+- Dashboard v2: kontrol 40 px (≥ target minimum WCAG 2.2 AA 24 px; di bawah anjuran 44 px demi grid 8 pt dan satu layar desktop), target di laci mobile 48 px; menu mobile memakai `<dialog>` modal (fokus terkunci, Esc, fokus kembali); segmen dan pilihan memakai `aria-pressed`; region tabel `tabIndex=0` agar dapat digulir dengan keyboard; tombol ikon punya `aria-label` + `title`.
 
 ### 17.2 Batasan yang perlu diperhatikan
 
@@ -955,7 +1059,7 @@ Belum dilakukan pengukuran rasio kontras untuk seluruh kondisi komposit, audit p
 
 Bahasa utama bersifat langsung dan operasional: “Masuk”, “Batch baru”, “Tabel Riwayat”, “Batal”, “Coba lagi”, “Simpan”, dan “Lanjut ke …”. Instruksi form menjelaskan waktu, unit, atau metode pengukuran di dekat field.
 
-Istilah teknis yang tetap terlihat meliputi Chamber, Live, Online/Offline, ADC, open, complete, incomplete, dan cleaning. Dashboard chamber v2 dan navbarnya dua bahasa (`id`/`en`, §4.3); pesan dari database dan galat API tetap berbahasa Indonesia. Kapitalisasi dan istilah belum sepenuhnya seragam antarhalaman.
+Istilah teknis yang tetap terlihat meliputi Chamber, ADC, open, complete, incomplete, dan cleaning. Dashboard chamber v2 dan navbarnya dua bahasa (`id`/`en`, §4.3); di bahasa Indonesia mode Live ditulis *Terkini* dan status ONLINE/OFFLINE ditulis *Terhubung*/*Terputus* (en tetap Live/Online/Offline); pesan dari database dan galat API tetap berbahasa Indonesia. Kapitalisasi dan istilah belum sepenuhnya seragam antarhalaman.
 
 ### 18.2 Pola pesan
 
@@ -975,7 +1079,8 @@ Istilah teknis yang tetap terlihat meliputi Chamber, Live, Online/Offline, ADC, 
 - Sebagian waktu monitoring, grafik, tabel, dan notifikasi memakai `toLocaleString('id-ID')` atau `toLocaleTimeString('id-ID')` tanpa `timeZone` eksplisit. Locale Indonesia tidak otomatis menjamin zona WIB; hasil dapat mengikuti zona browser.
 - Kontrol native `datetime-local` dapat menampilkan format mengikuti browser/OS, walaupun label dan interpretasi datanya adalah WIB.
 - Monitoring menggunakan titik desimal dari `toFixed`; detail pencatatan memakai formatter Indonesia dengan koma desimal.
-- Istilah satuan kelembaban bervariasi antara `%`, `%RH`, dan label “Kel”.
+- Istilah satuan kelembaban bervariasi antara `%`, `%RH`, dan label “Kel”. Dashboard v2 memakai `% RH` dan kata "Kelembapan" (KBBI), tanpa "relatif".
+- Dashboard v2 menulis waktu eksplisit WIB lewat `src/client/i18n/format.ts` dan `client/date-range.ts`: 24 jam tanpa AM/PM untuk `id`, AM/PM untuk `en`.
 
 Untuk pengembangan berikutnya, pilih satu kamus istilah, format waktu, dan aturan pembulatan per jenis data sebelum menyatukan tampilannya. Jangan mengubah interpretasi data hanya demi konsistensi visual.
 
@@ -1018,8 +1123,24 @@ Untuk pengembangan berikutnya, pilih satu kamus istilah, format waktu, dan atura
 - [ ] Keyboard dapat mengakses kontrol; modal dan dropdown menjaga alur fokus.
 - [ ] Tabel dan foto menggulir di container yang tepat.
 - [ ] Penambahan/pengubahan pola bersama dicatat pada dokumen ini.
+- [ ] Dashboard v2: kelas ditulis mobile-first; tidak ada scroll horizontal halaman di 375 dan 1280 px; diperiksa juga 768 dan 1536 px (§8.5).
+- [ ] Dashboard v2: kontrol memakai `controls.ts`/`styles.ts`; ukuran pada grid 8 pt (§4.4); teks lewat `t()` di `id.json` dan `en.json`.
 
 Checklist ini adalah panduan pemeliharaan berikutnya, bukan pernyataan bahwa seluruh butir telah lulus pada implementasi sekarang.
+
+### 19.4 Aturan untuk pengembangan berbantuan AI (dashboard v2)
+
+Bagian ini adalah ringkasan yang wajib diikuti agen AI maupun manusia saat mengubah dashboard v2; versi singkatnya ada di [AGENTS.md](../AGENTS.md).
+
+1. **Cari dulu, jangan buat baru.** Tombol/select/chip/segmen → `controls.ts`; panel menu → `styles.ts`; warna → token `theme.css`; urutan sensor → `CARD_ORDER`; format angka/waktu → `src/client/i18n/format.ts`; rentang tanggal → `client/date-range.ts`.
+2. **Mobile-first.** Tulis tampilan 375 px dulu, tambah `md:`/`xl:`; tata letak yang bergantung lebar komponen memakai container query (§8.5).
+3. **Grid 8 pt** (§4.4): kontrol 40 px, jarak 8/16/24 px, teks 12–24 px dengan `leading-*` pasangannya; tanpa nilai ganjil/arbitrary.
+4. **Token saja.** Tidak ada HEX atau warna Tailwind mentah (`text-red-500`) di komponen v2; status selalu ikon + teks.
+5. **Data jujur.** Tanpa data `—`, bukan `0`; tidak ada data dummy, status hanya saat ada sesi, Live ≠ ONLINE.
+6. **Dua bahasa.** Teks baru masuk ke `id.json` dan `en.json` (kunci sama); waktu WIB, 24 jam untuk Indonesia; *chamber* (en) = *ruang deteksi* (id).
+7. **Aksesibilitas.** Tombol ikon ber-`aria-label`; pilihan memakai `aria-pressed`/`aria-checked`; dialog modal memakai `<dialog>` atau pola `useMenu`; hormati reduced motion.
+8. **Verifikasi.** Periksa di browser pada 375, 768, 1280, 1536 px (overflow, susunan semua sensor), lalu `npx tsc --noEmit`, `npm run lint`, `npm run test:unit`. Model murni di `client/` diberi tes di `test/unit/features/chambers/client/`.
+9. **Dokumentasi.** Pola bersama yang berubah dicatat di sini (§11, §21.2, §21.3).
 
 ## 20. Temuan dan rekomendasi standardisasi
 
@@ -1032,11 +1153,11 @@ Semua rekomendasi pada bagian ini **belum diterapkan oleh pembuatan dokumen ini*
 | Tinggi    | Perilaku fokus modal tidak seragam                   | Navigasi keyboard dapat keluar dari dialog               | Konsolidasikan primitive dialog, focus trap, restore focus, dan scroll lock                      |
 | Menengah  | Warna MQ-4 berbeda antara grafik/dot dan tabel/unit  | Identitas seri kurang konsisten                          | Buat satu pemetaan warna sensor yang dipakai seluruh representasi                                |
 | Menengah  | Quality error pada MetricCard rose, SensorCard amber | Arti warna quality berbeda antarkartu | Selesai (v1.1): kartu lama dihapus; kartu v2 memakai satu pemetaan badge (`sensor-cards.ts`) |
-| Menengah  | Button/Input/Badge/Card tersebar di konstanta lokal  | Perubahan mudah menghasilkan variasi tak sengaja         | Ekstrak primitive dengan varian monitoring, pencatatan, netral, destructive                      |
+| Menengah  | Button/Input/Badge/Card tersebar di konstanta lokal  | Perubahan mudah menghasilkan variasi tak sengaja         | Sebagian (v1.2): dashboard v2 memakai `controls.ts`; batch/login masih konstanta lokal            |
 | Menengah  | Token produk sangat terbatas                         | Warna dan ukuran yang sama tersebar di TSX               | Bentuk lapisan primitive → semantic → component setelah nilai aktual disepakati                  |
 | Menengah  | Media query dark hanya mengubah token dasar          | Tidak ada dukungan tema terang/gelap yang utuh           | Dokumentasikan tema gelap sebagai tema aktif; rancang tema tambahan bila dibutuhkan              |
 | Menengah  | Format angka dan zona waktu tidak seragam            | Data serupa dapat terbaca berbeda                        | Satukan formatter menurut jenis data dan beri zona waktu eksplisit                               |
-| Menengah  | Target klik dan reduced motion belum seragam         | Pengalaman mobile/keyboard/gerak berbeda                 | Standarkan ukuran target dan perilaku reduced motion                                             |
+| Menengah  | Target klik dan reduced motion belum seragam         | Pengalaman mobile/keyboard/gerak berbeda                 | Sebagian (v1.2): dashboard v2 memakai kontrol 40 px, laci 48 px, reduced motion global; halaman lain belum |
 | Menengah  | Modal, toast, skip link berbagi z-50                 | Potensi konflik stacking                                 | Tetapkan skala layer dan kebijakan portal bersama                                                |
 | Rendah    | Campuran istilah dan kapitalisasi                    | Beban memahami status bertambah                          | Susun kamus UI dan aturan kapitalisasi                                                           |
 | Rendah    | Alat bantu isi otomatis masih tampil                 | Tampilan uji bercampur alur pengadaan                    | Tentukan visibilitas alat bantu berdasarkan kebutuhan pengujian                                  |
@@ -1099,6 +1220,15 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [theme-boot.ts](../src/components/shell/dashboard/theme-boot.ts)                                      | Skrip tema pra-paint                                 |
 | [CreateChamberModal.tsx](../src/features/chambers/components/CreateChamberModal.tsx)                  | Portal, form perangkat, modal dan layar sukses       |
 | [SensorCard.tsx](../src/features/chambers/components/dashboard/SensorCard.tsx)                        | Kartu sensor v2, badge status, bar zona              |
+| [sensor-cards.ts](../src/features/chambers/client/sensor-cards.ts)                                    | `CARD_ORDER`, metadata dan badge sensor              |
+| [controls.ts](../src/features/chambers/components/dashboard/controls.ts)                              | Kelas kontrol bersama dashboard v2 (§11.4.4)         |
+| [PanelHeader.tsx](../src/features/chambers/components/dashboard/PanelHeader.tsx)                      | Kepala panel, container query                        |
+| [DateRangePicker.tsx](../src/features/chambers/components/dashboard/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
+| [date-range.ts](../src/features/chambers/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
+| [BatchContextStrip.tsx](../src/features/chambers/components/dashboard/BatchContextStrip.tsx)          | Strip konteks batch / tidak ada pengujian            |
+| [MobileNav.tsx](../src/components/shell/dashboard/MobileNav.tsx)                                      | Menu hamburger (laci `<dialog>`)                     |
+| [styles.ts](../src/components/shell/dashboard/styles.ts)                                              | `iconButton`, `panel`, `panelSheet` navbar           |
+| [chamber-name.ts](../src/client/i18n/chamber-name.ts)                                                 | Nama tampil chamber per bahasa                       |
 | [freshness-reference.ts](../src/shared/dataset/freshness-reference.ts)                                | Tabel ambang dan klasifikasi MQ-137                  |
 | [ConfirmDialog.tsx](../src/components/ui/ConfirmDialog.tsx)                                           | Konfirmasi danger/primary dan fokus awal             |
 | [SuccessNotice.tsx](../src/components/ui/SuccessNotice.tsx)                                           | Toast, live region, timer 5 detik                    |
@@ -1119,3 +1249,8 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | ----- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1.0   | 30 Oktober 2026 | Inventaris awal design system dari struktur proyek, source code, dan pemeriksaan render lokal; mencatat perbedaan font, warna seri sensor, quality, formatter, dan konsistensi komponen |
 | 1.1   | 9 Desember 2026 | Dashboard chamber v2: token dan tema (§4.3), warna sensor satu sumber (§5.5), kartu sensor, panel grafik, navbar, dan tabel (§11.3, §11.4, §11.8), grafik dan status kesegaran P1–P5 (§13); komponen dashboard lama (MetricCard, SensorCard lama, ChartPanel, ExportPanel) dihapus |
+| 1.2   | 10 Desember 2026 | Dashboard v2 mobile-first: skala 8 pt (§4.4), palet dan urutan sensor baru (§5.5), aturan breakpoint dan container query (§8.5), kartu, kepala panel konsisten untuk semua judul, pemilih rentang tanggal + jam, kontrol bersama `controls.ts`, strip konteks berbasis data nyata, menu mobile hamburger (§11.3–§11.4.6), tabel tanpa kolom kualitas waktu dengan urutan kolom = kartu (§11.8), status kesegaran P1/P2 (§13.4), aturan pengembangan berbantuan AI (§19.4). Diperiksa di browser pada 375, 768, 1280, 1536 px |
+| 1.3   | 10 Desember 2026 | Kartu sensor v2 tanpa tombol info dan popover rentang status (suhu ruang dan suhu dingin): `SensorInfoPopover`, `referenceSections`, `popoverAlign`, `freshnessOf` dan kunci i18n popover dihapus (§11.3, §13.4 P1/P4/P5) |
+| 1.4   | 10 Desember 2026 | Banner mode riwayat memakai token Info teal `--info*` (bukan Warning kuning yang mirip kartu Suhu), aksi "Kembali ke live" jadi `BUTTON_ACTION`; palet sensor baru: MQ-4 slate, MQ-136 magenta-ungu, Suhu oranye, MQ-137 gelap `#009e73` (§4.3, §5.5, §11.4) |
+| 1.5   | 10 Desember 2026 | Label bahasa Indonesia: Live → Terkini, Online → Terhubung, Offline → Terputus (chip koneksi, segmen mode, "Kembali ke terkini"); bahasa Inggris tidak berubah (§11.4, §13.4, §18.1) |
+| 1.6   | 10 Desember 2026 | Tema gelap "grafit": latar netral menggantikan navy, tangga kecerahan surface, teks tidak putih murni, tooltip gelap terangkat, kartu sensor rona 8% (`color-mix`), token baru `--ctl` untuk border kontrol (§4.3, §5.5, §11.4.4). Tema terang tidak berubah. Diperiksa di browser pada 375, 768, 1280, 1536 px |
