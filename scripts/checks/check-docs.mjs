@@ -6,6 +6,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const files = [
   "README.md",
   "CONTRIBUTING.md",
+  "AGENTS.md",
   "firmware/README.md",
   ...readdirSync(path.join(root, "handbook"))
     .filter((name) => name.endsWith(".md"))

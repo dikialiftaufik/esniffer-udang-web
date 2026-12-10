@@ -518,40 +518,30 @@ describe("Full-stack trace: simulator → MQTT → worker → PostgreSQL → API
       assert.strictEqual(browserReading.id, saved.id);
       assert.strictEqual(browserReading.measuredAt, measuredAt.toISOString());
 
+      // Kartu sensor v2 (locale bawaan id): 31,234 °C → "31,2"; MQ-137 3210 →
+      // "3.210"; MQ-136 bernilai null dengan kualitas SENSOR_ERROR → "—" dan
+      // badge "Sensor error".
+      await page.waitForSelector('ul[aria-label="Pilih sensor untuk grafik"] > li', {
+        timeout: 8000,
+      });
       await page.waitForFunction(
-        () => (document.body.textContent || "").includes("31.2"),
+        () => (document.body.textContent || "").includes("31,2"),
         { timeout: 8000 },
       );
-      const dashboardText = await page.evaluate(
-        () => document.body.textContent || "",
+      const cardTexts = await page.evaluate(() =>
+        Array.from(
+          document.querySelectorAll('ul[aria-label="Pilih sensor untuk grafik"] > li'),
+        ).map((li) => li.textContent?.replace(/\s+/g, " ").trim() || ""),
       );
+      const mq137Card = cardTexts.find((text) => text.includes("MQ-137"));
       assert.ok(
-        dashboardText.includes("3210.00"),
-        "Dashboard harus menampilkan nilai MQ-137 trace",
+        mq137Card?.includes("3.210"),
+        `Kartu MQ-137 harus menampilkan nilai trace, didapat: ${mq137Card}`,
       );
+      const mq136Card = cardTexts.find((text) => text.includes("MQ-136"));
       assert.ok(
-        dashboardText.includes("SENSOR_ERROR"),
-        "Dashboard harus menampilkan quality sensor trace",
-      );
-      const mq136Card = await page.evaluate(() => {
-        const candidates = Array.from(document.querySelectorAll("div"));
-        return (
-          candidates
-            .map(
-              (element) =>
-                element.textContent?.replace(/\s+/g, " ").trim() || "",
-            )
-            .find(
-              (text) =>
-                text.includes("MQ-136") &&
-                text.includes("--") &&
-                text.includes("SENSOR_ERROR"),
-            ) || null
-        );
-      });
-      assert.ok(
-        mq136Card,
-        "Dashboard harus menampilkan MQ-136 sebagai -- dengan SENSOR_ERROR",
+        mq136Card?.includes("—") && mq136Card.includes("Sensor error"),
+        `Kartu MQ-136 harus menampilkan — dengan badge Sensor error, didapat: ${mq136Card}`,
       );
 
       console.log(

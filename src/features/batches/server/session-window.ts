@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { SESSION_END_SQL } from "../../../server/db/session-end-sql.ts";
 import {
   conflict,
   notFound,
@@ -23,7 +24,7 @@ export async function assertSessionWindow(
     WHERE chamber_id = ${input.chamberId}::uuid
       AND (${input.excludeId ?? null}::uuid IS NULL OR id <> ${input.excludeId ?? null}::uuid)
       AND started_at_utc < ${input.endedAtUtc}
-      AND COALESCE(ended_at_utc, started_at_utc + COALESCE(duration_seconds, 900) * INTERVAL '1 second') > ${input.startedAtUtc}
+      AND ${SESSION_END_SQL} > ${input.startedAtUtc}
     LIMIT 1`;
   if (overlaps.length)
     throw conflict(

@@ -184,7 +184,7 @@ export class DeviceSimulator {
         temperature_c: { value: 27.5, quality: "ok" },
         humidity_percent: { value: 76.0, quality: "ok" },
         mq137_raw: { value: 450, quality: "ok" },
-        mq136_raw: { value: null, quality: "missing" },
+        mq136_raw: { value: 1000, quality: "ok" },
         mq4_raw: { value: 280, quality: "ok" },
       },
       ...options,

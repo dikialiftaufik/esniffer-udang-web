@@ -6,6 +6,7 @@ import { useServerNow } from "../../../client/useServerNow";
 import { useAuth } from "../../auth/client/AuthProvider";
 import {
   EMPTY_BUFFER,
+  STEP_MS,
   decodeColumns,
   lastTs,
   mergeBuffers,
@@ -14,14 +15,14 @@ import {
   type SeriesBuffer,
   type SeriesColumnsDto,
 } from "../client/series";
+import { bucketFor } from "../client/ranges";
+import { FUTURE_SLACK_MS } from "../client/range-summary";
 import type { StreamTick } from "./useChamberStream";
 
 /** Selang fetch inkremental saat live. */
 const INCREMENTAL_INTERVAL_MS = 10_000;
-/** Tumpang tindih fetch inkremental agar baris yang terlambat masuk tertimpa. */
+/** Tumpang tindih minimum fetch inkremental agar baris yang terlambat masuk tertimpa. */
 const OVERLAP_MS = 5000;
-/** Batas atas trim: tick dari jam perangkat yang sedikit di depan tetap ikut. */
-const FUTURE_SLACK_MS = 60_000;
 
 interface UseChartSeriesArgs {
   chamberId: string;
@@ -29,11 +30,15 @@ interface UseChartSeriesArgs {
   /** null = live. */
   pinned: { from: string; to: string } | null;
   streamTick: StreamTick | null;
+  /** Perangkat yang sama dengan ringkasan (tile/penanda); null = semua perangkat chamber. */
+  deviceId?: string | null;
 }
 
 /**
- * Buffer deret waktu 0,5 dtk untuk grafik: muat penuh saat chamber/rentang/pin
- * berubah, lalu live diperbarui lewat tick SSE + fetch inkremental tiap 10 dtk.
+ * Buffer deret waktu untuk grafik: muat penuh saat chamber/rentang/pin berubah,
+ * lalu live diperbarui lewat tick SSE + fetch inkremental tiap 10 dtk. Langkah
+ * bucket mengikuti panjang jendela (`bucketFor`): 0,5 dtk sampai 1 hari, lebih
+ * besar di atasnya; tick SSE hanya digabung pada bucket 0,5 dtk.
  * Tick saat jendela tersemat diabaikan; melepas pin tetap urusan pemanggil.
  */
 export function useChartSeries({
@@ -41,12 +46,15 @@ export function useChartSeries({
   rangeMs,
   pinned,
   streamTick,
+  deviceId = null,
 }: UseChartSeriesArgs) {
   const { apiFetch } = useAuth();
 
   const pinnedFrom = pinned?.from ?? null;
   const pinnedTo = pinned?.to ?? null;
   const isPinned = pinnedFrom !== null && pinnedTo !== null;
+  const spanMs = isPinned ? Date.parse(pinnedTo) - Date.parse(pinnedFrom) : rangeMs;
+  const { bucket, stepMs } = bucketFor(spanMs);
 
   const [buffer, setBuffer] = useState<SeriesBuffer>(EMPTY_BUFFER);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,17 +65,22 @@ export function useChartSeries({
   const bufferRef = useRef(buffer);
   const rangeMsRef = useRef(rangeMs);
   const isPinnedRef = useRef(isPinned);
+  const stepMsRef = useRef(stepMs);
+  const deviceIdRef = useRef(deviceId);
   useEffect(() => {
     bufferRef.current = buffer;
     rangeMsRef.current = rangeMs;
     isPinnedRef.current = isPinned;
+    stepMsRef.current = stepMs;
+    deviceIdRef.current = deviceId;
   });
 
   // Generasi muat penuh + controller aktif, untuk menolak respons usang.
   const fullGenRef = useRef(0);
   const fullAbortRef = useRef<AbortController | null>(null);
   const incAbortRef = useRef<AbortController | null>(null);
-  const loadedChamberRef = useRef<string | null>(null);
+  // Buffer milik chamber + perangkat + langkah bucket ini; berubah → dikosongkan (resolusi beda).
+  const loadedKeyRef = useRef<string | null>(null);
   // Data dijamin utuh sampai titik ini: diisi toMs muat penuh, hanya dimajukan
   // fetch (bukan tick SSE) agar celah saat muat lambat / SSE putus ter-backfill.
   const contiguousUntilRef = useRef<number | null>(null);
@@ -77,10 +90,11 @@ export function useChartSeries({
       const query = new URLSearchParams({
         from: new Date(fromMs).toISOString(),
         to: new Date(toMs).toISOString(),
-        bucket: "500ms",
+        bucket,
         format: "columns",
-        metrics: "mq137Raw,mq136Raw,mq4Raw",
+        metrics: "mq137Raw,mq136Raw,mq4Raw,temperatureC,humidityPercent",
       });
+      if (deviceId) query.set("deviceId", deviceId);
       const res = await apiFetch(
         `/api/v1/chambers/${encodeURIComponent(chamberId)}/series?${query.toString()}`,
         { signal },
@@ -91,7 +105,7 @@ export function useChartSeries({
       const json = await res.json();
       return decodeColumns(json.data as SeriesColumnsDto);
     },
-    [apiFetch, chamberId],
+    [apiFetch, chamberId, bucket, deviceId],
   );
 
   // Muat penuh: chamber, rentang, pin, atau retry/reload berubah.
@@ -105,8 +119,9 @@ export function useChartSeries({
     incAbortRef.current?.abort();
 
     const load = async () => {
-      if (loadedChamberRef.current !== chamberId) {
-        loadedChamberRef.current = chamberId;
+      const key = `${chamberId}|${deviceId ?? ""}|${stepMs}`;
+      if (loadedKeyRef.current !== key) {
+        loadedKeyRef.current = key;
         setBuffer(EMPTY_BUFFER);
       }
       setIsLoading(true);
@@ -143,7 +158,7 @@ export function useChartSeries({
     return () => {
       controller.abort();
     };
-  }, [chamberId, rangeMs, pinnedFrom, pinnedTo, reloadCount, fetchColumns]);
+  }, [chamberId, deviceId, rangeMs, stepMs, pinnedFrom, pinnedTo, reloadCount, fetchColumns]);
 
   // Inkremental (live saja): ambil baris baru sejak ujung buffer.
   const runIncremental = useCallback(async () => {
@@ -156,11 +171,14 @@ export function useChartSeries({
     const now = serverNowMs();
     const range = rangeMsRef.current;
     const contiguous = contiguousUntilRef.current;
+    // Mulai di awal bucket supaya bucket pertama dihitung utuh, bukan sebagian.
+    const overlapMs = Math.max(OVERLAP_MS, stepMs);
+    const aligned =
+      contiguous === null
+        ? -Infinity
+        : Math.floor((contiguous - overlapMs) / stepMs) * stepMs;
     // Dijepit ke jendela: setelah tidur panjang jangan minta > rentang (422).
-    const fromMs = Math.max(
-      contiguous === null ? -Infinity : contiguous - OVERLAP_MS,
-      now - range,
-    );
+    const fromMs = Math.max(aligned, now - range);
     try {
       const incoming = await fetchColumns(fromMs, now, controller.signal);
       // Muat penuh baru dimulai setelah request ini → hasilnya usang.
@@ -178,7 +196,7 @@ export function useChartSeries({
     } catch {
       // Gagal sesaat: buffer lama tetap, coba lagi di selang berikutnya.
     }
-  }, [chamberId, fetchColumns]);
+  }, [chamberId, fetchColumns, stepMs]);
 
   // Selang 10 dtk, hanya saat live dan tab terlihat.
   useEffect(() => {
@@ -219,8 +237,12 @@ export function useChartSeries({
 
   // Tick SSE: tempel ke buffer (live saja). Fungsional agar tidak menjatuhkan data.
   useEffect(() => {
-    if (!streamTick || isPinnedRef.current) return;
-    const incoming = tickToBuffer(streamTick);
+    // Tick 0,5 dtk tidak cocok dengan bucket yang lebih besar: ditunggu fetch inkremental.
+    if (!streamTick || isPinnedRef.current || stepMsRef.current !== STEP_MS) return;
+    // Tick perangkat lain bukan bagian deret ini.
+    const device = deviceIdRef.current;
+    if (device && streamTick.device?.id && streamTick.device.id !== device) return;
+    const incoming = tickToBuffer(streamTick, STEP_MS);
     if (incoming.ts.length === 0) return;
     const now = serverNowMs();
     setBuffer((prev) =>
@@ -243,5 +265,5 @@ export function useChartSeries({
 
   const retry = useCallback(() => setReloadCount((c) => c + 1), []);
 
-  return { buffer, windowMs, isLoading, error, retry };
+  return { buffer, windowMs, stepMs, isLoading, error, retry };
 }

@@ -1,71 +1,48 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { Icon } from "../../../components/shell/dashboard/icons";
 import type { ChartNotice } from "../client/chart-notice";
+
+const BOX =
+  "flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--bd)] p-4 text-center text-sm";
+const BUTTON =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-[10px] border border-[var(--ctl)] bg-[var(--nav)] px-3.5 text-sm font-semibold text-[var(--tx)] hover:bg-[var(--hov)]";
 
 /** Spinner saat muat penuh pertama (belum ada baris sama sekali). */
 export function ChartLoading() {
+  const { t } = useI18n();
   return (
-    <div className="flex items-center justify-center h-full text-white/50 font-mono text-sm">
-      <div className="flex items-center gap-2">
-        <svg
-          className="animate-spin h-5 w-5 text-cyan-400"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle
-            className="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-          />
-          <path
-            className="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8v8H4z"
-          />
-        </svg>
-        <span>Memuat data deret waktu...</span>
-      </div>
+    <div role="status" className={`${BOX} text-[var(--mu)]`}>
+      <svg
+        aria-hidden="true"
+        className="h-6 w-6 text-[var(--navontx)] motion-safe:animate-spin"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+      </svg>
+      <span>{t("chart.loading")}</span>
     </div>
   );
 }
 
-export function ChartFetchError({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
+/** Muat penuh gagal dan belum ada baris: jelaskan dan tawarkan coba lagi. */
+export function ChartFetchError({ onRetry }: { onRetry: () => void }) {
+  const { t } = useI18n();
   return (
-    <div className="flex flex-col items-center justify-center h-full text-rose-300/80 font-mono text-xs gap-2 p-4 text-center">
-      <svg
-        className="w-8 h-8 text-rose-400"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-        />
-      </svg>
-      <span>{message}</span>
-      <button
-        onClick={onRetry}
-        className="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg text-white font-mono text-xs"
-      >
-        Coba Lagi
+    <div role="alert" className={`${BOX} text-[var(--danger)]`}>
+      <Icon name="alert" size={28} />
+      <span className="font-semibold">{t("chart.error")}</span>
+      <button type="button" onClick={onRetry} className={BUTTON}>
+        {t("nav.retry")}
       </button>
     </div>
   );
 }
 
-/** Jendela tanpa nilai: jelaskan sebabnya dan tawarkan aksi lanjutan. */
+/** Jendela tanpa nilai: jelaskan sebabnya (`chartNotice`) dan tawarkan aksi lanjutan. */
 export function ChartNoticeView({
   notice,
   onPinLast,
@@ -75,18 +52,18 @@ export function ChartNoticeView({
   onPinLast: () => void;
   onUnpin: () => void;
 }) {
-  const actionLabel =
-    notice.action === "pin-last" ? "Tampilkan data terakhir" : "Kembali live";
-  const onAction = notice.action === "pin-last" ? onPinLast : onUnpin;
+  const { t } = useI18n();
   return (
-    <div className="flex flex-col items-center justify-center h-full text-white/40 font-mono text-sm gap-3 p-4 text-center">
-      <span>{notice.message}</span>
+    <div role="status" className={`${BOX} text-[var(--mu)]`}>
+      <Icon name="info" size={28} />
+      <span className="max-w-[60ch]">{t(notice.key, notice.params)}</span>
       {notice.action !== null && (
         <button
-          onClick={onAction}
-          className="px-3 py-1 min-h-[44px] bg-white/10 hover:bg-white/20 rounded-lg text-white font-mono text-xs"
+          type="button"
+          onClick={notice.action === "pin-last" ? onPinLast : onUnpin}
+          className={BUTTON}
         >
-          {actionLabel}
+          {notice.action === "pin-last" ? t("notice.pinLast") : t("history.backToLive")}
         </button>
       )}
     </div>

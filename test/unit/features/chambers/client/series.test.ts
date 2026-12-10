@@ -5,17 +5,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  AXIS_STEP_MS,
   analyzeChartRows,
   axisTicks,
   binMsFor,
   decimate,
   decodeColumns,
   formatAxisTick,
-  formatTooltipLabel,
-  formatTooltipTimestamp,
+  gapMsFor,
   insertGaps,
   mergeBuffers,
+  SERIES_KEYS,
   tickToBuffer,
   toChartRows,
   type ChartRow,
@@ -28,6 +27,8 @@ const row = (ts: number, v: number | null = 1): ChartRow => ({
   mq137: v,
   mq136: v,
   mq4: v,
+  temp: v,
+  hum: v,
 });
 
 function bufOf(pairs: [number, number | null][]): SeriesBuffer {
@@ -36,6 +37,8 @@ function bufOf(pairs: [number, number | null][]): SeriesBuffer {
     mq137: pairs.map(([, v]) => v),
     mq136: pairs.map(([, v]) => v),
     mq4: pairs.map(([, v]) => v),
+    temp: pairs.map(([, v]) => v),
+    hum: pairs.map(([, v]) => v),
   };
 }
 
@@ -45,20 +48,27 @@ function bufFromRows(rows: ChartRow[]): SeriesBuffer {
     mq137: rows.map((r) => r.mq137),
     mq136: rows.map((r) => r.mq136),
     mq4: rows.map((r) => r.mq4),
+    temp: rows.map((r) => r.temp),
+    hum: rows.map((r) => r.hum),
   };
 }
 
-function fakeTick(measuredAt: string, v: number): StreamTick {
-  const cell = (value: number) => ({ value, unit: "raw", quality: "OK" });
+function fakeTick(
+  measuredAt: string,
+  v: number,
+  timeQuality = "SYNCED",
+  quality = "OK",
+): StreamTick {
+  const cell = (value: number) => ({ value, unit: "raw", quality });
   return {
     historySequence: "1",
     device: { id: "d", mqttDeviceId: "m", name: "n" },
     measuredAt,
     receivedAt: measuredAt,
-    measurementTimeQuality: "SYNCED",
+    measurementTimeQuality: timeQuality,
     values: {
-      temperatureC: cell(0),
-      humidityPercent: cell(0),
+      temperatureC: cell(v + 20),
+      humidityPercent: cell(v + 50),
       mq137Raw: cell(v),
       mq136Raw: cell(v),
       mq4Raw: cell(v),
@@ -167,9 +177,8 @@ test("binMsFor: 24 jam di 1440 px → 60 dtk; 30 dtk di 800 px → 500 ms", () =
   assert.equal(binMsFor(30_000, 800), 500);
 });
 
-test("formatTooltipLabel & formatAxisTick", () => {
+test("formatAxisTick", () => {
   const ts = Date.parse("2026-12-08T03:15:30.500Z");
-  assert.equal(formatTooltipLabel(ts), "10:15:30.5 WIB");
   assert.equal(formatAxisTick(ts, 15 * 60_000), "10:15:30");
   assert.equal(formatAxisTick(ts, 3_600_000), "10:15");
 });
@@ -185,6 +194,8 @@ function gappyRows(): ChartRow[] {
       mq137: nullRow ? null : Math.sin(k) * 100,
       mq136: nullRow ? null : k % 7,
       mq4: nullRow ? null : k % 5,
+      temp: nullRow ? null : 30 + (k % 3),
+      hum: nullRow ? null : 60,
     });
   }
   return rows;
@@ -220,10 +231,12 @@ test("toChartRows: 172.800 baris semua-null di 1400 px diringkas ≤ 1 baris per
     mq137: new Array(n).fill(null),
     mq136: new Array(n).fill(null),
     mq4: new Array(n).fill(null),
+    temp: new Array(n).fill(null),
+    hum: new Array(n).fill(null),
   };
   const out = toChartRows(nulls, { fromMs: 0, toMs: n * 500, plotWidthPx: 1400 });
   assert.ok(out.length <= 1400 + 4, `panjang ${out.length}`);
-  assert.ok(out.some((r) => r.mq137 === null && r.mq136 === null && r.mq4 === null));
+  assert.ok(out.some((r) => r.mq137 === null && r.temp === null && r.hum === null));
 });
 
 test("decimate: kolom campuran dengan deret semua-null tetap menyimpan satu null + first/last/min/max nilai nyata", () => {
@@ -256,7 +269,7 @@ test("toChartRows menyimpan pembacaan nyata terakhir sebelum gap", () => {
 test("axisTicks 24 jam: kelipatan 3 jam WIB (00/03/06…), di dalam batas dan naik", () => {
   const from = Date.parse("2026-12-07T05:17:00Z");
   const to = from + 86_400_000;
-  const ticks = axisTicks(from, to, AXIS_STEP_MS["24h"]);
+  const ticks = axisTicks(from, to, 3 * 3_600_000);
   assert.equal(ticks.length, 8);
   for (const t of ticks) {
     assert.ok(t >= from && t <= to);
@@ -270,7 +283,7 @@ test("axisTicks 24 jam: kelipatan 3 jam WIB (00/03/06…), di dalam batas dan na
 
 test("axisTicks 30 dtk: kelipatan 5 dtk, batas inklusif", () => {
   const from = 1_000_002_500;
-  const ticks = axisTicks(from, from + 30_000, AXIS_STEP_MS["30s"]);
+  const ticks = axisTicks(from, from + 30_000, 5_000);
   assert.equal(ticks[0], 1_000_005_000);
   assert.ok(ticks.every((t) => t % 5000 === 0 && t >= from && t <= from + 30_000));
   assert.equal(ticks.length, 6);
@@ -279,13 +292,13 @@ test("axisTicks 30 dtk: kelipatan 5 dtk, batas inklusif", () => {
 
 test("analyzeChartRows: titik tanpa tetangga ditandai terisolasi, nilai berurutan tidak", () => {
   const rows: ChartRow[] = [
-    { ts: 0, mq137: null, mq136: null, mq4: null },
-    { ts: 500, mq137: 450, mq136: null, mq4: 300 },
-    { ts: 1000, mq137: null, mq136: null, mq4: null },
-    { ts: 1500, mq137: 460, mq136: null, mq4: 310 },
-    { ts: 2000, mq137: 470, mq136: null, mq4: 320 },
-    { ts: 2500, mq137: null, mq136: null, mq4: null },
-    { ts: 3000, mq137: 480, mq136: null, mq4: 330 },
+    { ts: 0, mq137: null, mq136: null, mq4: null, temp: null, hum: null },
+    { ts: 500, mq137: 450, mq136: null, mq4: 300, temp: null, hum: null },
+    { ts: 1000, mq137: null, mq136: null, mq4: null, temp: null, hum: null },
+    { ts: 1500, mq137: 460, mq136: null, mq4: 310, temp: null, hum: null },
+    { ts: 2000, mq137: 470, mq136: null, mq4: 320, temp: null, hum: null },
+    { ts: 2500, mq137: null, mq136: null, mq4: null, temp: null, hum: null },
+    { ts: 3000, mq137: 480, mq136: null, mq4: 330, temp: null, hum: null },
   ];
   const { isolated, counts } = analyzeChartRows(rows);
   // 500 dan 3000 diapit baris null sehingga wajib diberi marker; 1500 & 2000 bersambung.
@@ -318,13 +331,116 @@ test("analyzeChartRows: satu pembacaan tunggal di jendela tetap ditandai", () =>
   assert.equal(counts.mq137, 1);
 });
 
-test("formatTooltipTimestamp: tanggal WIB + persepuluh detik (data 0,5 dtk)", () => {
+test("SERIES_KEYS memuat kelima metrik", () => {
+  assert.deepEqual([...SERIES_KEYS], ["mq137", "mq136", "mq4", "temp", "hum"]);
+});
+
+test("decodeColumns: suhu dan kelembapan ikut didekode, kolom yang hilang jadi null", () => {
+  const buf = decodeColumns({
+    startMs: 0,
+    stepMs: 5000,
+    i: [0, 1],
+    temperatureC: [31.5, null],
+    humidityPercent: [60, 61],
+  });
+  assert.deepEqual(buf.temp, [31.5, null]);
+  assert.deepEqual(buf.hum, [60, 61]);
+  assert.deepEqual(buf.mq137, [null, null]);
+});
+
+test("gapMsFor: 2 dtk untuk 0,5 dtk, empat kali langkah untuk bucket lebih besar", () => {
+  assert.equal(gapMsFor(500), 2000);
+  assert.equal(gapMsFor(5000), 20_000);
+  assert.equal(gapMsFor(300_000), 1_200_000);
+});
+
+test("bucket 5 dtk yang berurutan tidak dianggap putus", () => {
+  const rows = [0, 5000, 10_000].map((ts) => row(ts));
+  assert.equal(insertGaps(rows, gapMsFor(5000)).length, 3);
+  assert.equal(insertGaps(rows).length, 5, "ambang 0,5 dtk memutus bucket 5 dtk");
+});
+
+test("toChartRows memakai stepMs untuk gap: bucket 5 dtk tersambung, bolong 1 menit putus", () => {
+  const rows = [
+    ...Array.from({ length: 10 }, (_, n) => row(n * 5000)),
+    ...Array.from({ length: 10 }, (_, n) => row(150_000 + n * 5000)),
+  ];
+  const w = { fromMs: 0, toMs: 200_000, plotWidthPx: 800, stepMs: 5000 };
+  const out = toChartRows(bufFromRows(rows), w);
+  assert.equal(out.length, 21);
+  assert.equal(out.filter((r) => r.mq137 === null).length, 1);
+  // tanpa stepMs perilaku lama (0,5 dtk) dipertahankan
+  const old = toChartRows(bufFromRows(rows), { ...w, stepMs: undefined });
+  assert.equal(old.filter((r) => r.mq137 === null).length, 19);
+});
+
+test("toChartRows: decimation bucket 5 dtk tidak menyisipkan gap palsu", () => {
+  const rows = Array.from({ length: 4000 }, (_, n) => row(n * 5000, n % 50));
+  const out = toChartRows(bufFromRows(rows), {
+    fromMs: 0,
+    toMs: 4000 * 5000,
+    plotWidthPx: 200,
+    stepMs: 5000,
+  });
+  assert.ok(out.length < rows.length);
+  assert.ok(out.every((r) => r.mq137 !== null));
+});
+
+test("toChartRows memuat kelima metrik pada baris keluaran", () => {
+  const buf: SeriesBuffer = {
+    ts: [0, 500],
+    mq137: [1, 2],
+    mq136: [3, 4],
+    mq4: [5, 6],
+    temp: [31.5, 31.6],
+    hum: [60, 61],
+  };
+  const out = toChartRows(buf, { fromMs: 0, toMs: 500, plotWidthPx: 800 });
+  assert.deepEqual(out[1], { ts: 500, mq137: 2, mq136: 4, mq4: 6, temp: 31.6, hum: 61 });
+});
+
+test("decimation: gangguan satu sensor tidak dijembatani walau sensor lain masih mengirim", () => {
+  // MQ-137 putus 6 pembacaan di tengah satu kolom, suhu tetap ada
+  const rows = Array.from({ length: 400 }, (_, n) => ({
+    ...row(n * 500, 100 + (n % 7)),
+    mq137: n >= 90 && n < 96 ? null : 100 + (n % 7),
+  }));
+  const out = toChartRows(bufFromRows(rows), {
+    fromMs: 0,
+    toMs: 200_000,
+    plotWidthPx: 10,
+  });
+  assert.ok(out.length < rows.length);
+  const mq137Nulls = out.filter((r) => r.mq137 === null && r.temp !== null);
+  assert.ok(mq137Nulls.length >= 1, "garis MQ-137 harus tetap putus");
+});
+
+test("analyzeChartRows menghitung suhu dan kelembapan juga", () => {
+  const rows = [row(0, null), row(500, 5), row(1000, null)];
+  const { isolated, counts } = analyzeChartRows(rows);
+  assert.equal(counts.temp, 1);
+  assert.equal(counts.hum, 1);
+  assert.deepEqual([...isolated.temp], [500]);
+});
+
+test("tickToBuffer: langkah bucket menentukan ts, suhu dan kelembapan ikut", () => {
+  const buf = tickToBuffer(fakeTick("2026-12-08T03:15:32.900Z", 7), 5000);
+  assert.deepEqual(buf.ts, [Date.parse("2026-12-08T03:15:30.000Z")]);
+  assert.deepEqual([buf.temp[0], buf.hum[0]], [27, 57]);
+});
+
+test("tickToBuffer: waktu ukur tak diketahui tidak masuk buffer", () => {
+  assert.deepEqual(tickToBuffer(fakeTick("2026-12-08T03:15:30Z", 7, "UNKNOWN")).ts, []);
   assert.equal(
-    formatTooltipTimestamp(Date.parse("2026-12-08T07:01:21.500Z")),
-    "08/12/2026 14:01:21.5 WIB",
+    tickToBuffer(fakeTick("2026-12-08T03:15:30Z", 7, "RECONSTRUCTED")).ts.length,
+    1,
   );
-  assert.equal(
-    formatTooltipTimestamp(Date.parse("2026-12-08T16:59:59.900Z")),
-    "08/12/2026 23:59:59.9 WIB",
+});
+
+test("tickToBuffer: sensor yang kualitasnya bukan OK menjadi null, bukan angka", () => {
+  const buf = tickToBuffer(fakeTick("2026-12-08T03:15:30Z", 7, "SYNCED", "SENSOR_ERROR"));
+  assert.deepEqual(
+    [buf.mq137[0], buf.mq136[0], buf.mq4[0], buf.temp[0], buf.hum[0]],
+    [null, null, null, null, null],
   );
 });

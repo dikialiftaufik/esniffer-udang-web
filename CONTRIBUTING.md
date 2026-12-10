@@ -1,6 +1,6 @@
 # Berkontribusi
 
-Ikuti [setup development](handbook/development.md), [arsitektur](handbook/architecture.md), [peta struktur](handbook/structure.md), dan [pengujian](handbook/testing.md). Seluruh kontributor menggunakan satu package npm dan lockfile bersama.
+Ikuti [setup development](handbook/development.md), [arsitektur](handbook/architecture.md), [peta struktur](handbook/structure.md), [pengujian](handbook/testing.md), dan [design system](handbook/design-system.md). Pengembangan berbantuan AI mengikuti [AGENTS.md](AGENTS.md) (dibaca otomatis oleh agen; `CLAUDE.md` hanya merujuk ke sana). Seluruh kontributor menggunakan satu package npm dan lockfile bersama.
 
 ## Lokasi kode
 

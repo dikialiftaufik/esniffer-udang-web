@@ -84,12 +84,31 @@ export function useBatchCalibrationStream(batchId: string | null) {
       };
     };
 
+    // Tutup saat halaman disembunyikan/masuk bfcache: React tidak unmount di
+    // sana, jadi tanpa ini koneksi halaman lama tetap terbuka dan menghabiskan
+    // kuota 6 koneksi/host Chrome (HTTP/1.1). Dipulihkan dari bfcache → sambung lagi.
+    const disconnect = () => {
+      if (retryTimer) clearTimeout(retryTimer);
+      retryTimer = null;
+      source?.close();
+      source = null;
+    };
+    const onPageHide = () => disconnect();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted || stopped) return;
+      disconnect();
+      connect();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+
     connect();
 
     return () => {
       stopped = true;
-      if (retryTimer) clearTimeout(retryTimer);
-      source?.close();
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      disconnect();
     };
   }, [batchId]);
 

@@ -27,6 +27,7 @@ src/
 ├── app/                    # routing + adapter HTTP
 │   ├── (app)/              # shell dashboard: header, footer, AuthProvider
 │   ├── (auth)/             # shell login tanpa header dashboard
+│   ├── (dashboard)/        # dashboard v2: theme.css (token .v2), font, DashboardShell
 │   ├── api/v1/**/route.ts  # adapter tipis (≤ 150 baris)
 │   └── uploads/[...path]/  # penyaji file upload (node:fs sengaja di sini)
 ├── features/
@@ -46,6 +47,7 @@ src/
 │   └── notifications/{components,server}/
 ├── components/
 │   ├── shell/              # AppHeader, Nav, UserMenu, Footer
+│   │   └── dashboard/      # navbar v2: DashboardHeader, MobileNav, menu, styles.ts
 │   └── ui/                 # primitive lintas fitur
 ├── client/                 # utilitas browser lintas fitur
 ├── server/                 # http, auth, db, logging, mqtt, runtime, ingest, export
@@ -64,7 +66,9 @@ src/
 | Komponen khusus satu fitur | `features/<fitur>/components/` atau `<slice>/components/` |
 | Hook data satu fitur | `features/<fitur>/hooks/` |
 | Komponen generik (tombol, dialog, ikon) | `src/components/ui/` |
-| Header, navigasi, menu akun | `src/components/shell/` |
+| Header, navigasi, menu akun | `src/components/shell/` (dashboard v2: `src/components/shell/dashboard/`) |
+| Kelas tombol/select/chip/segmen dashboard v2 | `src/features/chambers/components/dashboard/controls.ts` ([design system §11.4.4](design-system.md#1144-kontrol-bersama-controlsts)) |
+| Aturan tampilan dashboard murni (badge, urutan sensor, rentang tanggal) | `src/features/chambers/client/` + tes di `test/unit/features/chambers/client/` |
 | Utilitas browser lintas fitur | `src/client/` |
 | Helper HTTP (response, error, validasi, pagination) | `src/server/http/` |
 | Helper CSV/ekspor | `src/server/export/` |

@@ -15,22 +15,22 @@ async function main() {
   // 2. Chambers
   const chamber1 = await prisma.chamber.upsert({
     where: { code: 'CH-01' },
-    update: { name: 'Chamber 1 (Kolam A)' },
+    update: { name: 'Chamber 1' },
     create: {
       code: 'CH-01',
-      name: 'Chamber 1 (Kolam A)',
-      description: 'Chamber monitoring kolam pembesaran A',
+      name: 'Chamber 1',
+      description: 'Ruang deteksi 1',
       isActive: true,
     },
   });
 
   const chamber2 = await prisma.chamber.upsert({
     where: { code: 'CH-02' },
-    update: { name: 'Chamber 2 (Kolam B)' },
+    update: { name: 'Chamber 2' },
     create: {
       code: 'CH-02',
-      name: 'Chamber 2 (Kolam B)',
-      description: 'Chamber monitoring kolam pembesaran B',
+      name: 'Chamber 2',
+      description: 'Ruang deteksi 2',
       isActive: true,
     },
   });

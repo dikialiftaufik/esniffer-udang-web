@@ -12,6 +12,7 @@ export function createReactHarness() {
   let slots: Slot[] = [];
   let cursor = 0;
   let effects: Array<() => void> = [];
+  let rerender: () => void = () => {};
 
   const changed = (a: unknown[] | undefined, b: unknown[] | undefined) =>
     !a || !b || a.length !== b.length || a.some((x, i) => x !== b[i]);
@@ -50,8 +51,22 @@ export function createReactHarness() {
         },
       ];
     },
+    createContext: (value: unknown) => ({ value, Provider: "provider" }),
+    useContext: (context: { value: unknown }) => context.value,
+    // Seperti React: berlangganan sekali, dan notifikasi store memicu render
+    // ulang. Tanpa notifikasi, nilai yang terakhir dirender tidak berubah.
+    useSyncExternalStore: (
+      subscribe: (listener: () => void) => () => void,
+      read: () => unknown,
+    ) => {
+      const i = cursor++;
+      if (!slots[i])
+        slots[i] = { cleanup: subscribe(() => rerender()) };
+      return read();
+    },
     useRef: (initial: unknown) => memo(() => ({ current: initial }), []),
     useMemo: memo,
+    useId: () => memo(() => `:r${cursor}:`, []),
     useCallback: (callback: unknown, deps: unknown[]) =>
       memo(() => callback, deps),
     useEffect: (run: () => unknown, deps?: unknown[]) => {
@@ -116,6 +131,13 @@ export function createReactHarness() {
         for (const effect of pending) effect();
         return instance.current;
       },
+      /** Seperti unmount React: jalankan semua cleanup efek yang masih aktif. */
+      unmount() {
+        for (const slot of slots) {
+          if (typeof slot?.cleanup === "function") slot.cleanup();
+          if (slot) slot.cleanup = undefined;
+        }
+      },
       /** Tunggu promise yang tertunda, lalu render sampai efek susulannya selesai. */
       async flush(): Promise<T> {
         for (let i = 0; i < 3; i += 1) {
@@ -125,6 +147,7 @@ export function createReactHarness() {
         return instance.current;
       },
     };
+    rerender = () => instance.render();
     instance.render();
     return instance;
   }

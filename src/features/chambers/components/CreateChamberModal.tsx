@@ -575,7 +575,7 @@ function CreateChamberDialog({
                   maxLength={100}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="mis. Chamber 2 (Kolam B)"
+                  placeholder="mis. Chamber 3"
                   className="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white font-mono text-sm focus:outline-none focus:border-cyan-400"
                 />
                 <span className="text-[10px] font-mono text-white/40">
@@ -719,9 +719,9 @@ function CreateChamberDialog({
                       <button
                         type="button"
                         onClick={() => {
-                          const rand = Math.random()
-                            .toString(36)
-                            .substring(2, 10);
+                          // Kata sandi perangkat dari generator acak kriptografis.
+                          const bytes = crypto.getRandomValues(new Uint8Array(8));
+                          const rand = Array.from(bytes, (b) => (b % 36).toString(36)).join("");
                           setNewDevicePassword(`esp32_${rand}`);
                         }}
                         className="text-[10px] font-mono text-cyan-300 hover:text-cyan-200 underline cursor-pointer"

@@ -62,6 +62,12 @@ export async function listChambers({ request }: ServiceEnv<Record<string, never>
           },
         },
       },
+      // Nama perangkat yang sedang terpasang, untuk baris kedua menu chamber.
+      assignments: {
+        where: { activeUntil: null },
+        orderBy: { activeFrom: "asc" },
+        select: { device: { select: { name: true } } },
+      },
     },
   });
 
@@ -84,6 +90,7 @@ export async function listChambers({ request }: ServiceEnv<Record<string, never>
     description: c.description,
     isActive: c.isActive,
     activeDeviceCount: c._count.assignments,
+    deviceNames: c.assignments.map((a) => a.device.name),
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   }));

@@ -1,0 +1,230 @@
+/*
+ * Token warna dashboard v2. Hanya berlaku di dalam `.v2` (route group
+ * (dashboard)), jadi halaman lain tidak berubah. Komponen memakai token ini
+ * lewat `var(--…)`; tidak ada hex di komponen.
+ *
+ * Terang adalah bawaan; gelap aktif lewat `<html data-v2-theme="dark">`, yang
+ * ditulis skrip pra-paint sebelum hidrasi (lihat
+ * `src/components/shell/dashboard/theme-boot.ts`).
+ */
+
+.v2 {
+  color-scheme: light;
+  --bg: #d5dee8;
+  --nav: #eaf0f6;
+  --st: #dde5ee;
+  --hov: #d9e2ec;
+  --bd: #b9c6d6;
+  /* Border kontrol (tombol garis, select). */
+  --ctl: #475569;
+  --tx: #0f172a;
+  --mu: #475569;
+  --lab: #334155;
+  --axis: #64748b;
+  --menu: #eef2f7;
+  --menubd: #94a3b8;
+  --inp: #f4f7fb;
+  --navon: #ccfbf1;
+  --navontx: #0f766e;
+  --onbg: #d5ecdd;
+  --onbd: #15803d;
+  --ontx: #14532d;
+  --offbg: #f4dada;
+  --offbd: #b91c1c;
+  --offtx: #7f1d1d;
+  --wbg: #f5e7c3;
+  --wtx: #7a5c07;
+  --danger: #b91c1c;
+  --dangerbg: #fbe4e4;
+  --tipbg: #0f172a;
+  --tiptx: #ffffff;
+  --tipmu: #cbd5e1;
+  /* Isi area grafik (opasitas) dan garis banner peringatan. */
+  --aro: 0.14;
+  --wbd: #ca9a17;
+  /* Info (teal tema): banner mode riwayat. Bukan kuning agar tidak mirip kartu Suhu. */
+  --infobg: #ccfbf1;
+  --infobd: #0f766e;
+  --infotx: #0f766e;
+
+  /* Status kesegaran (latar / teks). */
+  --fresh-bg: #dcfce7;
+  --fresh-tx: #166534;
+  --edible-bg: #fef3c7;
+  --edible-tx: #854d0e;
+  --spoiled-bg: #fee2e2;
+  --spoiled-tx: #991b1b;
+
+  /* Pendukung dari mockup: bayangan menu, latar notifikasi belum dibaca, avatar, lencana lonceng. */
+  --shadow: rgba(15, 23, 42, 0.22);
+  --unr: #dceeed;
+  --av: #0f766e;
+  --avtx: #ffffff;
+  --badge: #dc2626;
+  --badgetx: #ffffff;
+
+  /* Garis kiri grup suhu dingin (SD); suhu ruang (SR) memakai --navontx. */
+  --sd: #3267c8;
+}
+
+/*
+ * Tema gelap "grafit": netral dengan sedikit rona dingin, bukan navy jenuh.
+ * Kedalaman dibuat dari tangga kecerahan surface (bg < nav < st < hov), bukan
+ * bayangan; border tipis rendah kontras; teks tidak putih murni agar nyaman
+ * dibaca lama. Warna jenuh hanya untuk data (sensor) dan status.
+ */
+:root[data-v2-theme="dark"] .v2 {
+  color-scheme: dark;
+  --bg: #0c0e12;
+  --nav: #14171c;
+  --st: #1a1e24;
+  --hov: #222730;
+  --bd: #262b33;
+  --ctl: #4a525e;
+  --tx: #e6e9ee;
+  --mu: #9aa3b0;
+  --lab: #c4cad3;
+  --axis: #828b97;
+  --menu: #1a1e24;
+  --menubd: #323844;
+  --inp: #101317;
+  --navon: #12302c;
+  --navontx: #5fd9c6;
+  --onbg: #102a1c;
+  --onbd: #34c37a;
+  --ontx: #8ee6b4;
+  --offbg: #2e1517;
+  --offbd: #e06c6c;
+  --offtx: #f4a5a5;
+  --wbg: #2a2211;
+  --wtx: #e8c35e;
+  --danger: #f4a5a5;
+  --dangerbg: #2e1517;
+  /* Tooltip gelap terangkat (bukan terang terbalik) agar tidak menyilaukan. */
+  --tipbg: #232830;
+  --tiptx: #e6e9ee;
+  --tipmu: #a3acb8;
+  --aro: 0.18;
+  --wbd: #a8831f;
+  --infobg: #12302c;
+  --infobd: #2c7d72;
+  --infotx: #5fd9c6;
+
+  --fresh-bg: #112b1d;
+  --fresh-tx: #8ee6b4;
+  --edible-bg: #2e2410;
+  --edible-tx: #f2cf6b;
+  --spoiled-bg: #2e1517;
+  --spoiled-tx: #f4a5a5;
+
+  --shadow: rgba(0, 0, 0, 0.5);
+  --unr: #152826;
+  --av: #0f766e;
+  --avtx: #ffffff;
+  --badge: #e5484d;
+  --badgetx: #ffffff;
+
+  --sd: #5b8de0;
+}
+
+/* Zona gauge sama di kedua tema. */
+.v2 {
+  --zone-fresh: #16a34a;
+  --zone-edible: #eab308;
+  --zone-spoiled: #dc2626;
+}
+
+/* Warna sensor: `--c` garis, `--t` latar kartu, `--tx2` teks, `--ic` di atas `--c`. */
+.v2 .c-mq137 { --c: #00996f; --t: #d9f0e8; --tx2: #00644a; --ic: #ffffff; }
+.v2 .c-mq136 { --c: #ad4c98; --t: #f6e1f0; --tx2: #7d2f6c; --ic: #ffffff; }
+.v2 .c-mq4 { --c: #475569; --t: #e3e8ef; --tx2: #334155; --ic: #ffffff; }
+.v2 .c-temp { --c: #c26f00; --t: #f8eacb; --tx2: #7a4b00; --ic: #ffffff; }
+.v2 .c-hum { --c: #0072b2; --t: #dcebf5; --tx2: #00548a; --ic: #ffffff; }
+
+/*
+ * Gelap: kartu hampir netral, hanya diberi rona 8% warna sensor di atas surface
+ * (`--nav`), supaya lima kartu tidak menjadi lima blok warna. Identitas sensor
+ * dibawa garis atas kartu, satuan, dan grafik.
+ */
+:root[data-v2-theme="dark"] .v2 :is(.c-mq137, .c-mq136, .c-mq4, .c-temp, .c-hum) {
+  --t: color-mix(in srgb, var(--c) 8%, var(--nav));
+  --ic: #0c0e12;
+}
+:root[data-v2-theme="dark"] .v2 .c-mq137 { --c: #1fb488; --tx2: #6fd9b6; }
+:root[data-v2-theme="dark"] .v2 .c-mq136 { --c: #d084b8; --tx2: #eab0dc; }
+:root[data-v2-theme="dark"] .v2 .c-mq4 { --c: #94a3b8; --tx2: #c4cdd9; }
+:root[data-v2-theme="dark"] .v2 .c-temp { --c: #e3a03a; --tx2: #f5c46e; }
+:root[data-v2-theme="dark"] .v2 .c-hum { --c: #3c9be0; --tx2: #8cc8f2; }
+
+.v2 {
+  background: var(--bg);
+  color: var(--tx);
+  font-family: var(--font-v2-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Angka/jam monospace (JetBrains Mono 500/700). */
+.v2 .v2-mono {
+  font-family: var(--font-v2-mono), ui-monospace, monospace;
+}
+
+/* Fokus terlihat: outline 2 px, offset 2 px. */
+.v2 :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--navontx);
+  outline-offset: 2px;
+}
+
+/* Logo mengikuti tema. */
+:root:not([data-v2-theme="dark"]) .v2 .v2-logo-dark,
+:root[data-v2-theme="dark"] .v2 .v2-logo-light {
+  display: none;
+}
+
+/* Bendera pemilih bahasa (dekoratif). */
+.v2-flag {
+  display: inline-block;
+  flex: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.28);
+}
+.v2-flag-id {
+  background: linear-gradient(#ce1126 50%, #ffffff 50%);
+}
+.v2-flag-en {
+  background:
+    linear-gradient(#c8102e, #c8102e) center / 100% 4px no-repeat,
+    linear-gradient(#c8102e, #c8102e) center / 4px 100% no-repeat,
+    linear-gradient(#ffffff, #ffffff) center / 100% 8px no-repeat,
+    linear-gradient(#ffffff, #ffffff) center / 8px 100% no-repeat,
+    linear-gradient(to top right, transparent calc(50% - 1px), #c8102e calc(50% - 1px), #c8102e calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to bottom right, transparent calc(50% - 1px), #c8102e calc(50% - 1px), #c8102e calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to top right, transparent calc(50% - 3px), #ffffff calc(50% - 3px), #ffffff calc(50% + 3px), transparent calc(50% + 3px)),
+    linear-gradient(to bottom right, transparent calc(50% - 3px), #ffffff calc(50% - 3px), #ffffff calc(50% + 3px), transparent calc(50% + 3px)),
+    #012169;
+}
+
+/* Laci menu mobile (MobileNav) masuk dari kanan. */
+@keyframes v2-drawer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Halaman tidak ikut bergulir saat laci/dialog modal terbuka. */
+:root:has(.v2 dialog[open]) {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2 *,
+  .v2 *::before,
+  .v2 *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

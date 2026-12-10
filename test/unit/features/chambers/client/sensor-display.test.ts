@@ -9,7 +9,6 @@ import {
   MAX_LAST_VALID_AGE_MS,
   SENSOR_KEYS,
   displayCaption,
-  isCurrentValue,
   resolveSensorDisplay,
   resolveSensorDisplays,
 } from "../../../../../src/features/chambers/client/sensor-display.ts";
@@ -27,7 +26,6 @@ test("nilai kini dipakai apa adanya dan bukan nilai lama", () => {
     NOW,
   );
   assert.deepEqual(display, { value: 27.5, isLastValid: false, at: RECENT });
-  assert.equal(isCurrentValue(display), true);
 });
 
 test("nilai kini null memakai nilai valid terakhir beserta waktunya", () => {
@@ -41,7 +39,6 @@ test("nilai kini null memakai nilai valid terakhir beserta waktunya", () => {
     NOW,
   );
   assert.deepEqual(display, { value: 76, isLastValid: true, at: RECENT });
-  assert.equal(isCurrentValue(display), false);
 });
 
 test("nilai valid terakhir yang terlalu tua tidak ditampilkan", () => {
@@ -89,16 +86,11 @@ test("lastValid dengan tanggal rusak atau nilai bukan angka diabaikan", () => {
   );
 });
 
-test("displayCaption membedakan pembacaan kini dan nilai valid terakhir (WIB)", () => {
-  assert.equal(
-    displayCaption({ value: 27.5, isLastValid: false, at: RECENT }),
-    "Ukur: 14:09:55 WIB",
-  );
-  assert.equal(
-    displayCaption({ value: 27.5, isLastValid: true, at: RECENT }),
-    "Terakhir valid: 14:09:55 WIB",
-  );
-  assert.equal(displayCaption({ value: null, isLastValid: false, at: null }), undefined);
+test("displayCaption hanya mengembalikan jam WIB angka itu; kalimatnya urusan kamus", () => {
+  assert.equal(displayCaption({ value: 27.5, isLastValid: false, at: RECENT }), "14:09:55");
+  assert.equal(displayCaption({ value: 27.5, isLastValid: true, at: RECENT }), "14:09:55");
+  assert.equal(displayCaption({ value: null, isLastValid: false, at: null }), null);
+  assert.equal(displayCaption({ value: 1, isLastValid: false, at: "bukan-waktu" }), null);
 });
 
 test("resolveSensorDisplays mengisi kelima kunci sensor", () => {

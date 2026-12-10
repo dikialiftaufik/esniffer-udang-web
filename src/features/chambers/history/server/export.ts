@@ -5,6 +5,7 @@ import { parseIsoDate, parseSnapshotWatermark, validateTimeRangeCalendar } from 
 import { getCurrentWatermark, prisma } from "../../../../server/db/client.ts";
 import { logger } from "../../../../server/logging/logger.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
+import { historyWhere } from "./history-rows.ts";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,25 +56,13 @@ export async function exportChamberHistory({ request, context, requestId }: Serv
     await getCurrentWatermark(),
   );
 
-  const baseWhere: Prisma.SensorReadingWhereInput = {
-    chamberId: chamber.id,
-    measurementTimeQuality: { in: ["SYNCED", "RECONSTRUCTED"] },
-    measuredAt: {
-      gte: fromDate,
-      lte: toDate,
-    },
-    historySequence: {
-      lte: snapshotWatermark,
-    },
-  };
-
-  if (filterDeviceId) {
-    if (UUID_REGEX.test(filterDeviceId)) {
-      baseWhere.deviceId = filterDeviceId;
-    } else {
-      baseWhere.device = { mqttDeviceId: filterDeviceId };
-    }
-  }
+  const baseWhere = historyWhere(
+    chamber.id,
+    fromDate,
+    toDate,
+    filterDeviceId || undefined,
+    { lte: snapshotWatermark },
+  );
 
   // Safeguard: Check total rows before streaming using the frozen snapshot
   const maxExportRows = getMaxExportRows();

@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
+import { GET as getExportHandler } from "../../../src/app/api/v1/chambers/[chamberId]/export/route.ts";
 import { GET as getHistoryHandler } from "../../../src/app/api/v1/chambers/[chamberId]/history/route.ts";
 import { GET as getLatestHandler } from "../../../src/app/api/v1/chambers/[chamberId]/latest/route.ts";
 import { GET as getDeviceReadingsHandler } from "../../../src/app/api/v1/devices/[deviceId]/readings/route.ts";
@@ -494,6 +495,194 @@ describe("HTTP API v1: Latest Reading, Keyset History, and Device Audit Tests", 
       { params: Promise.resolve({ chamberId: chamberCode }) },
     );
     assert.strictEqual(tooFar.status, 422);
+  });
+
+  describe("4c. Mode halaman bernomor (page) dengan sortir", () => {
+    // Jendela tersendiri di masa lalu agar tidak bercampur dengan baris lain.
+    const base = Date.parse("2025-03-01T00:00:00.000Z");
+    const window = {
+      from: new Date(base).toISOString(),
+      to: new Date(base + 60_000).toISOString(),
+    };
+    // Urutan waktu = urutan array; satu mq137 null, mq4 sama di semua baris.
+    const mq137 = [30, 10, null, 50, 20];
+    const ids: string[] = [];
+
+    const insert = async (offsetMs: number, value: number | null) => {
+      const seq = await allocateHistorySequence();
+      const reading = await prisma.sensorReading.create({
+        data: {
+          deviceId,
+          chamberId,
+          assignmentId,
+          messageId: `page-${seq}`,
+          payloadSha256: "f".repeat(64),
+          bootId,
+          sequence: seq,
+          historySequence: seq,
+          measuredAt: new Date(base + offsetMs),
+          receivedAt: new Date(base + offsetMs),
+          measurementTimeQuality: "SYNCED",
+          temperatureC: 25,
+          temperatureQuality: "OK",
+          humidityPercent: 60,
+          humidityQuality: "OK",
+          mq137Raw: value,
+          mq137Quality: value === null ? "SENSOR_ERROR" : "OK",
+          mq136Raw: 100,
+          mq136Quality: "OK",
+          mq4Raw: 100,
+          mq4Quality: "OK",
+          rawPayload: {},
+        },
+      });
+      return reading.id;
+    };
+
+    const call = (
+      handler: typeof getHistoryHandler,
+      path: string,
+      params: Record<string, string>,
+    ) =>
+      handler(
+        new Request(
+          `http://localhost:3000/api/v1/chambers/${chamberCode}/${path}?${new URLSearchParams({ ...window, ...params })}`,
+          { headers: { Cookie: adminCookie } },
+        ),
+        { params: Promise.resolve({ chamberId: chamberCode }) },
+      );
+    const getPage = async (params: Record<string, string>) => {
+      const res = await call(getHistoryHandler, "history", params);
+      assert.strictEqual(res.status, 200);
+      return res.json();
+    };
+    const idsOf = (body: { data: Array<{ id: string }> }) =>
+      body.data.map((r) => r.id);
+    const mq137Of = (body: {
+      data: Array<{ values: { mq137Raw: { value: number | null } } }>;
+    }) => body.data.map((r) => r.values.mq137Raw.value);
+
+    before(async () => {
+      for (const [index, value] of mq137.entries()) {
+        ids.push(await insert(index * 1000, value));
+      }
+    });
+
+    it("mengembalikan peringkat sesuai halaman beserta meta", async () => {
+      const body = await getPage({
+        page: "2",
+        limit: "2",
+        sort: "mq137Raw",
+        order: "asc",
+      });
+      assert.deepStrictEqual(mq137Of(body), [30, 50]);
+      assert.deepStrictEqual(Object.keys(body.meta).sort(), [
+        "aboveWatermarkCount",
+        "limit",
+        "page",
+        "snapshotWatermark",
+        "total",
+      ]);
+      assert.strictEqual(body.meta.page, 2);
+      assert.strictEqual(body.meta.limit, 2);
+      assert.strictEqual(body.meta.total, 5);
+      assert.strictEqual(body.meta.aboveWatermarkCount, 0);
+      assert.match(body.meta.snapshotWatermark, /^\d+$/);
+    });
+
+    it("menaruh nilai null di akhir untuk kedua arah", async () => {
+      const query = { limit: "5", sort: "mq137Raw", page: "1" };
+      assert.deepStrictEqual(
+        mq137Of(await getPage({ ...query, order: "asc" })),
+        [10, 20, 30, 50, null],
+      );
+      assert.deepStrictEqual(
+        mq137Of(await getPage({ ...query, order: "desc" })),
+        [50, 30, 20, 10, null],
+      );
+    });
+
+    it("default: measuredAt desc, 25 baris; halaman di luar jangkauan kosong", async () => {
+      const first = await getPage({ page: "1" });
+      assert.strictEqual(first.meta.limit, 25);
+      assert.deepStrictEqual(idsOf(first), [...ids].reverse());
+
+      const beyond = await getPage({ page: "9", limit: "2" });
+      assert.deepStrictEqual(beyond.data, []);
+      assert.strictEqual(beyond.meta.total, 5);
+    });
+
+    it("memecah nilai seri dengan historySequence", async () => {
+      const query = { page: "1", sort: "mq4Raw" };
+      assert.deepStrictEqual(
+        idsOf(await getPage({ ...query, order: "asc" })),
+        ids,
+      );
+      assert.deepStrictEqual(
+        idsOf(await getPage({ ...query, order: "desc" })),
+        [...ids].reverse(),
+      );
+    });
+
+    it("menerima semua kolom sort yang diizinkan", async () => {
+      for (const sort of [
+        "measuredAt",
+        "mq137Raw",
+        "mq136Raw",
+        "mq4Raw",
+        "temperatureC",
+        "humidityPercent",
+      ]) {
+        assert.strictEqual((await getPage({ page: "1", sort })).meta.total, 5);
+      }
+    });
+
+    it("menolak parameter tidak sah (422)", async () => {
+      const invalid: Array<Record<string, string>> = [
+        { page: "1", sort: "password" },
+        { page: "1", sort: "constructor" },
+        { page: "1", order: "sideways" },
+        { page: "0" },
+        { page: "-1" },
+        { page: "1.5" },
+        { page: "" },
+        { page: "99999999999999999999" },
+        { page: "1", limit: "501" },
+        { page: "1", cursor: "abc" },
+        { page: "1", snapshotWatermark: "abc" },
+        { page: "1", from: "2023-01-01T00:00:00Z" },
+      ];
+      for (const params of invalid) {
+        const res = await call(getHistoryHandler, "history", params);
+        assert.strictEqual(res.status, 422, JSON.stringify(params));
+      }
+    });
+
+    it("filter deviceId sama dengan mode kursor", async () => {
+      for (const filter of [deviceId, deviceMqttId]) {
+        const body = await getPage({ page: "1", deviceId: filter });
+        assert.strictEqual(body.meta.total, 5);
+      }
+      const unknown = await getPage({ page: "1", deviceId: "tidak-ada" });
+      assert.strictEqual(unknown.meta.total, 0);
+    });
+
+    it("total dan snapshotWatermark konsisten dengan ekspor CSV", async () => {
+      const { meta } = await getPage({ page: "1" });
+      const lateId = await insert(30_000, 999);
+      const frozen = { snapshotWatermark: meta.snapshotWatermark };
+
+      const replay = await getPage({ page: "1", ...frozen });
+      assert.strictEqual(replay.meta.total, 5);
+      assert.strictEqual(replay.meta.aboveWatermarkCount, 1);
+      assert.strictEqual(replay.meta.snapshotWatermark, meta.snapshotWatermark);
+      assert.ok(!idsOf(replay).includes(lateId));
+
+      const csv = await call(getExportHandler, "export", frozen);
+      assert.strictEqual(csv.status, 200);
+      assert.strictEqual(csv.headers.get("x-total-count"), "5");
+      await csv.text();
+    });
   });
 
   it("5. Audit Perangkat: GET /api/v1/devices/[deviceId]/readings?quality=UNKNOWN menemukan data tak berwaktu", async () => {

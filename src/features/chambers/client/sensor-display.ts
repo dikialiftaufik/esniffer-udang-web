@@ -104,16 +104,14 @@ export function resolveSensorDisplays({
   return result;
 }
 
-/** `Ukur: 14:01:21 WIB` atau `Terakhir valid: 14:00:05 WIB`. */
-export function displayCaption(display: SensorDisplay): string | undefined {
-  if (!display.at) return undefined;
+/**
+ * Jam WIB angka yang tampil (`14:01:21`), tanpa akhiran; null bila tidak ada
+ * angka atau waktunya tidak terbaca. Kalimatnya disusun lewat kamus
+ * (mis. `card.lastValid`, `panel.dhtFailedSince`).
+ */
+export function displayCaption(display: SensorDisplay): string | null {
+  if (!display.at) return null;
   const atMs = Date.parse(display.at);
-  if (!Number.isFinite(atMs)) return undefined;
-  const clock = formatWibTime(new Date(atMs));
-  return `${display.isLastValid ? "Terakhir valid" : "Ukur"}: ${clock}`;
-}
-
-/** Nilai mentah yang boleh dipercaya sebagai kondisi kini (bukan nilai lama). */
-export function isCurrentValue(display: SensorDisplay): boolean {
-  return display.value !== null && !display.isLastValid;
+  if (!Number.isFinite(atMs)) return null;
+  return formatWibTime(new Date(atMs), { label: false });
 }

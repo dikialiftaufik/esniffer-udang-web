@@ -17,3 +17,5 @@ Istilah pengadaan dan pengujian udang untuk pengumpulan dataset.
 **Caption foto**: Keterangan wajib (maksimal 140 karakter) untuk setiap foto dokumentasi, ditulis dengan format `kegiatan-udang<no>-tahap<no>-sr/sd`, misalnya `suhu-udang1-tahap1-sr`. Kegiatan adalah jenis dokumentasi (mis. `suhu`, `berat`, `visual`), `udang<no>` adalah nomor udang, `tahap<no>` adalah urutan tahap pengukuran, dan akhiran `sr` berarti suhu ruang sedangkan `sd` berarti suhu dingin. Foto tanpa tahap (kondisi awal, pengelompokan) cukup `kegiatan-udang<no>`.
 
 **Lolos kualitas ML**: Data yang memenuhi aturan kelengkapan, konsistensi, waktu, dan kualitas sensor untuk ekspor dataset. Status ini tidak menyatakan tingkat kesegaran udang.
+
+**Indikasi kesegaran**: Perkiraan status segar, dapat dikonsumsi, atau busuk dari pembacaan MQ-137 terhadap tabel ambang referensi. Ini bukan hasil model ML maupun uji laboratorium, dan ambangnya tidak selalu cocok dengan data yang sudah direkam, terutama pada suhu dingin.

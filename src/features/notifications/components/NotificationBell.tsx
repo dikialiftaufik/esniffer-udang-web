@@ -1,18 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatWibDateTime } from "../../../shared/time/datetime.ts";
-import { useAuth } from "../../auth/client/AuthProvider";
-
-interface NotificationItem {
-  id: string;
-  kind: string;
-  message: string;
-  readAt: string | null;
-  createdAt: string;
-  batchId: string | null;
-  sessionId: string | null;
-}
+import { useNotifications } from "../hooks/useNotifications";
 
 // Symmetrical bell icon (Lucide-style) - 24x24 viewBox, centered
 const BellIcon = ({ className = "" }: { className?: string }) => (
@@ -39,124 +29,23 @@ const BellIcon = ({ className = "" }: { className?: string }) => (
 );
 
 export default function NotificationBell() {
-  const { user, apiFetch } = useAuth();
-  const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [modalNotification, setModalNotification] =
-    useState<NotificationItem | null>(null);
-  const [audioEnabled, setAudioEnabled] = useState(false);
+  const {
+    isSignedIn,
+    unreadCount,
+    items: notifications,
+    hasMore,
+    isLoading: loading,
+    loadMore,
+    markRead,
+    markAllRead,
+    audioEnabled,
+    setAudioEnabled,
+    alert: modalNotification,
+    dismissAlert,
+  } = useNotifications(isOpen);
   const bellRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const mountedRef = useRef(false);
-  const historyFetchedRef = useRef(false);
-
-  // Fetch unread count
-  const fetchUnreadCount = useCallback(async () => {
-    if (!user) return;
-    try {
-      const res = await apiFetch("/api/v1/notifications/unread-count");
-      if (res.ok) {
-        const json = await res.json();
-        setUnreadCount(json.data.count);
-      }
-    } catch {
-      // silent
-    }
-  }, [user, apiFetch]);
-
-  // Fetch notification history (first page)
-  const fetchNotifications = useCallback(
-    async (isLoadMore = false) => {
-      if (!user || loading) return;
-      setLoading(true);
-      try {
-        const params = new URLSearchParams({ limit: "10" });
-        if (isLoadMore && cursor) params.set("cursor", cursor);
-        const res = await apiFetch(`/api/v1/notifications?${params}`);
-        if (res.ok) {
-          const json = await res.json();
-          if (isLoadMore) {
-            setNotifications((prev) => [...prev, ...json.data]);
-          } else {
-            setNotifications(json.data);
-          }
-          setHasMore(!!json.meta.nextCursor);
-          setCursor(json.meta.nextCursor);
-        }
-      } catch {
-        // silent
-      } finally {
-        setLoading(false);
-      }
-    },
-    [user, apiFetch, cursor, loading],
-  );
-
-  // Mark single notification as read
-  const markRead = useCallback(
-    async (id: string) => {
-      try {
-        const res = await apiFetch(`/api/v1/notifications/${id}/read`, {
-          method: "PATCH",
-        });
-        if (res.ok) {
-          setNotifications((prev) =>
-            prev.map((n) =>
-              n.id === id ? { ...n, readAt: new Date().toISOString() } : n,
-            ),
-          );
-          fetchUnreadCount();
-        }
-      } catch {
-        // silent
-      }
-    },
-    [apiFetch, fetchUnreadCount],
-  );
-
-  // Mark all as read
-  const markAllRead = useCallback(async () => {
-    try {
-      const res = await apiFetch("/api/v1/notifications/read-all", {
-        method: "PATCH",
-      });
-      if (res.ok) {
-        setNotifications((prev) =>
-          prev.map((n) =>
-            n.readAt ? n : { ...n, readAt: new Date().toISOString() },
-          ),
-        );
-        fetchUnreadCount();
-      }
-    } catch {
-      // silent
-    }
-  }, [apiFetch, fetchUnreadCount]);
-
-  // Handle new notification from worker (polling)
-  useEffect(() => {
-    if (!user) return;
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      fetchUnreadCount();
-    }
-    const interval = setInterval(fetchUnreadCount, 30_000);
-    return () => clearInterval(interval);
-  }, [user, fetchUnreadCount]);
-
-  // Load history when dropdown opens (once)
-  useEffect(() => {
-    if (isOpen && !historyFetchedRef.current && notifications.length === 0) {
-      historyFetchedRef.current = true;
-      fetchNotifications(false);
-    }
-  }, [isOpen, fetchNotifications, notifications.length]);
 
   // Close dropdown on outside click / Escape
   useEffect(() => {
@@ -185,37 +74,13 @@ export default function NotificationBell() {
     };
   }, [isOpen]);
 
-  // Audio setup on first user interaction (autoplay policy)
-  useEffect(() => {
-    if (!audioEnabled) return;
-    audioRef.current = new Audio("/assets/Better Call Saul Ringtone.mp3");
-    audioRef.current.loop = true;
-    audioRef.current.volume = 0.6;
-    return () => {
-      audioRef.current?.pause();
-      audioRef.current = null;
-    };
-  }, [audioEnabled]);
-
-  // Play audio when modal opens
-  useEffect(() => {
-    if (showModal && audioEnabled && audioRef.current) {
-      audioRef.current.play().catch(() => {
-        // Autoplay blocked; user must interact first
-      });
-    } else if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-    }
-  }, [showModal, audioEnabled]);
-
   // Helper: format date for display
   const formatDate = (iso: string) => {
     const d = new Date(iso);
     return formatWibDateTime(d);
   };
 
-  if (!user) return null;
+  if (!isSignedIn) return null;
 
   return (
     <>
@@ -313,7 +178,7 @@ export default function NotificationBell() {
 
                 {hasMore && (
                   <button
-                    onClick={() => fetchNotifications(true)}
+                    onClick={loadMore}
                     disabled={loading}
                     className="w-full px-3 py-2 text-center text-[12px] font-mono text-white/70 hover:text-white border-t border-white/10 disabled:opacity-50"
                   >
@@ -327,17 +192,10 @@ export default function NotificationBell() {
       </div>
 
       {/* Modal for new notification (warmup_stable) */}
-      {showModal && modalNotification && (
+      {modalNotification && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
-          onClick={() => {
-            if (audioRef.current) {
-              audioRef.current.pause();
-              audioRef.current.currentTime = 0;
-            }
-            setShowModal(false);
-            setModalNotification(null);
-          }}
+          onClick={() => dismissAlert(false)}
           role="presentation"
         >
           <div
@@ -398,15 +256,7 @@ export default function NotificationBell() {
             </div>
 
             <button
-              onClick={() => {
-                if (audioRef.current) {
-                  audioRef.current.pause();
-                  audioRef.current.currentTime = 0;
-                }
-                markRead(modalNotification.id);
-                setShowModal(false);
-                setModalNotification(null);
-              }}
+              onClick={() => dismissAlert(true)}
               className="w-full py-2.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100 text-sm font-mono font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
             >
               Tutup
