@@ -47,6 +47,11 @@ export function formatDateTime(locale: Locale, ms: number): string {
   return `${dateParts(locale, ms).date} ${formatClock(ms)}`;
 }
 
+/** `17 Agu 2026`. */
+export function formatDate(locale: Locale, ms: number): string {
+  return dateParts(locale, ms).date;
+}
+
 /** `Senin, 17 Agu 2026`. */
 export function formatDay(locale: Locale, ms: number): string {
   const { weekday, date } = dateParts(locale, ms);

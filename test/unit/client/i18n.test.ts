@@ -26,7 +26,7 @@ test("id dan en punya kunci dan placeholder yang sama", () => {
 test("translate mengisi placeholder", () => {
   assert.equal(
     translate("id", "panel.liveCadence", { interval: "0,5 dtk" }),
-    "Live · data tiap ±0,5 dtk",
+    "Terkini · data tiap ±0,5 dtk",
   );
 });
 
