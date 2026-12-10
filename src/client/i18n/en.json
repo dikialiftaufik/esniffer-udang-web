@@ -39,8 +39,7 @@
   "account.roleAdmin": "Admin",
   "account.roleViewer": "Viewer",
   "account.operator": "Operator: {name}",
-  "account.addRoom": "Add chamber",
-  "account.records": "Records",
+  "account.editProfile": "Edit profile",
   "account.signingOut": "Signing out…",
   "account.signOutFailed": "Sign-out failed: an unexpected error occurred.",
   "account.signOut": "Sign out",
@@ -153,6 +152,7 @@
   "chart.marks": "Lowest, highest and latest",
   "chart.hint": "Hover over the chart to see the value at each time",
   "chart.gapsNote": "“—” means no data. A broken line means the device sent nothing; a single dot means only one reading around that time.",
+  "chart.gapsInfo": "How to read the chart",
   "chart.max": "Max {value}",
   "chart.min": "Min {value}",
   "chart.latest": "Latest {value}",
@@ -199,6 +199,9 @@
   "chart.error": "Chart data couldn’t be loaded.",
   "chart.xTitleBucket": "Time (WIB, UTC+7) · averaged per {bucket} · {count} points",
   "panel.window": "{from} – {to} WIB",
+  "panel.spanLabel": "Data time range",
+  "panel.spanDay": "{day} · {from}–{to} WIB",
+  "panel.spanDays": "{from} – {to} WIB",
   "panel.clock": "Server time",
   "panel.clockTime": "{time} WIB",
   "panel.unknown": "Device status unknown",
@@ -234,5 +237,7 @@
   "picker.errorTooLong": "The range can be at most 1 year.",
   "picker.customShort": "range",
   "picker.customLong": "Custom range",
-  "picker.customHead": "Custom range"
+  "picker.customHead": "Custom range",
+  "profile.title": "Edit profile",
+  "profile.soon": "This page is being prepared and will be available in the next development stage."
 }

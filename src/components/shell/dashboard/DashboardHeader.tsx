@@ -118,7 +118,7 @@ export default function DashboardHeader() {
           </div>
           <NotificationPanel />
           {user && (
-            <AccountMenu user={user} onAddRoom={() => setIsCreateOpen(true)} />
+            <AccountMenu user={user} />
           )}
           <MobileNav
             rooms={rooms}

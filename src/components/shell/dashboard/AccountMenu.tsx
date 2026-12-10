@@ -14,14 +14,13 @@ import { useMenu } from "./useMenu";
 
 export interface AccountMenuProps {
   user: AuthUser;
-  onAddRoom: () => void;
 }
 
 /**
- * Menu akun v2: inisial, email, peran, operator, dan aksi `UserMenu`
- * (tambah chamber untuk ADMIN, pencatatan, keluar beserta galatnya).
+ * Menu akun v2: inisial, email, peran, operator, Edit profil, dan keluar
+ * beserta galatnya. Tambah ruang deteksi dan Pencatatan ada di navbar.
  */
-export default function AccountMenu({ user, onAddRoom }: AccountMenuProps) {
+export default function AccountMenu({ user }: AccountMenuProps) {
   const { t } = useI18n();
   const { logout, operatorName } = useAuth();
   const { isOpen, toggle, close, rootRef, triggerRef, panelRef, onPanelKeyDown } =
@@ -98,28 +97,14 @@ export default function AccountMenu({ user, onAddRoom }: AccountMenuProps) {
             </div>
           </div>
           <div role="separator" className={divider} />
-          {isAdmin && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                close(false);
-                onAddRoom();
-              }}
-              className={menuItem}
-            >
-              <Icon name="plus" />
-              <span>{t("account.addRoom")}</span>
-            </button>
-          )}
           <Link
-            href="/batches"
+            href="/profile"
             role="menuitem"
             onClick={() => close(false)}
             className={menuItem}
           >
-            <Icon name="clipboard" />
-            <span>{t("account.records")}</span>
+            <Icon name="user" />
+            <span>{t("account.editProfile")}</span>
           </Link>
           <div role="separator" className={divider} />
           <button

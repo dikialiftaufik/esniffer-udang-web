@@ -18,6 +18,7 @@ import { seriesExtent, xTicks, yAxis, type XTick } from "../../client/chart-view
 import type { SeriesKey } from "../../client/series";
 import type { SensorChartData } from "../../hooks/useSensorChart";
 import { ChartFetchError, ChartLoading, ChartNoticeView } from "../ChartStateViews";
+import ChartGapsInfo from "./ChartGapsInfo";
 import SensorTooltip from "./SensorTooltip";
 
 export interface SensorChartProps {
@@ -279,9 +280,9 @@ export default function SensorChart({
           />
           {t("chart.marks")}
         </span>
-        {/* Catatan cara membaca grafik di baris legenda (satu tempat untuk
-            "kunci" grafik), bukan baris kedua di bawah sumbu. */}
-        <span className="ml-auto max-[760px]:ml-0">{t("chart.gapsNote")}</span>
+        {/* Cara membaca grafik di ujung baris legenda (satu tempat untuk
+            "kunci" grafik), diringkas menjadi satu ikon info. */}
+        <ChartGapsInfo />
       </div>
       <div ref={attachBody} className="h-[clamp(240px,round(down,calc(100dvh-680px),8px),416px)] w-full min-w-0 max-[760px]:h-[300px]">
         {body}

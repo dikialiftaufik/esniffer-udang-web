@@ -170,11 +170,14 @@ export function dateTimeText(ms: number, locale: "id" | "en"): string {
     month: "short",
     year: "numeric",
   }).format(ms);
+  return `${date} ${clockText(ms, locale)}`;
+}
+
+/** Jam:menit WIB: "13:05" (id, 24 jam) atau "1:05 PM" (en). */
+export function clockText(ms: number, locale: "id" | "en"): string {
   const p = wibParts(ms);
   const minute = String(p.minute).padStart(2, "0");
-  const time =
-    locale === "id"
-      ? `${String(p.hour).padStart(2, "0")}:${minute}`
-      : `${p.hour % 12 === 0 ? 12 : p.hour % 12}:${minute} ${p.hour < 12 ? "AM" : "PM"}`;
-  return `${date} ${time}`;
+  return locale === "id"
+    ? `${String(p.hour).padStart(2, "0")}:${minute}`
+    : `${p.hour % 12 === 0 ? 12 : p.hour % 12}:${minute} ${p.hour < 12 ? "AM" : "PM"}`;
 }

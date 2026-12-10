@@ -617,7 +617,7 @@ Aset SVG bawaan template Next.js (`next.svg`, `vercel.svg`, `globe.svg`, `file.s
 
 **Sumber:** `src/components/shell/AppHeader.tsx`.
 
-Header berisi brand, navigasi chamber, tombol tambah chamber untuk ADMIN, lonceng notifikasi, serta menu akun. Navigasi disembunyikan pada `/login`. Tautan “Pencatatan” berada dalam menu akun; aplikasi belum menggunakan sidebar.
+Header berisi brand, navigasi chamber, tombol tambah chamber untuk ADMIN, lonceng notifikasi, serta menu akun. Navigasi disembunyikan pada `/login`. Menu akun berisi Edit profil (`/profile`, halaman kosong sampai tahap berikutnya) dan Keluar; Pencatatan dan tambah chamber ada di navbar; aplikasi belum menggunakan sidebar.
 
 | State               | Perlakuan visual/interaksi                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------- |
@@ -666,7 +666,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 **Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,DateRangePicker,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
 
-- **Kepala (`PanelHeader`)**: judul `{sensor} · {gas}`, dua kelompok kontrol — status (chip jam server `HH:mm:ss WIB` + tanggal, chip koneksi) dan tampilan (segmen Terkini/Riwayat, segmen Grafik/Tabel, pemilih rentang). Tata letak memakai container query pada lebar panel:
+- **Kepala (`PanelHeader`)**: judul `{sensor} · {gas}` (`text-xl font-bold`); di bawahnya, khusus mode Terkini, baris rentang data (`liveSpan` di `panel-view.ts`) sebagai metadata judul: ikon kalender 16 px + `text-sm font-normal` warna `--mu`, jarak 4 px dari judul, mis. "Selasa, 8 Des 2026 · 12:41–13:41 WIB" (melewati tengah malam: hari + jam di tiap ujung). Riwayat tidak menampilkannya karena rentang sudah tertulis di pemilih tanggal. Lalu dua kelompok kontrol — status (chip jam server `HH:mm:ss WIB` + tanggal, chip koneksi) dan tampilan (segmen Terkini/Riwayat, segmen Grafik/Tabel, pemilih rentang). Tata letak memakai container query pada lebar panel:
   - < 640 px: judul boleh dua baris; chip status berderet; Terkini/Riwayat | Grafik/Tabel dalam grid 2 kolom selebar panel; pemilih rentang selebar penuh. Ikon segmen disembunyikan < 400 px (titik Terkini tetap).
   - 640–1359 px: judul di atas, status dan kontrol berderet di bawahnya.
   - ≥ 1360 px: satu baris; judul dipotong "…" (teks penuh di `title`).
@@ -674,7 +674,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 - **Banner** (`panel-banners.ts`): hanya server bermasalah (degraded), pesan ingest ditolak, dan kegagalan DHT.
 - **Riwayat** (`HistoryBar`): banner Info teal (`--info*`, bukan kuning Warning agar tidak mirip kartu Suhu); pemilih rentang tanggal + jam (§11.4.3), Sebelumnya/Berikutnya menggeser satu rentang, "Kembali ke terkini". State URL: `range`, `sensor`, `view`, `mode`, `start`, `end` (rentang khusus; `end` hanya sah bila > `start`; mengganti `range` atau kembali ke terkini menghapus `end`).
 - **Tile** (`StatTiles`): Terakhir, Terendah, Tertinggi (keterangan waktu "Rabu, 7 Okt 2026 13:14:30 WIB"), Rata-rata ("Dari N titik data"), Perubahan (%, "Dibanding awal rentang"); keterangan boleh dua baris, tidak dipotong.
-- **Grafik**: legenda dan catatan celah satu baris di atas kanvas; tinggi kanvas `clamp(240px, round(down, 100dvh − 680px, 8px), 416px)` agar grafik + sumbu waktu muat satu layar 1920 × 1080, 300 px di ponsel.
+- **Grafik**: legenda satu baris di atas kanvas, ditutup ikon info (`ChartGapsInfo`, toggletip: tombol ikon 40 px tanpa teks dengan `aria-label`/`title`, klik membuka catatan "—"/garis terputus/titik tunggal, Esc atau klik di luar menutup); tinggi kanvas `clamp(240px, round(down, 100dvh − 680px, 8px), 416px)` agar grafik + sumbu waktu muat satu layar 1920 × 1080, 300 px di ponsel.
 - Teks yang bergantung pada jam baru ditulis setelah hidrasi (`useHydrated`).
 
 ### 11.4.1 Navbar dashboard v2
@@ -888,7 +888,7 @@ Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tid
 
 Status **Live** menunjukkan jendela waktu grafik yang mengikuti waktu berjalan. Status **Riwayat** menunjukkan jendela historis yang disematkan. Live tidak menjamin perangkat sedang ONLINE; status koneksi perangkat disajikan pada badge yang berbeda.
 
-Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan data terakhir”. Jika fetch gagal, UI menampilkan pesan dan aksi coba lagi. Keterangan di bawah grafik menjelaskan bahwa `--` berarti tidak ada data, garis terputus berarti tidak ada kiriman alat, dan titik tunggal berarti alat hanya mengirim satu pembacaan di sekitar waktu itu.
+Jika rentang kosong tetapi ada pembacaan terdahulu, UI menawarkan “Tampilkan data terakhir”. Jika fetch gagal, UI menampilkan pesan dan aksi coba lagi. Ikon info di ujung legenda grafik menjelaskan bahwa `--` berarti tidak ada data, garis terputus berarti tidak ada kiriman alat, dan titik tunggal berarti alat hanya mengirim satu pembacaan di sekitar waktu itu.
 
 Bila alat mengirim baris tetapi seluruh sensor melaporkan error, grafik diganti pesan state (“semua sensor melaporkan error (tanpa nilai)”) — bukan kanvas kosong tanpa penjelasan. Legenda menandai seri yang tidak punya nilai pada rentang itu.
 
@@ -987,7 +987,7 @@ Hasil keberhasilan mutasi, seluruh error, dan notifikasi otomatis tidak dipicu s
 
 ### 15.2 Alur pencatatan
 
-1. Buka menu akun → Pencatatan.
+1. Buka Kelompok di navbar (ponsel: menu hamburger).
 2. Pilih batch atau buat batch baru bila peran mengizinkan.
 3. Isi pengadaan, kondisi/dokumentasi, lalu pengelompokan.
 4. Tinjau data batch, foto, grup penyimpanan, dan timepoint.
@@ -1223,6 +1223,9 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [sensor-cards.ts](../src/features/chambers/client/sensor-cards.ts)                                    | `CARD_ORDER`, metadata dan badge sensor              |
 | [controls.ts](../src/features/chambers/components/dashboard/controls.ts)                              | Kelas kontrol bersama dashboard v2 (§11.4.4)         |
 | [PanelHeader.tsx](../src/features/chambers/components/dashboard/PanelHeader.tsx)                      | Kepala panel, container query                        |
+| [panel-view.ts](../src/features/chambers/client/panel-view.ts)                                        | Rentang Terkini (`liveSpan`), chip koneksi           |
+| [ChartGapsInfo.tsx](../src/features/chambers/components/dashboard/ChartGapsInfo.tsx)                  | Ikon info cara membaca grafik                        |
+| [ProfilePage.tsx](../src/features/auth/pages/ProfilePage.tsx)                                         | Halaman Edit profil (sementara kosong)               |
 | [DateRangePicker.tsx](../src/features/chambers/components/dashboard/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
 | [date-range.ts](../src/features/chambers/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
 | [BatchContextStrip.tsx](../src/features/chambers/components/dashboard/BatchContextStrip.tsx)          | Strip konteks batch / tidak ada pengujian            |
@@ -1254,3 +1257,4 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.4   | 10 Desember 2026 | Banner mode riwayat memakai token Info teal `--info*` (bukan Warning kuning yang mirip kartu Suhu), aksi "Kembali ke live" jadi `BUTTON_ACTION`; palet sensor baru: MQ-4 slate, MQ-136 magenta-ungu, Suhu oranye, MQ-137 gelap `#009e73` (§4.3, §5.5, §11.4) |
 | 1.5   | 10 Desember 2026 | Label bahasa Indonesia: Live → Terkini, Online → Terhubung, Offline → Terputus (chip koneksi, segmen mode, "Kembali ke terkini"); bahasa Inggris tidak berubah (§11.4, §13.4, §18.1) |
 | 1.6   | 10 Desember 2026 | Tema gelap "grafit": latar netral menggantikan navy, tangga kecerahan surface, teks tidak putih murni, tooltip gelap terangkat, kartu sensor rona 8% (`color-mix`), token baru `--ctl` untuk border kontrol (§4.3, §5.5, §11.4.4). Tema terang tidak berubah. Diperiksa di browser pada 375, 768, 1280, 1536 px |
+| 1.7   | 10 Desember 2026 | Mode Terkini menulis rentang data (hari, tanggal, jam WIB) di bawah judul panel sebagai metadata; catatan cara membaca grafik diringkas jadi ikon info di legenda; menu akun hanya Edit profil (`/profile`) dan Keluar (§11.4, §11.4.1). Diperiksa di browser pada 375, 768, 1280, 1536 px |

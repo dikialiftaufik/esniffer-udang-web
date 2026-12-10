@@ -7,7 +7,7 @@ import type { RangeSummary } from "../../../../shared/telemetry/summary.ts";
 import { xTitle, yTitleKey } from "../../client/chart-view";
 import { canGoNext, historyStartFor, shiftStart } from "../../client/history-nav";
 import { panelBanners, type PanelBanner } from "../../client/panel-banners";
-import { connectionChip, windowParams, type ConnectionInfo } from "../../client/panel-view";
+import { connectionChip, liveSpan, windowParams, type ConnectionInfo } from "../../client/panel-view";
 import { rangeLabel } from "../../client/range-label";
 import type { TimeWindow } from "../../client/ranges";
 import { SENSOR_CARDS } from "../../client/sensor-cards";
@@ -71,6 +71,8 @@ export default function SensorPanel(props: SensorPanelProps) {
     ? t("picker.customHead")
     : t(isHistory ? "panel.rangeSpan" : "panel.rangeLast", { range: rangeText });
   const windowLine = `${rangeHead} · ${t("panel.window", windowParams(locale, fromMs, toMs))}`;
+  // Riwayat sudah menulis rentangnya di pemilih tanggal (HistoryBar).
+  const span = liveSpan(locale, fromMs, toMs);
 
   const { attachBody, ...chart } = useSensorChart({
     chamberId: props.chamberId,
@@ -128,6 +130,7 @@ export default function SensorPanel(props: SensorPanelProps) {
     <section aria-label={t("panel.label")} className={sectionClass}>
       <PanelHeader
         title={title}
+        span={isHistory ? null : t(span.key, span.params)}
         nowMs={props.nowMs}
         chip={{ tone: chip.tone, text: t(chip.key, chip.params) }}
         mode={dash.mode}
