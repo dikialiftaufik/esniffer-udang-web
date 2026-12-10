@@ -39,8 +39,7 @@
   "account.roleAdmin": "Admin",
   "account.roleViewer": "Viewer",
   "account.operator": "Operator: {name}",
-  "account.addRoom": "Tambah ruang deteksi",
-  "account.records": "Pencatatan",
+  "account.editProfile": "Edit profil",
   "account.signingOut": "Keluar…",
   "account.signOutFailed": "Logout gagal: terjadi kesalahan tidak terduga.",
   "account.signOut": "Keluar",
@@ -153,6 +152,7 @@
   "chart.marks": "Terendah, tertinggi, dan terakhir",
   "chart.hint": "Arahkan kursor ke grafik untuk melihat nilai tiap waktu",
   "chart.gapsNote": "“—” berarti tidak ada data. Garis terputus berarti alat tidak mengirim data; titik tunggal berarti hanya ada satu pembacaan di sekitar waktu itu.",
+  "chart.gapsInfo": "Cara membaca grafik",
   "chart.max": "Maks {value}",
   "chart.min": "Min {value}",
   "chart.latest": "Terakhir {value}",
@@ -199,6 +199,9 @@
   "chart.error": "Data grafik tidak dapat dimuat.",
   "chart.xTitleBucket": "Waktu (WIB, UTC+7) · rata-rata per {bucket} · {count} titik",
   "panel.window": "{from} – {to} WIB",
+  "panel.spanLabel": "Rentang waktu data",
+  "panel.spanDay": "{day} · {from}–{to} WIB",
+  "panel.spanDays": "{from} – {to} WIB",
   "panel.clock": "Jam server",
   "panel.clockTime": "{time} WIB",
   "panel.unknown": "Status perangkat tidak diketahui",
@@ -234,5 +237,7 @@
   "picker.errorTooLong": "Rentang paling panjang 1 tahun.",
   "picker.customShort": "rentang",
   "picker.customLong": "Rentang khusus",
-  "picker.customHead": "Rentang khusus"
+  "picker.customHead": "Rentang khusus",
+  "profile.title": "Edit profil",
+  "profile.soon": "Halaman ini sedang disiapkan dan akan tersedia pada tahap pengembangan berikutnya."
 }
