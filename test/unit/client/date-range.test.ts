@@ -14,7 +14,7 @@ import {
   presetRange,
   wibMs,
   wibParts,
-} from "../../../../../src/features/chambers/client/date-range.ts";
+} from "../../../src/client/date-range.ts";
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;

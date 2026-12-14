@@ -4,7 +4,7 @@
  * React. WIB = UTC+7 tanpa musim panas, jadi cukup geser 7 jam.
  */
 
-import type { MessageKey } from "../../../client/i18n/translate.ts";
+import type { MessageKey } from "./i18n/translate.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

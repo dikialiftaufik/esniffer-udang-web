@@ -6,7 +6,7 @@ import { Icon, type IconName } from "../../../../components/shell/dashboard/icon
 import type { ChipTone } from "../../client/panel-view";
 import type { RangeKey } from "../../client/ranges";
 import type { DashboardMode, DashboardView } from "../../hooks/useDashboardState";
-import { CHIP, CONTROL_ICON, SEGMENT_BUTTON, SEGMENT_GROUP } from "./controls";
+import { CHIP, CONTROL_ICON, SEGMENT_BUTTON, SEGMENT_GROUP } from "../../../../components/ui/controls";
 import RangeSelect from "./RangeSelect";
 
 export interface PanelHeaderProps {

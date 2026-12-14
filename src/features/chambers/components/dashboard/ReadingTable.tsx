@@ -14,8 +14,8 @@ import type { TimeWindow } from "../../client/ranges";
 import { SENSOR_CARDS } from "../../client/sensor-cards";
 import type { SeriesKey } from "../../client/series";
 import { useHistoryTable } from "../../hooks/useHistoryTable";
-import { BUTTON, BUTTON_ACTION, CONTROL_ICON, CONTROL_LABEL, SELECT } from "./controls";
-import TablePager from "./TablePager";
+import { BUTTON, BUTTON_ACTION, CONTROL_ICON, CONTROL_LABEL, SELECT } from "../../../../components/ui/controls";
+import TablePager from "../../../../components/ui/TablePager";
 
 /** Kolom Waktu tetap terlihat saat tabel digeser ke samping (ponsel). */
 const STICKY = "sticky left-0 z-[1] bg-[var(--nav)] shadow-[1px_0_0_var(--bd)]";

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
-import { BUTTON, CONTROL_ICON } from "./controls";
+import { BUTTON, CONTROL_ICON } from "../../../../components/ui/controls";
 
 export interface DashboardHeadProps {
   /** Nama tampil chamber (sudah diterjemahkan). */

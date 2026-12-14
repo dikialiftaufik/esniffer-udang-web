@@ -7,7 +7,7 @@ import type { SensorDisplay, SensorKey } from "../../client/sensor-display";
 import type { SeriesKey } from "../../client/series";
 import type { SensorCardsData } from "../../hooks/useSensorCards";
 import SensorCard from "./SensorCard";
-import { BUTTON } from "./controls";
+import { BUTTON } from "../../../../components/ui/controls";
 
 export interface SensorCardsProps {
   /**

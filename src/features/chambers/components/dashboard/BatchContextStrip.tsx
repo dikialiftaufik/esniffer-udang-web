@@ -5,7 +5,7 @@ import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { stripView, type StripGroup } from "../../client/batch-context";
 import type { ChamberContext } from "../../../../shared/telemetry/context.ts";
-import { BUTTON, CONTROL_ICON } from "./controls";
+import { BUTTON, CONTROL_ICON } from "../../../../components/ui/controls";
 
 export interface BatchContextStripProps {
   context: ChamberContext | null;

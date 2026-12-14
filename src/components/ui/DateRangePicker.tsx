@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useI18n } from "../../../../client/i18n/I18nProvider";
-import type { MessageKey } from "../../../../client/i18n/translate";
-import { Icon } from "../../../../components/shell/dashboard/icons";
-import { panel } from "../../../../components/shell/dashboard/styles";
-import { useMenu } from "../../../../components/shell/dashboard/useMenu";
+import { useI18n } from "../../client/i18n/I18nProvider";
+import type { MessageKey } from "../../client/i18n/translate";
+import { Icon } from "../shell/dashboard/icons";
+import { panel } from "../shell/dashboard/styles";
+import { useMenu } from "../shell/dashboard/useMenu";
 import {
   checkRange,
   dayKey,

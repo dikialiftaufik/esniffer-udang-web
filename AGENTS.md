@@ -17,11 +17,11 @@ Next.js di repo ini (v16) bisa berbeda dari data latih: periksa `node_modules/ne
 ## Aturan UI dashboard v2 (`/chamber/[chamberId]`)
 
 1. **Cari dulu, jangan buat baru.**
-   - Tombol, select, chip, segmen → `src/features/chambers/components/dashboard/controls.ts` (`BUTTON`, `BUTTON_PRIMARY`, `BUTTON_ACTION`, `BUTTON_ICON`, `SELECT`, `CHIP`, `SEGMENT_*`, `CONTROL_ICON`). Tambah variasi di belakang konstanta (`${BUTTON} w-full sm:w-auto`), jangan salin kelasnya.
+   - Tombol, select, chip, segmen → `src/components/ui/controls.ts` (`BUTTON`, `BUTTON_PRIMARY`, `BUTTON_ACTION`, `BUTTON_ICON`, `SELECT`, `CHIP`, `SEGMENT_*`, `CONTROL_ICON`). Tambah variasi di belakang konstanta (`${BUTTON} w-full sm:w-auto`), jangan salin kelasnya.
    - Tombol ikon/panel navbar → `src/components/shell/dashboard/styles.ts` (`iconButton`, `panel`, `panelSheet`).
    - Warna → token di `src/app/(dashboard)/theme.css` lewat `var(--…)`; warna sensor lewat kelas `.c-*` (`--c`, `--t`, `--tx2`, `--ic`). Tidak ada HEX atau warna Tailwind mentah di komponen.
    - Urutan sensor → `CARD_ORDER` di `src/features/chambers/client/sensor-cards.ts` (MQ-137, MQ-136, MQ-4, Suhu, Kelembapan). Kartu, kolom tabel, dan CSV mengikutinya.
-   - Format angka/waktu → `src/client/i18n/format.ts`; rentang tanggal WIB → `src/features/chambers/client/date-range.ts`; nama chamber → `src/client/i18n/chamber-name.ts`.
+   - Format angka/waktu → `src/client/i18n/format.ts`; rentang tanggal WIB → `src/client/date-range.ts`; nama chamber → `src/client/i18n/chamber-name.ts`.
 2. **Mobile-first.** Tulis kelas untuk 375 px dulu, lalu `md:` (768) dan `xl:` (1280). Jangan menambah breakpoint lain. Tata letak yang bergantung lebar komponen memakai container query (`@container` + `@min-[…]:`), bukan panjang teks. Halaman tidak boleh bergulir horizontal; tabel bergulir di dalam region-nya sendiri. Di bawah 768 px navigasi ada di menu hamburger (`MobileNav.tsx`).
 3. **Grid 8 pt.** Kontrol 40 px (`h-10`), target laci mobile 48 px, jarak 8/16/24 px (`gap-2`/`gap-4`/`gap-x-6`), radius 8/12/16 px (`rounded-lg`/`xl`/`2xl`), ikon 16/20 px. Teks 12–24 px dengan `leading-*` pasangannya (`text-sm leading-5`). Jangan menulis nilai ganjil atau arbitrary (`text-[13px]`, `min-h-11`, `rounded-[10px]`, `px-3.5`).
 4. **Data jujur.** Data kosong ditampilkan `—`, bukan `0`. Tidak boleh ada data dummy di UI. Status kesegaran (Segar / Dapat dikonsumsi / Busuk) hanya muncul saat ada sesi pengujian; tanpa sesi tidak ada badge dan strip konteks menulis "tidak ada pengujian". Live berarti jendela waktu berjalan, bukan perangkat ONLINE. Nilai gas adalah ADC mentah, bukan ppm.

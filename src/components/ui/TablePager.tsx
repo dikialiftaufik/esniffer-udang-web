@@ -1,9 +1,9 @@
 "use client";
 
-import { useI18n } from "../../../../client/i18n/I18nProvider";
-import { formatNumber } from "../../../../client/i18n/format";
-import { Icon } from "../../../../components/shell/dashboard/icons";
-import { pageCountOf, pageItems, rowRange } from "../../client/history-table";
+import { useI18n } from "../../client/i18n/I18nProvider";
+import { formatNumber } from "../../client/i18n/format";
+import { Icon } from "../shell/dashboard/icons";
+import { pageCountOf, pageItems, rowRange } from "../../client/table-paging";
 import { BUTTON, BUTTON_CURRENT, BUTTON_ICON, CONTROL_ICON } from "./controls";
 
 interface TablePagerProps {

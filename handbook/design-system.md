@@ -664,7 +664,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.4 Panel grafik dashboard v2
 
-**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,DateRangePicker,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
+**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
 
 - **Kepala (`PanelHeader`)**: judul `{sensor} · {gas}` (`text-xl font-bold`); di bawahnya, khusus mode Terkini, baris rentang data (`liveSpan` di `panel-view.ts`) sebagai metadata judul: ikon kalender 16 px + `text-sm font-normal` warna `--mu`, jarak 4 px dari judul, mis. "Selasa, 8 Des 2026 · 12:41–13:41 WIB" (melewati tengah malam: hari + jam di tiap ujung). Riwayat tidak menampilkannya karena rentang sudah tertulis di pemilih tanggal. Lalu dua kelompok kontrol — status (chip jam server `HH:mm:ss WIB` + tanggal, chip koneksi) dan tampilan (segmen Terkini/Riwayat, segmen Grafik/Tabel, pemilih rentang). Tata letak memakai container query pada lebar panel:
   - < 640 px: judul boleh dua baris; chip status berderet; Terkini/Riwayat | Grafik/Tabel dalam grid 2 kolom selebar panel; pemilih rentang selebar penuh. Ikon segmen disembunyikan < 400 px (titik Terkini tetap).
@@ -691,7 +691,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.4.3 Pemilih rentang tanggal (DateRangePicker)
 
-**Sumber:** `src/features/chambers/components/dashboard/DateRangePicker.tsx`, logika murni `src/features/chambers/client/date-range.ts` (diuji `test/unit/features/chambers/client/date-range.test.ts`).
+**Sumber:** `src/components/ui/DateRangePicker.tsx`, logika murni `src/client/date-range.ts` (diuji `test/unit/client/date-range.test.ts`).
 
 - Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), jam + menit awal/akhir, Batal/Terapkan. Rentang baru diterapkan hanya saat Terapkan.
 - Semua perhitungan dalam WIB (UTC+7 tetap). Jam 24 jam ("08", "13") untuk bahasa Indonesia; AM/PM hanya untuk bahasa Inggris.
@@ -700,7 +700,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.4.4 Kontrol bersama (controls.ts)
 
-**Sumber:** `src/features/chambers/components/dashboard/controls.ts`. Semua tombol, select, chip, dan segmen dashboard v2 memakai konstanta ini; komponen tidak menulis tinggi, radius, atau ukuran teks kontrol sendiri.
+**Sumber:** `src/components/ui/controls.ts`. Semua tombol, select, chip, dan segmen dashboard v2 memakai konstanta ini; komponen tidak menulis tinggi, radius, atau ukuran teks kontrol sendiri.
 
 | Konstanta | Pemakaian |
 | --- | --- |
@@ -763,7 +763,7 @@ Keberhasilan mengubah isi modal menjadi ringkasan pendaftaran/perangkat dengan w
 
 ### 11.8 Tabel data dashboard (ReadingTable)
 
-**Sumber:** `src/features/chambers/components/dashboard/{ReadingTable,TablePager}.tsx`, data `src/features/chambers/hooks/useHistoryTable.ts`.
+**Sumber:** `src/features/chambers/components/dashboard/ReadingTable.tsx`, `src/components/ui/TablePager.tsx`, data `src/features/chambers/hooks/useHistoryTable.ts`.
 
 Tampilan Tabel pada panel grafik: semua sensor per baris dengan urutan kolom sama dengan kartu (Waktu WIB, MQ-137, MQ-136, MQ-4, Suhu, Kelembapan — `SENSOR_COLUMNS` diturunkan dari `CARD_ORDER`), kolom sensor terpilih disorot warna sensornya, header 40 px dapat diurutkan (`aria-sort`), 10/25/50/100 baris per halaman (bawaan 25), Refresh (`BUTTON`), dan Unduh CSV (`BUTTON_ACTION`, selebar penuh di ponsel). Kolom "Kualitas waktu" sudah dihapus dari tampilan. Kolom Waktu menempel di kiri (`sticky left-0`) saat tabel digeser di ponsel.
 
@@ -1221,13 +1221,13 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [CreateChamberModal.tsx](../src/features/chambers/components/CreateChamberModal.tsx)                  | Portal, form perangkat, modal dan layar sukses       |
 | [SensorCard.tsx](../src/features/chambers/components/dashboard/SensorCard.tsx)                        | Kartu sensor v2, badge status, bar zona              |
 | [sensor-cards.ts](../src/features/chambers/client/sensor-cards.ts)                                    | `CARD_ORDER`, metadata dan badge sensor              |
-| [controls.ts](../src/features/chambers/components/dashboard/controls.ts)                              | Kelas kontrol bersama dashboard v2 (§11.4.4)         |
+| [controls.ts](../src/components/ui/controls.ts)                              | Kelas kontrol bersama dashboard v2 (§11.4.4)         |
 | [PanelHeader.tsx](../src/features/chambers/components/dashboard/PanelHeader.tsx)                      | Kepala panel, container query                        |
 | [panel-view.ts](../src/features/chambers/client/panel-view.ts)                                        | Rentang Terkini (`liveSpan`), chip koneksi           |
 | [ChartGapsInfo.tsx](../src/features/chambers/components/dashboard/ChartGapsInfo.tsx)                  | Ikon info cara membaca grafik                        |
 | [ProfilePage.tsx](../src/features/auth/pages/ProfilePage.tsx)                                         | Halaman Edit profil (sementara kosong)               |
-| [DateRangePicker.tsx](../src/features/chambers/components/dashboard/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
-| [date-range.ts](../src/features/chambers/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
+| [DateRangePicker.tsx](../src/components/ui/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
+| [date-range.ts](../src/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
 | [BatchContextStrip.tsx](../src/features/chambers/components/dashboard/BatchContextStrip.tsx)          | Strip konteks batch / tidak ada pengujian            |
 | [MobileNav.tsx](../src/components/shell/dashboard/MobileNav.tsx)                                      | Menu hamburger (laci `<dialog>`)                     |
 | [styles.ts](../src/components/shell/dashboard/styles.ts)                                              | `iconButton`, `panel`, `panelSheet` navbar           |

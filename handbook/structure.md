@@ -67,7 +67,7 @@ src/
 | Hook data satu fitur | `features/<fitur>/hooks/` |
 | Komponen generik (tombol, dialog, ikon) | `src/components/ui/` |
 | Header, navigasi, menu akun | `src/components/shell/` (dashboard v2: `src/components/shell/dashboard/`) |
-| Kelas tombol/select/chip/segmen dashboard v2 | `src/features/chambers/components/dashboard/controls.ts` ([design system §11.4.4](design-system.md#1144-kontrol-bersama-controlsts)) |
+| Kelas tombol/select/chip/segmen dashboard v2 | `src/components/ui/controls.ts` ([design system §11.4.4](design-system.md#1144-kontrol-bersama-controlsts)) |
 | Aturan tampilan dashboard murni (badge, urutan sensor, rentang tanggal) | `src/features/chambers/client/` + tes di `test/unit/features/chambers/client/` |
 | Utilitas browser lintas fitur | `src/client/` |
 | Helper HTTP (response, error, validasi, pagination) | `src/server/http/` |

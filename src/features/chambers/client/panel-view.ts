@@ -6,7 +6,7 @@
 import { formatClock, formatDateTime, formatDay } from "../../../client/i18n/format.ts";
 import type { Locale, MessageKey } from "../../../client/i18n/translate.ts";
 import { toWibParts } from "../../../shared/time/datetime.ts";
-import { clockText } from "./date-range.ts";
+import { clockText } from "../../../client/date-range.ts";
 import type { TimeWindow } from "./ranges.ts";
 
 export interface TextRef {
