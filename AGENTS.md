@@ -28,6 +28,7 @@ Next.js di repo ini (v16) bisa berbeda dari data latih: periksa `node_modules/ne
 5. **Dua bahasa.** Setiap teks lewat `t()`; kunci baru ditambahkan ke `src/client/i18n/id.json` **dan** `en.json`. Istilah: *chamber* (en) = *ruang deteksi* (id). Waktu ditulis WIB; 24 jam tanpa AM/PM untuk bahasa Indonesia.
 6. **Aksesibilitas.** Status selalu ikon/titik + teks. Tombol ikon memakai `aria-label` + `title`. Pilihan memakai `aria-pressed`/`aria-checked`. Dialog modal memakai `<dialog>` + `showModal()` atau pola `useMenu`. Animasi hanya `transform`/`opacity` dengan `motion-safe:`.
 7. **Logika di model murni.** Aturan tampilan (badge, urutan, rentang, format) ditaruh di `src/features/chambers/client/*.ts` dan diuji di `test/unit/features/chambers/client/`. Komponen hanya merangkai.
+8. **Tata letak halaman.** Setiap halaman v2 memakai lebar penuh shell (tanpa `max-w-*`/`mx-auto`), pembungkus `flex flex-col gap-3`, dan `PageHeader` (`src/components/shell/dashboard/PageHeader.tsx`): judul tepat di bawah logo, subjudul di baris bawahnya, satu aksi di kanan. Jangan menulis kepala halaman sendiri.
 
 ## Verifikasi sebelum selesai
 

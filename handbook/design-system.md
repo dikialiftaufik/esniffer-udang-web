@@ -694,7 +694,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 **Sumber:** `src/components/ui/DateRangePicker.tsx`, logika murni `src/client/date-range.ts` (diuji `test/unit/client/date-range.test.ts`).
 
-- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa pilihan jam, preset dihitung sebagai hari penuh ("7 hari terakhir" = 7 hari termasuk hari ini), tanpa batas 366 hari; pemicu menampilkan "Semua tanggal" bila kosong, dan "Hapus filter" menggantikan baris jam.
+- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa pilihan jam, preset dihitung sebagai hari penuh ("7 hari terakhir" = 7 hari termasuk hari ini), tanpa batas 366 hari; dua kolom "Tanggal mulai" dan "Tanggal selesai" (`DayRangeFields`) di atas kalender, pemicu menampilkan "Tanggal mulai – Tanggal selesai" bila kosong, panel dirata-kanankan mulai 768 px, dan "Hapus filter" menggantikan baris jam.
 - Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), jam + menit awal/akhir, Batal/Terapkan. Rentang baru diterapkan hanya saat Terapkan.
 - Semua perhitungan dalam WIB (UTC+7 tetap). Jam 24 jam ("08", "13") untuk bahasa Indonesia; AM/PM hanya untuk bahasa Inggris.
 - Validasi (`checkRange`): belum lengkap, awal di masa depan, akhir ≤ awal, > 366 hari; akhir di masa depan dipotong ke sekarang. Galat `role="alert"`.
@@ -718,7 +718,14 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 
 ### 11.4.5 Kepala halaman dan strip konteks batch
 
-**Sumber:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
+**Kepala halaman (semua halaman v2).** Sumber: `src/components/shell/dashboard/PageHeader.tsx`, dipakai `DashboardHead.tsx` (`/chamber/[chamberId]`) dan `BatchesPage.tsx` (`/batches`).
+
+- Konten memakai lebar penuh shell, sejajar dengan tepi navbar: tanpa `max-w-*` atau `mx-auto` pada halaman. Pembungkus halaman `flex flex-col gap-3`.
+- Judul `text-2xl` tepat di bawah logo; subjudul selalu di **baris bawahnya** (`gap-1`), tidak sebaris dengan judul.
+- Satu aksi di kanan, sejajar tengah dengan blok judul; di layar sempit turun ke baris berikutnya dan tidak dilebarkan penuh.
+- Halaman v2 baru memakai `PageHeader`, tidak menulis kepala sendiri.
+
+**Sumber dashboard:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
 
 - Kepala: "Dashboard" + subjudul `{Ruang Deteksi N}. Pilih kartu sensor …` + tombol "Semua ruang deteksi". Tombol hapus chamber tidak ada di dashboard.
 - Nama chamber dari database (`Chamber 1`) ditampilkan lewat `chamberDisplayName()`: "Ruang Deteksi 1" (id) / "Chamber 1" (en). Istilah: *chamber* (en) = *ruang deteksi* (id).
@@ -736,6 +743,7 @@ Subjudul kartu dan judul grafik DHT22: "DHT22 · Suhu udara" / "DHT22 · Kelemba
 
 **Sumber:** `src/features/batches/pages/BatchesPage.tsx`, `components/list/*`, state URL `client/batch-list.ts`, hook `hooks/useBatchList.ts`, server `batch/server/batch-list.ts`, kontrak `src/shared/dataset/batch-list.ts`.
 
+- Lebar penuh dan kepala halaman memakai `PageHeader` (§11.4.5).
 - Urutan halaman: judul + "Kelompok baru" (`BUTTON_ACTION`, ADMIN) → tab Semua/Aktif/Selesai dengan jumlah (`aria-pressed`) → pencarian nama lokasi (jeda 300 ms), filter tanggal pembelian (`DateRangePicker` `dateOnly`), baris per halaman (10/25/50) → tabel → `TablePager`.
 - Kolom: No., Nama lokasi, Tanggal pembelian, Pengujian suhu ruang, Pengujian suhu dingin, Status, Aksi. ID batch tidak ditampilkan. Semua kolom data dapat diurutkan (`aria-sort`); tanpa pilihan, aktif dulu lalu tanggal terbaru.
 - Progress: bar + persen. Target 9 tahap (suhu ruang) dan 7 tahap (suhu dingin); tahap tambahan memperbesar pembagi. Keterangan di bawah bar: "Tahap N berjalan" hanya saat ada sesi OPEN, selain itu "x dari y tahap", "Belum dimulai", atau "Tidak diuji" (tanpa bar).
@@ -1153,6 +1161,7 @@ Bagian ini adalah ringkasan yang wajib diikuti agen AI maupun manusia saat mengu
 7. **Aksesibilitas.** Tombol ikon ber-`aria-label`; pilihan memakai `aria-pressed`/`aria-checked`; dialog modal memakai `<dialog>` atau pola `useMenu`; hormati reduced motion.
 8. **Verifikasi.** Periksa di browser pada 375, 768, 1280, 1536 px (overflow, susunan semua sensor), lalu `npx tsc --noEmit`, `npm run lint`, `npm run test:unit`. Model murni di `client/` diberi tes di `test/unit/features/chambers/client/`.
 9. **Dokumentasi.** Pola bersama yang berubah dicatat di sini (§11, §21.2, §21.3).
+10. **Tata letak halaman.** Lebar penuh dan `PageHeader` (§11.4.5): subjudul di baris bawah judul, aksi di kanan.
 
 ## 20. Temuan dan rekomendasi standardisasi
 
@@ -1222,6 +1231,7 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/features/auth/components/LoginForm.tsx](../src/features/auth/components/LoginForm.tsx)           | Field, validasi, fokus, tombol teal                  |
 | [src/features/chambers/pages/ChamberPage.tsx](../src/features/chambers/pages/ChamberPage.tsx)         | Grid monitoring, badge status, pemetaan sensor       |
 | [src/features/batches/pages/BatchesPage.tsx](../src/features/batches/pages/BatchesPage.tsx)           | Daftar Kelompok: tab, toolbar, tabel, state kosong/galat |
+| [src/components/shell/dashboard/PageHeader.tsx](../src/components/shell/dashboard/PageHeader.tsx)     | Kepala halaman v2: judul, subjudul, aksi             |
 | [src/features/batches/components/list/](../src/features/batches/components/list/)                     | Tabel, sel progress, tab status, toolbar             |
 | [src/features/batches/batch/server/batch-list.ts](../src/features/batches/batch/server/batch-list.ts) | Aturan progress/status dan query daftar (SQL)        |
 | [src/features/batches/pages/NewBatchPage.tsx](../src/features/batches/pages/NewBatchPage.tsx)         | Wizard, konstanta gaya, validasi UI, draf, upload    |
@@ -1273,3 +1283,4 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.6   | 10 Desember 2026 | Tema gelap "grafit": latar netral menggantikan navy, tangga kecerahan surface, teks tidak putih murni, tooltip gelap terangkat, kartu sensor rona 8% (`color-mix`), token baru `--ctl` untuk border kontrol (§4.3, §5.5, §11.4.4). Tema terang tidak berubah. Diperiksa di browser pada 375, 768, 1280, 1536 px |
 | 1.7   | 10 Desember 2026 | Mode Terkini menulis rentang data (hari, tanggal, jam WIB) di bawah judul panel sebagai metadata; catatan cara membaca grafik diringkas jadi ikon info di legenda; menu akun hanya Edit profil (`/profile`) dan Keluar (§11.4, §11.4.1). Diperiksa di browser pada 375, 768, 1280, 1536 px |
 | 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
+| 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
