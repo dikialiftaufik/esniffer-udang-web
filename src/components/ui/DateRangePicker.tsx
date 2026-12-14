@@ -9,8 +9,10 @@ import { useMenu } from "../shell/dashboard/useMenu";
 import {
   checkRange,
   dayKey,
-  hourLabel,
+  dayRangeText,
+  isoDay,
   monthGrid,
+  parseIsoDay,
   presetRange,
   PRESETS,
   rangeButtonText,
@@ -20,15 +22,30 @@ import {
   type CalendarDay,
   type PresetKey,
 } from "../../client/date-range";
-import { BUTTON, BUTTON_ICON, BUTTON_PRIMARY, CONTROL_ICON, SELECT } from "./controls";
+import { BUTTON, BUTTON_ICON, BUTTON_PRIMARY, CONTROL_ICON } from "./controls";
+import TimeSelectRow from "./TimeSelectRow";
 
-export interface DateRangePickerProps {
+interface TimeRangeProps {
+  dateOnly?: false;
   fromMs: number;
   toMs: number;
   /** Jam server; hari sesudahnya tidak bisa dipilih. */
   nowMs: number;
   onApply: (fromMs: number, toMs: number) => void;
 }
+
+/** Rentang hari kalender tanpa jam (filter tanggal daftar Kelompok). */
+interface DateOnlyProps {
+  dateOnly: true;
+  /** `YYYY-MM-DD`; keduanya null = tanpa filter. */
+  from: string | null;
+  to: string | null;
+  nowMs: number;
+  onApply: (from: string, to: string) => void;
+  onClear: () => void;
+}
+
+export type DateRangePickerProps = TimeRangeProps | DateOnlyProps;
 
 interface Draft {
   start: CalendarDay | null;
@@ -54,8 +71,6 @@ function draftOf(fromMs: number, toMs: number, preset: PresetKey | null = null):
   };
 }
 
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 const NAV_BUTTON = BUTTON_ICON;
 
 /**
@@ -64,7 +79,21 @@ const NAV_BUTTON = BUTTON_ICON;
  * (24 jam dalam bahasa Indonesia, AM/PM dalam bahasa Inggris). Rentang baru
  * diterapkan lewat "Terapkan".
  */
-export default function DateRangePicker({ fromMs, toMs, nowMs, onApply }: DateRangePickerProps) {
+/** Draf dari nilai yang sedang tampil, beserta bulan yang dibuka di kalender. */
+function initialDraft(props: DateRangePickerProps): { draft: Draft; view: CalendarDay } {
+  if (!props.dateOnly) {
+    return { draft: draftOf(props.fromMs, props.toMs), view: wibParts(props.toMs) };
+  }
+  const start = parseIsoDay(props.from ?? props.to ?? "");
+  const end = parseIsoDay(props.to ?? props.from ?? "");
+  return {
+    draft: { start, end, startHour: 0, startMinute: 0, endHour: 0, endMinute: 0, preset: null },
+    view: end ?? wibParts(props.nowMs),
+  };
+}
+
+export default function DateRangePicker(props: DateRangePickerProps) {
+  const { nowMs } = props;
   const { t, locale } = useI18n();
   const { isOpen, toggle, close, rootRef, triggerRef, panelRef } = useMenu({
     closeOnTab: false,
@@ -73,10 +102,10 @@ export default function DateRangePicker({ fromMs, toMs, nowMs, onApply }: DateRa
   const weekStartsOn: 0 | 1 = locale === "id" ? 1 : 0;
   const titleId = useId();
   const errorId = useId();
-  const [draft, setDraft] = useState<Draft>(() => draftOf(fromMs, toMs));
+  const [draft, setDraft] = useState<Draft>(() => initialDraft(props).draft);
   const [view, setView] = useState(() => {
-    const p = wibParts(toMs);
-    return { year: p.year, month: p.month };
+    const { year, month } = initialDraft(props).view;
+    return { year, month };
   });
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
 
@@ -89,9 +118,9 @@ export default function DateRangePicker({ fromMs, toMs, nowMs, onApply }: DateRa
   // Saat dibuka, draf mulai dari rentang yang sedang tampil.
   const openOrClose = () => {
     if (!isOpen) {
-      setDraft(draftOf(fromMs, toMs));
-      const p = wibParts(toMs);
-      setView({ year: p.year, month: p.month });
+      const initial = initialDraft(props);
+      setDraft(initial.draft);
+      setView({ year: initial.view.year, month: initial.view.month });
       setErrorKey(null);
     }
     toggle();
@@ -144,52 +173,32 @@ export default function DateRangePicker({ fromMs, toMs, nowMs, onApply }: DateRa
   const apply = () => {
     if (!draft.start) return setErrorKey("picker.errorIncomplete");
     const end = draft.end ?? draft.start;
+    if (props.dateOnly) {
+      props.onApply(isoDay(draft.start), isoDay(end));
+      close(true);
+      return;
+    }
     const from = wibMs(draft.start.year, draft.start.month, draft.start.day, draft.startHour, draft.startMinute);
     const to = wibMs(end.year, end.month, end.day, draft.endHour, draft.endMinute);
     const result = checkRange(from, to, nowMs);
     if ("errorKey" in result) return setErrorKey(result.errorKey);
-    onApply(result.fromMs, result.toMs);
+    props.onApply(result.fromMs, result.toMs);
     close(true);
   };
 
   const startKey = draft.start ? dayKey(draft.start) : null;
   const endKey = draft.end ? dayKey(draft.end) : startKey;
 
-  const timeRow = (
-    label: string,
-    hour: number,
-    minute: number,
-    set: (hour: number, minute: number) => void,
-  ) => (
-    <fieldset className="m-0 flex items-center gap-2 border-0 p-0">
-      <legend className="float-left mr-1 w-14 text-sm font-semibold text-[var(--mu)]">{label}</legend>
-      <select
-        aria-label={`${label} · ${t("picker.hour")}`}
-        value={hour}
-        onChange={(e) => set(Number(e.target.value), minute)}
-        className={`${SELECT} v2-mono`}
-      >
-        {HOURS.map((h) => (
-          <option key={h} value={h}>
-            {hourLabel(h, locale)}
-          </option>
-        ))}
-      </select>
-      <span aria-hidden="true" className="font-bold text-[var(--mu)]">:</span>
-      <select
-        aria-label={`${label} · ${t("picker.minute")}`}
-        value={minute}
-        onChange={(e) => set(hour, Number(e.target.value))}
-        className={`${SELECT} v2-mono`}
-      >
-        {MINUTES.map((m) => (
-          <option key={m} value={m}>
-            {String(m).padStart(2, "0")}
-          </option>
-        ))}
-      </select>
-    </fieldset>
-  );
+  const shownStart = props.dateOnly ? parseIsoDay(props.from ?? props.to ?? "") : null;
+  const shownEnd = props.dateOnly ? parseIsoDay(props.to ?? props.from ?? "") : null;
+  const buttonText = !props.dateOnly
+    ? rangeButtonText(props.fromMs, props.toMs, locale)
+    : shownStart && shownEnd
+      ? dayRangeText(shownStart, shownEnd, locale)
+      : t("picker.allDates");
+  const buttonLabel = props.dateOnly
+    ? `${t("picker.dateLabel")}: ${buttonText}`
+    : `${t("picker.label")}: ${buttonText} WIB`;
 
   return (
     <div className="relative" ref={rootRef}>
@@ -199,12 +208,12 @@ export default function DateRangePicker({ fromMs, toMs, nowMs, onApply }: DateRa
         onClick={openOrClose}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={`${t("picker.label")}: ${rangeButtonText(fromMs, toMs, locale)} WIB`}
+        aria-label={buttonLabel}
         className={`${BUTTON} v2-mono max-sm:h-auto max-sm:min-h-10 max-sm:w-full max-sm:justify-start max-sm:whitespace-normal max-sm:py-2 max-sm:text-left`}
       >
         <Icon name="calendar" size={CONTROL_ICON} className="shrink-0" />
-        <span>{rangeButtonText(fromMs, toMs, locale)}</span>
-        <span className="text-[var(--mu)]">WIB</span>
+        <span>{buttonText}</span>
+        {!props.dateOnly && <span className="text-[var(--mu)]">WIB</span>}
       </button>
 
       {isOpen && (
@@ -296,14 +305,33 @@ export default function DateRangePicker({ fromMs, toMs, nowMs, onApply }: DateRa
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--bd)] px-4 py-3">
-            <div className="flex flex-col gap-2">
-              {timeRow(t("picker.start"), draft.startHour, draft.startMinute, (h, m) =>
-                setDraft((d) => ({ ...d, startHour: h, startMinute: m, preset: null })),
-              )}
-              {timeRow(t("picker.end"), draft.endHour, draft.endMinute, (h, m) =>
-                setDraft((d) => ({ ...d, endHour: h, endMinute: m, preset: null })),
-              )}
-            </div>
+            {props.dateOnly ? (
+              <button
+                type="button"
+                onClick={() => {
+                  props.onClear();
+                  close(true);
+                }}
+                className={`${BUTTON} max-sm:w-full`}
+              >
+                {t("picker.clear")}
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <TimeSelectRow
+                  label={t("picker.start")}
+                  hour={draft.startHour}
+                  minute={draft.startMinute}
+                  onChange={(h, m) => setDraft((d) => ({ ...d, startHour: h, startMinute: m, preset: null }))}
+                />
+                <TimeSelectRow
+                  label={t("picker.end")}
+                  hour={draft.endHour}
+                  minute={draft.endMinute}
+                  onChange={(h, m) => setDraft((d) => ({ ...d, endHour: h, endMinute: m, preset: null }))}
+                />
+              </div>
+            )}
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:self-end">
               <button
                 type="button"

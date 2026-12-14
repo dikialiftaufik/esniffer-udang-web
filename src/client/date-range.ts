@@ -181,3 +181,28 @@ export function clockText(ms: number, locale: "id" | "en"): string {
     ? `${String(p.hour).padStart(2, "0")}:${minute}`
     : `${p.hour % 12 === 0 ? 12 : p.hour % 12}:${minute} ${p.hour < 12 ? "AM" : "PM"}`;
 }
+
+/** `YYYY-MM-DD` dari hari kalender (dipakai filter tanggal di URL dan API). */
+export function isoDay(day: CalendarDay): string {
+  return new Date(Date.UTC(day.year, day.month, day.day)).toISOString().slice(0, 10);
+}
+
+/** Kebalikan `isoDay`; tanggal yang tidak ada (30 Februari) = null. */
+export function parseIsoDay(text: string): CalendarDay | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const day = { year: Number(match[1]), month: Number(match[2]) - 1, day: Number(match[3]) };
+  return isoDay(day) === text ? day : null;
+}
+
+/** "6 Nov 2026 – 20 Nov 2026", atau satu tanggal bila awal dan akhir sama. */
+export function dayRangeText(from: CalendarDay, to: CalendarDay, locale: "id" | "en"): string {
+  const format = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const text = (d: CalendarDay) => format.format(Date.UTC(d.year, d.month, d.day));
+  return sameDay(from, to) ? text(from) : `${text(from)} – ${text(to)}`;
+}
