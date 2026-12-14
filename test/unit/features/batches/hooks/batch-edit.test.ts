@@ -38,6 +38,7 @@ function setup() {
       "../../auth/client/AuthProvider": { useAuth: () => auth },
       "./useBatchCalibration.ts": { useBatchCalibration: () => ({}) },
       "./useBatchPhotos.ts": { useBatchPhotos: () => ({}) },
+      "./useEndTesting.ts": { useEndTesting: () => ({ open: false }) },
       "./useSessionModal.ts": { useSessionModal: () => ({}) },
     },
   );

@@ -11,6 +11,7 @@ import type {
 } from "../model/view-types.ts";
 import { useBatchCalibration } from "./useBatchCalibration.ts";
 import { useBatchPhotos } from "./useBatchPhotos.ts";
+import { useEndTesting } from "./useEndTesting.ts";
 import { useSessionModal } from "./useSessionModal.ts";
 
 export function useBatchDetail() {
@@ -180,6 +181,8 @@ export function useBatchDetail() {
     }
   };
 
+  const ending = useEndTesting({ batchId, callJson, notify, refresh });
+
   const startEdit = () => setEditOpen(true);
 
   const closeEdit = () => {
@@ -284,7 +287,7 @@ export function useBatchDetail() {
     };
   }, [user, apiFetch, batchId, refreshKey]);
 
-  canAutoRefreshRef.current = !sessionModal && !editOpen && !busy;
+  canAutoRefreshRef.current = !sessionModal && !editOpen && !busy && !ending.open;
 
   refreshRef.current = refresh;
 
@@ -387,5 +390,6 @@ export function useBatchDetail() {
     calibration,
     photos,
     sessions,
+    ending,
   };
 }
