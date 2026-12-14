@@ -64,14 +64,17 @@ export default function ListToolbar({
             />
           </span>
         </label>
-        <DateRangePicker
-          dateOnly
-          from={state.from}
-          to={state.to}
-          nowMs={nowMs}
-          onApply={(from, to) => onSet({ from, to })}
-          onClear={() => onSet({ from: null, to: null })}
-        />
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold leading-5 text-[var(--tx)]">{t("picker.dateLabel")}</span>
+          <DateRangePicker
+            dateOnly
+            from={state.from}
+            to={state.to}
+            nowMs={nowMs}
+            onApply={(from, to) => onSet({ from, to })}
+            onClear={() => onSet({ from: null, to: null })}
+          />
+        </div>
       </div>
       <label className={`${CONTROL_LABEL} flex items-center gap-2`}>
         {t("table.perPage")}

@@ -24,6 +24,7 @@ import {
 } from "../../client/date-range";
 import { BUTTON, BUTTON_ICON, BUTTON_PRIMARY, CONTROL_ICON } from "./controls";
 import TimeSelectRow from "./TimeSelectRow";
+import DayRangeFields, { type RangeField } from "./DayRangeFields";
 
 interface TimeRangeProps {
   dateOnly?: false;
@@ -108,6 +109,8 @@ export default function DateRangePicker(props: DateRangePickerProps) {
     return { year, month };
   });
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  // Mode tanggal: kolom (mulai/selesai) yang diisi klik kalender berikutnya.
+  const [field, setField] = useState<RangeField>("start");
 
   // Dialog: fokus pindah ke preset terpilih (atau tombol pertama) saat dibuka.
   useEffect(() => {
@@ -122,6 +125,7 @@ export default function DateRangePicker(props: DateRangePickerProps) {
       setDraft(initial.draft);
       setView({ year: initial.view.year, month: initial.view.month });
       setErrorKey(null);
+      setField("start");
     }
     toggle();
   };
@@ -154,6 +158,20 @@ export default function DateRangePicker(props: DateRangePickerProps) {
 
   const pickDay = (day: CalendarDay) => {
     setErrorKey(null);
+    if (props.dateOnly) {
+      setField(field === "start" ? "end" : "start");
+      setDraft((d) => {
+        if (field === "start") {
+          // Tanggal selesai dipertahankan selama masih sesudah tanggal mulai baru.
+          const end = d.end && dayKey(d.end) >= dayKey(day) ? d.end : null;
+          return { ...d, start: day, end, preset: null };
+        }
+        if (!d.start) return { ...d, start: day, end: day, preset: null };
+        if (dayKey(day) < dayKey(d.start)) return { ...d, start: day, end: d.start, preset: null };
+        return { ...d, end: day, preset: null };
+      });
+      return;
+    }
     setDraft((d) => {
       // Klik pertama (atau sesudah rentang lengkap) = tanggal awal baru.
       if (!d.start || d.end) return { ...d, start: day, end: null, preset: null };
@@ -195,7 +213,7 @@ export default function DateRangePicker(props: DateRangePickerProps) {
     ? rangeButtonText(props.fromMs, props.toMs, locale)
     : shownStart && shownEnd
       ? dayRangeText(shownStart, shownEnd, locale)
-      : t("picker.allDates");
+      : `${t("picker.startDate")} – ${t("picker.endDate")}`;
   const buttonLabel = props.dateOnly
     ? `${t("picker.dateLabel")}: ${buttonText}`
     : `${t("picker.label")}: ${buttonText} WIB`;
@@ -209,7 +227,7 @@ export default function DateRangePicker(props: DateRangePickerProps) {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={buttonLabel}
-        className={`${BUTTON} v2-mono max-sm:h-auto max-sm:min-h-10 max-sm:w-full max-sm:justify-start max-sm:whitespace-normal max-sm:py-2 max-sm:text-left`}
+        className={`${BUTTON} v2-mono ${props.dateOnly ? "md:w-80 md:justify-start" : ""} max-sm:h-auto max-sm:min-h-10 max-sm:w-full max-sm:justify-start max-sm:whitespace-normal max-sm:py-2 max-sm:text-left`}
       >
         <Icon name="calendar" size={CONTROL_ICON} className="shrink-0" />
         <span>{buttonText}</span>
@@ -221,10 +239,12 @@ export default function DateRangePicker(props: DateRangePickerProps) {
           ref={panelRef}
           role="dialog"
           aria-labelledby={titleId}
-          className={`${panel} left-0 top-12 flex w-[600px] flex-col overflow-hidden max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:top-auto max-sm:max-h-[calc(100dvh-16px)] max-sm:w-auto max-sm:overflow-y-auto`}
+          // Mode tanggal dipakai di kiri halaman: mulai md panel dirata-kanankan
+          // ke pemicu supaya tidak melewati tepi layar.
+          className={`${panel} ${props.dateOnly ? "md:left-auto md:right-0" : ""} left-0 top-12 flex w-[600px] flex-col overflow-hidden max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:top-auto max-sm:max-h-[calc(100dvh-16px)] max-sm:w-auto max-sm:overflow-y-auto`}
         >
           <h3 id={titleId} className="sr-only">
-            {t("picker.label")}
+            {t(props.dateOnly ? "picker.dateLabel" : "picker.label")}
           </h3>
           {/* Ponsel: preset menjadi deretan chip yang digeser ke samping di atas kalender. */}
           <div className="flex min-h-0 max-sm:flex-col">
@@ -244,6 +264,9 @@ export default function DateRangePicker(props: DateRangePickerProps) {
             </ul>
 
             <div className="flex flex-1 flex-col gap-2 p-3">
+              {props.dateOnly && (
+                <DayRangeFields start={draft.start} end={draft.end} active={field} onSelect={setField} />
+              )}
               <div className="flex items-center justify-between">
                 <button
                   type="button"

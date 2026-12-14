@@ -22,6 +22,7 @@ function mount(props: Record<string, unknown>) {
       },
       "../../client/date-range": dates,
       "./controls": { BUTTON: "", BUTTON_ICON: "", BUTTON_PRIMARY: "", CONTROL_ICON: 16, SELECT: "" },
+      "./DayRangeFields": { __esModule: true, default: function DayRangeFields() { return null; } },
       "./TimeSelectRow": { __esModule: true, default: function TimeSelectRow() { return null; } },
     },
   );
@@ -58,7 +59,7 @@ test("isoDay dan parseIsoDay saling membalik; tanggal mustahil ditolak", () => {
 test("mode tanggal: tanpa pilihan jam; satu hari = from sama dengan to", () => {
   const p = mount({ dateOnly: true, from: null, to: null });
   assert.equal(timeRows(p).length, 0);
-  assert.match(textOf(p.instance.current), /picker\.allDates/);
+  assert.match(textOf(p.instance.current), /picker\.startDate – picker\.endDate/);
   p.click(p.day("6 Desember 2026"));
   p.click(p.button("picker.apply"));
   assert.deepEqual(p.calls, [["apply", "2026-12-06", "2026-12-06"]]);
