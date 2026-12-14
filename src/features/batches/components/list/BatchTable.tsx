@@ -40,7 +40,8 @@ export default function BatchTable({ items, state, isAdmin, onSort }: BatchTable
       role="region"
       aria-label={t("batchList.tableLabel")}
       tabIndex={0}
-      className="overflow-x-auto rounded-2xl border border-[var(--bd)] bg-[var(--nav)]"
+      // `relative`: teks sr-only (absolute) ikut tergulung, tidak melebarkan halaman.
+      className="relative overflow-x-auto rounded-2xl border border-[var(--bd)] bg-[var(--nav)]"
     >
       <table className="w-full min-w-[960px] border-collapse text-sm leading-5">
         <caption className="sr-only">{t("batchList.tableLabel")}</caption>
