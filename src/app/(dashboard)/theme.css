@@ -26,6 +26,10 @@
   --inp: #f4f7fb;
   --navon: #ccfbf1;
   --navontx: #0f766e;
+  /* Pil status "Aktif" daftar Kelompok (biru). */
+  --actbg: #e0f2fe;
+  --actbd: #0369a1;
+  --acttx: #075985;
   --onbg: #d5ecdd;
   --onbd: #15803d;
   --ontx: #14532d;
@@ -90,6 +94,9 @@
   --inp: #101317;
   --navon: #12302c;
   --navontx: #5fd9c6;
+  --actbg: #0f2433;
+  --actbd: #38bdf8;
+  --acttx: #7dd3fc;
   --onbg: #102a1c;
   --onbd: #34c37a;
   --ontx: #8ee6b4;

@@ -105,7 +105,8 @@ export default function DashboardHeader() {
           />
           <Link
             href="/batches"
-            className="box-border inline-flex h-10 items-center rounded-lg border-b-2 border-transparent px-4 text-sm font-semibold text-[var(--lab)] no-underline hover:bg-[var(--hov)]"
+            aria-current={parts[1] === "batches" ? "page" : undefined}
+            className="box-border inline-flex h-10 items-center rounded-lg border-b-2 border-transparent px-4 text-sm font-semibold text-[var(--lab)] no-underline hover:bg-[var(--hov)] aria-[current=page]:border-[var(--navontx)] aria-[current=page]:bg-[var(--navon)] aria-[current=page]:text-[var(--navontx)]"
           >
             {t("nav.batch")}
           </Link>
