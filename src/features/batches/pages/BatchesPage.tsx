@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
+import PageHeader from "../../../components/shell/dashboard/PageHeader";
 import { BUTTON, BUTTON_ACTION, CONTROL_ICON } from "../../../components/ui/controls";
 import TablePager from "../../../components/ui/TablePager";
 import { useAuth } from "../../auth/client/AuthProvider";
@@ -79,19 +80,20 @@ export default function BatchesPage() {
     );
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="m-0 text-2xl font-bold leading-8 text-[var(--tx)]">{t("batchList.title")}</h1>
-          <p className="m-0 text-sm leading-5 text-[var(--mu)]">{t("batchList.subtitle")}</p>
-        </div>
-        {isAdmin && (
-          <Link href="/batches/new" className={`${BUTTON_ACTION} max-sm:w-full`}>
-            <Icon name="plus" size={CONTROL_ICON} />
-            {t("batchList.new")}
-          </Link>
-        )}
-      </div>
+    // Lebar penuh seperti dashboard chamber (handbook/design-system.md §11.4.5).
+    <div className="flex flex-col gap-3">
+      <PageHeader
+        title={t("batchList.title")}
+        subtitle={t("batchList.subtitle")}
+        action={
+          isAdmin && (
+            <Link href="/batches/new" className={BUTTON_ACTION}>
+              <Icon name="plus" size={CONTROL_ICON} />
+              {t("batchList.new")}
+            </Link>
+          )
+        }
+      />
       <StatusTabs status={state.status} counts={meta?.counts ?? null} onChange={(status) => set({ status })} />
       <ListToolbar state={state} onSet={set} />
       {body}
