@@ -7,10 +7,13 @@ import { resolveAttribution } from "../../../../server/auth/attribution.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import { buildBatchId, wibDateStamp } from "../../../../shared/dataset/dataset.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
+import { getBatchList } from "./batch-list.ts";
 import { deleteBatch, parseBatchIds, type BatchDeleteResult } from "../../server/batches.ts";
 
 export async function listBatches({ request }: ServiceEnv<Record<string, never>>): Promise<Response> {
   const url = new URL(request.url);
+  // `?page=` = daftar berhalaman untuk halaman Kelompok; tanpa itu perilaku lama.
+  if (url.searchParams.has("page")) return getBatchList(url.searchParams);
   const limit = parseLimit(url.searchParams.get("limit"), 50, 100);
   const lockedParam = url.searchParams.get("locked");
 

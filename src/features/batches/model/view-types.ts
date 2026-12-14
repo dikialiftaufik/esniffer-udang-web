@@ -27,6 +27,8 @@ export interface GroupItem {
   labWeightBeforeG: number | null;
   labWeightAfterG: number | null;
   sampleShrimpCount: number;
+  /** Waktu pengujian diakhiri; null = masih bisa ditambah tahap. */
+  endedAtUtc: string | null;
   /** Status kalibrasi dari server; null = belum pernah dimulai grup ini. */
   calibration: CalibrationWire | null;
   sessions: SessionItem[];

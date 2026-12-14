@@ -5,7 +5,7 @@ Dokumentasi antarmuka yang diimplementasikan pada web monitoring dan pencatatan 
 | Metadata               | Keterangan                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------- |
 | Versi dokumen          | 1.2 (dashboard chamber v2 mobile-first: §4.3–§4.4, §5.5, §8.5, §11.3–§11.4.6, §11.8, §13.4, §19.4) |
-| Tanggal analisis       | 30 Oktober 2026; dashboard v2 diperbarui 10 Desember 2026                       |
+| Tanggal analisis       | 30 Oktober 2026; dashboard v2 diperbarui 14 Desember 2026                       |
 | Basis kode             | Checkout lokal, commit `66ed478`                                                |
 | Status                 | Dokumentasi kondisi saat ini (_as implemented_)                                 |
 | Bahasa antarmuka utama | Bahasa Indonesia; beberapa istilah teknis berbahasa Inggris                     |
@@ -191,7 +191,7 @@ Nama seperti _surface utama_, _teks sekunder_, dan _aksi pencatatan_ di bagian b
 
 ### 4.3 Token dashboard v2
 
-Dashboard chamber (`/chamber/[chamberId]`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/`, `/batches`, dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
+Dashboard chamber (`/chamber/[chamberId]`) dan daftar Kelompok (`/batches`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/`, `/batches/new`, `/batches/[batchId]`, dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
 
 | Kelompok | Token | Pemakaian |
 | --- | --- | --- |
@@ -201,6 +201,7 @@ Dashboard chamber (`/chamber/[chamberId]`) memakai route group `src/app/(dashboa
 | Koneksi | `--onbg/--onbd/--ontx`, `--offbg/--offbd/--offtx` | Chip Terhubung/Terputus, titik Terkini aktif (hijau `--onbd`) |
 | Info | `--infobg/--infobd/--infotx` (terang `#ccfbf1`/`#0f766e`, gelap `#12302c`/`#2c7d72`/`#5fd9c6`) | Banner mode riwayat; aksi utamanya `BUTTON_ACTION` agar tidak menyatu dengan latar teal |
 | Peringatan dan bahaya | `--wbg/--wtx/--wbd`, `--danger/--dangerbg` | Banner server/ingest/DHT, galat, badge Sensor error; banner alat offline tetap `--off*` (merah) |
+| Status kelompok | `--actbg/--actbd/--acttx` (biru, "Aktif"); "Selesai" memakai `--on*` | Pil status daftar Kelompok (§11.5.1) |
 | Status kesegaran | `--fresh-*`, `--edible-*`, `--spoiled-*`, `--zone-*` | Badge dan bar tiga zona MQ-137 (§13.4) |
 | Sensor | `--c`, `--t`, `--tx2`, `--ic` per kelas `.c-mq137`, `.c-mq136`, `.c-mq4`, `.c-temp`, `.c-hum` | Garis grafik, latar kartu, teks satuan, ikon di atas warna sensor (§5.5) |
 
@@ -664,7 +665,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.4 Panel grafik dashboard v2
 
-**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,DateRangePicker,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
+**Sumber:** `src/features/chambers/components/dashboard/{SensorPanel,PanelHeader,HistoryBar,PanelBanners,StatTiles,SensorChart,SensorTooltip,RangeSelect}.tsx`, data `useSensorChart`, state URL `useDashboardState`.
 
 - **Kepala (`PanelHeader`)**: judul `{sensor} · {gas}` (`text-xl font-bold`); di bawahnya, khusus mode Terkini, baris rentang data (`liveSpan` di `panel-view.ts`) sebagai metadata judul: ikon kalender 16 px + `text-sm font-normal` warna `--mu`, jarak 4 px dari judul, mis. "Selasa, 8 Des 2026 · 12:41–13:41 WIB" (melewati tengah malam: hari + jam di tiap ujung). Riwayat tidak menampilkannya karena rentang sudah tertulis di pemilih tanggal. Lalu dua kelompok kontrol — status (chip jam server `HH:mm:ss WIB` + tanggal, chip koneksi) dan tampilan (segmen Terkini/Riwayat, segmen Grafik/Tabel, pemilih rentang). Tata letak memakai container query pada lebar panel:
   - < 640 px: judul boleh dua baris; chip status berderet; Terkini/Riwayat | Grafik/Tabel dalam grid 2 kolom selebar panel; pemilih rentang selebar penuh. Ikon segmen disembunyikan < 400 px (titik Terkini tetap).
@@ -691,8 +692,9 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.4.3 Pemilih rentang tanggal (DateRangePicker)
 
-**Sumber:** `src/features/chambers/components/dashboard/DateRangePicker.tsx`, logika murni `src/features/chambers/client/date-range.ts` (diuji `test/unit/features/chambers/client/date-range.test.ts`).
+**Sumber:** `src/components/ui/DateRangePicker.tsx`, logika murni `src/client/date-range.ts` (diuji `test/unit/client/date-range.test.ts`).
 
+- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa pilihan jam, preset dihitung sebagai hari penuh ("7 hari terakhir" = 7 hari termasuk hari ini), tanpa batas 366 hari; dua kolom "Tanggal mulai" dan "Tanggal selesai" (`DayRangeFields`) di atas kalender, pemicu menampilkan "Tanggal mulai – Tanggal selesai" bila kosong, panel dirata-kanankan mulai 768 px, dan "Hapus filter" menggantikan baris jam.
 - Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), jam + menit awal/akhir, Batal/Terapkan. Rentang baru diterapkan hanya saat Terapkan.
 - Semua perhitungan dalam WIB (UTC+7 tetap). Jam 24 jam ("08", "13") untuk bahasa Indonesia; AM/PM hanya untuk bahasa Inggris.
 - Validasi (`checkRange`): belum lengkap, awal di masa depan, akhir ≤ awal, > 366 hari; akhir di masa depan dipotong ke sekarang. Galat `role="alert"`.
@@ -700,7 +702,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 ### 11.4.4 Kontrol bersama (controls.ts)
 
-**Sumber:** `src/features/chambers/components/dashboard/controls.ts`. Semua tombol, select, chip, dan segmen dashboard v2 memakai konstanta ini; komponen tidak menulis tinggi, radius, atau ukuran teks kontrol sendiri.
+**Sumber:** `src/components/ui/controls.ts`. Semua tombol, select, chip, dan segmen dashboard v2 memakai konstanta ini; komponen tidak menulis tinggi, radius, atau ukuran teks kontrol sendiri.
 
 | Konstanta | Pemakaian |
 | --- | --- |
@@ -716,7 +718,14 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 
 ### 11.4.5 Kepala halaman dan strip konteks batch
 
-**Sumber:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
+**Kepala halaman (semua halaman v2).** Sumber: `src/components/shell/dashboard/PageHeader.tsx`, dipakai `DashboardHead.tsx` (`/chamber/[chamberId]`) dan `BatchesPage.tsx` (`/batches`).
+
+- Konten memakai lebar penuh shell, sejajar dengan tepi navbar: tanpa `max-w-*` atau `mx-auto` pada halaman. Pembungkus halaman `flex flex-col gap-3`.
+- Judul `text-2xl` tepat di bawah logo; subjudul selalu di **baris bawahnya** (`gap-1`), tidak sebaris dengan judul.
+- Satu aksi di kanan, sejajar tengah dengan blok judul; di layar sempit turun ke baris berikutnya dan tidak dilebarkan penuh.
+- Halaman v2 baru memakai `PageHeader`, tidak menulis kepala sendiri.
+
+**Sumber dashboard:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
 
 - Kepala: "Dashboard" + subjudul `{Ruang Deteksi N}. Pilih kartu sensor …` + tombol "Semua ruang deteksi". Tombol hapus chamber tidak ada di dashboard.
 - Nama chamber dari database (`Chamber 1`) ditampilkan lewat `chamberDisplayName()`: "Ruang Deteksi 1" (id) / "Chamber 1" (en). Istilah: *chamber* (en) = *ruang deteksi* (id).
@@ -726,12 +735,23 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 
 Subjudul kartu dan judul grafik DHT22: "DHT22 · Suhu udara" / "DHT22 · Kelembapan" dan "Suhu udara · DHT22" / "Kelembapan · DHT22" (tanpa kata "relatif"); judul sumbu Y kelembapan "Kelembapan (% RH)". Satuan tetap `% RH`.
 
-### 11.5 Kartu batch dan pasangan data
+### 11.5 Pasangan data detail batch
 
-- Kartu daftar batch: padding 20px, radius 16px, surface putih 10%, border putih 20%, hover putih 15%.
-- Isi utama: ID batch, badge “Terbuka”/“Terkunci”, tanggal, jumlah udang, dan berat.
-- Untuk ADMIN tersedia checkbox seleksi batch dan aksi hapus terpilih.
 - `DataPair` di halaman detail menggunakan elemen `dt`/`dd`: label 11px putih 55%, nilai 14px semibold putih, nilai kosong putih 30%.
+
+### 11.5.1 Daftar Kelompok (tabel v2)
+
+**Sumber:** `src/features/batches/pages/BatchesPage.tsx`, `components/list/*`, state URL `client/batch-list.ts`, hook `hooks/useBatchList.ts`, server `batch/server/batch-list.ts`, kontrak `src/shared/dataset/batch-list.ts`.
+
+- Lebar penuh dan kepala halaman memakai `PageHeader` (§11.4.5).
+- Urutan halaman: judul + "Kelompok baru" (`BUTTON_ACTION`, ADMIN) → tab Semua/Aktif/Selesai dengan jumlah (`aria-pressed`) → pencarian nama lokasi (jeda 300 ms), filter tanggal pembelian (`DateRangePicker` `dateOnly`), baris per halaman (10/25/50) → tabel → `TablePager`.
+- Kolom: No., Nama lokasi, Tanggal pembelian, Pengujian suhu ruang, Pengujian suhu dingin, Status, Aksi. ID batch tidak ditampilkan. Semua kolom data dapat diurutkan (`aria-sort`); tanpa pilihan, aktif dulu lalu tanggal terbaru.
+- Progress: bar + persen. Target 9 tahap (suhu ruang) dan 7 tahap (suhu dingin); tahap tambahan memperbesar pembagi. Keterangan di bawah bar: "Tahap N berjalan" hanya saat ada sesi OPEN, selain itu "x dari y tahap", "Belum dimulai", atau "Tidak diuji" (tanpa bar).
+- Selesai = kedua pengujian 100% atau diakhiri lewat "Akhiri pengujian" di detail (atau batch terkunci). Kunci batch bukan syarat.
+- Aksi: "Lanjutkan" (`BUTTON_PRIMARY`, ADMIN + aktif), selain itu "Lihat" (`BUTTON`); keduanya ke halaman detail lama.
+- Pencarian, filter, urutan, dan halaman ada di query URL, dan dihitung di server atas seluruh data.
+- State: memuat, kosong, tidak ada yang cocok + "Reset filter", galat + "Coba lagi". Data lama diredupkan selama halaman baru dimuat.
+- Tabel bergulir horizontal di dalam region-nya (lebar minimum 960 px).
 
 ### 11.6 ConfirmDialog
 
@@ -763,7 +783,7 @@ Keberhasilan mengubah isi modal menjadi ringkasan pendaftaran/perangkat dengan w
 
 ### 11.8 Tabel data dashboard (ReadingTable)
 
-**Sumber:** `src/features/chambers/components/dashboard/{ReadingTable,TablePager}.tsx`, data `src/features/chambers/hooks/useHistoryTable.ts`.
+**Sumber:** `src/features/chambers/components/dashboard/ReadingTable.tsx`, `src/components/ui/TablePager.tsx`, data `src/features/chambers/hooks/useHistoryTable.ts`.
 
 Tampilan Tabel pada panel grafik: semua sensor per baris dengan urutan kolom sama dengan kartu (Waktu WIB, MQ-137, MQ-136, MQ-4, Suhu, Kelembapan — `SENSOR_COLUMNS` diturunkan dari `CARD_ORDER`), kolom sensor terpilih disorot warna sensornya, header 40 px dapat diurutkan (`aria-sort`), 10/25/50/100 baris per halaman (bawaan 25), Refresh (`BUTTON`), dan Unduh CSV (`BUTTON_ACTION`, selebar penuh di ponsel). Kolom "Kualitas waktu" sudah dihapus dari tampilan. Kolom Waktu menempel di kiri (`sticky left-0`) saat tabel digeser di ponsel.
 
@@ -973,7 +993,7 @@ Hasil keberhasilan mutasi, seluruh error, dan notifikasi otomatis tidak dipicu s
 | `/`                    | Loading autentikasi → login bila belum masuk; pengguna terautentikasi diarahkan ke chamber aktif pertama; empty/error state bila chamber tidak tersedia |
 | `/login`               | Logo, judul “Masuk”, email, kata sandi/toggle, “Ingat saya”, petunjuk “Lupa kata sandi?”, error autentikasi, tombol penuh, footer; video dekoratif di desktop |
 | `/chamber/[chamberId]` | Status chamber → banner kondisi → metrik/grafik/ekspor → empat kartu sensor → footer                                                                    |
-| `/batches`             | Heading dan aksi → section menurut sumber/pasar → kartu batch → seleksi/hapus untuk ADMIN                                                               |
+| `/batches`             | Heading + "Kelompok baru" → tab status → pencarian, tanggal pembelian, per halaman → tabel → paginasi (§11.5.1)                                        |
 | `/batches/new`         | Heading/progres → banner draf bila ada → tab tiga langkah → form aktif → action bar sticky                                                              |
 | `/batches/[batchId]`   | Heading/status/aksi → data pencatatan/edit → foto → kartu grup → tabel riwayat sesi → aksi sesi dan dialog terkait                                      |
 
@@ -1141,6 +1161,7 @@ Bagian ini adalah ringkasan yang wajib diikuti agen AI maupun manusia saat mengu
 7. **Aksesibilitas.** Tombol ikon ber-`aria-label`; pilihan memakai `aria-pressed`/`aria-checked`; dialog modal memakai `<dialog>` atau pola `useMenu`; hormati reduced motion.
 8. **Verifikasi.** Periksa di browser pada 375, 768, 1280, 1536 px (overflow, susunan semua sensor), lalu `npx tsc --noEmit`, `npm run lint`, `npm run test:unit`. Model murni di `client/` diberi tes di `test/unit/features/chambers/client/`.
 9. **Dokumentasi.** Pola bersama yang berubah dicatat di sini (§11, §21.2, §21.3).
+10. **Tata letak halaman.** Lebar penuh dan `PageHeader` (§11.4.5): subjudul di baris bawah judul, aksi di kanan.
 
 ## 20. Temuan dan rekomendasi standardisasi
 
@@ -1209,7 +1230,10 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/features/auth/pages/LoginPage.tsx](../src/features/auth/pages/LoginPage.tsx)                     | Login: bingkai, lapisan video, breakpoint            |
 | [src/features/auth/components/LoginForm.tsx](../src/features/auth/components/LoginForm.tsx)           | Field, validasi, fokus, tombol teal                  |
 | [src/features/chambers/pages/ChamberPage.tsx](../src/features/chambers/pages/ChamberPage.tsx)         | Grid monitoring, badge status, pemetaan sensor       |
-| [src/features/batches/pages/BatchesPage.tsx](../src/features/batches/pages/BatchesPage.tsx)           | Daftar batch, pengelompokan, kartu, seleksi          |
+| [src/features/batches/pages/BatchesPage.tsx](../src/features/batches/pages/BatchesPage.tsx)           | Daftar Kelompok: tab, toolbar, tabel, state kosong/galat |
+| [src/components/shell/dashboard/PageHeader.tsx](../src/components/shell/dashboard/PageHeader.tsx)     | Kepala halaman v2: judul, subjudul, aksi             |
+| [src/features/batches/components/list/](../src/features/batches/components/list/)                     | Tabel, sel progress, tab status, toolbar             |
+| [src/features/batches/batch/server/batch-list.ts](../src/features/batches/batch/server/batch-list.ts) | Aturan progress/status dan query daftar (SQL)        |
 | [src/features/batches/pages/NewBatchPage.tsx](../src/features/batches/pages/NewBatchPage.tsx)         | Wizard, konstanta gaya, validasi UI, draf, upload    |
 | [src/features/batches/pages/BatchDetailPage.tsx](../src/features/batches/pages/BatchDetailPage.tsx)   | DataPair, form edit, tabel sesi, foto, dialog        |
 | [Header.tsx](../src/components/shell/AppHeader.tsx)                                                     | Brand, navigasi, menu akun dan peran                 |
@@ -1221,13 +1245,13 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [CreateChamberModal.tsx](../src/features/chambers/components/CreateChamberModal.tsx)                  | Portal, form perangkat, modal dan layar sukses       |
 | [SensorCard.tsx](../src/features/chambers/components/dashboard/SensorCard.tsx)                        | Kartu sensor v2, badge status, bar zona              |
 | [sensor-cards.ts](../src/features/chambers/client/sensor-cards.ts)                                    | `CARD_ORDER`, metadata dan badge sensor              |
-| [controls.ts](../src/features/chambers/components/dashboard/controls.ts)                              | Kelas kontrol bersama dashboard v2 (§11.4.4)         |
+| [controls.ts](../src/components/ui/controls.ts)                              | Kelas kontrol bersama dashboard v2 (§11.4.4)         |
 | [PanelHeader.tsx](../src/features/chambers/components/dashboard/PanelHeader.tsx)                      | Kepala panel, container query                        |
 | [panel-view.ts](../src/features/chambers/client/panel-view.ts)                                        | Rentang Terkini (`liveSpan`), chip koneksi           |
 | [ChartGapsInfo.tsx](../src/features/chambers/components/dashboard/ChartGapsInfo.tsx)                  | Ikon info cara membaca grafik                        |
 | [ProfilePage.tsx](../src/features/auth/pages/ProfilePage.tsx)                                         | Halaman Edit profil (sementara kosong)               |
-| [DateRangePicker.tsx](../src/features/chambers/components/dashboard/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
-| [date-range.ts](../src/features/chambers/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
+| [DateRangePicker.tsx](../src/components/ui/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
+| [date-range.ts](../src/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
 | [BatchContextStrip.tsx](../src/features/chambers/components/dashboard/BatchContextStrip.tsx)          | Strip konteks batch / tidak ada pengujian            |
 | [MobileNav.tsx](../src/components/shell/dashboard/MobileNav.tsx)                                      | Menu hamburger (laci `<dialog>`)                     |
 | [styles.ts](../src/components/shell/dashboard/styles.ts)                                              | `iconButton`, `panel`, `panelSheet` navbar           |
@@ -1258,3 +1282,5 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.5   | 10 Desember 2026 | Label bahasa Indonesia: Live → Terkini, Online → Terhubung, Offline → Terputus (chip koneksi, segmen mode, "Kembali ke terkini"); bahasa Inggris tidak berubah (§11.4, §13.4, §18.1) |
 | 1.6   | 10 Desember 2026 | Tema gelap "grafit": latar netral menggantikan navy, tangga kecerahan surface, teks tidak putih murni, tooltip gelap terangkat, kartu sensor rona 8% (`color-mix`), token baru `--ctl` untuk border kontrol (§4.3, §5.5, §11.4.4). Tema terang tidak berubah. Diperiksa di browser pada 375, 768, 1280, 1536 px |
 | 1.7   | 10 Desember 2026 | Mode Terkini menulis rentang data (hari, tanggal, jam WIB) di bawah judul panel sebagai metadata; catatan cara membaca grafik diringkas jadi ikon info di legenda; menu akun hanya Edit profil (`/profile`) dan Keluar (§11.4, §11.4.1). Diperiksa di browser pada 375, 768, 1280, 1536 px |
+| 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
+| 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |

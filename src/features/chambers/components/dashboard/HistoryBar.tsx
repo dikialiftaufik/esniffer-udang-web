@@ -2,8 +2,8 @@
 
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
-import DateRangePicker from "./DateRangePicker";
-import { BUTTON_ACTION, BUTTON_ON_TONE, CONTROL_ICON } from "./controls";
+import DateRangePicker from "../../../../components/ui/DateRangePicker";
+import { BUTTON_ACTION, BUTTON_ON_TONE, CONTROL_ICON } from "../../../../components/ui/controls";
 
 export interface HistoryBarProps {
   /** Jendela riwayat yang tampil (epoch ms). */

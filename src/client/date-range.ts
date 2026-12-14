@@ -4,7 +4,7 @@
  * React. WIB = UTC+7 tanpa musim panas, jadi cukup geser 7 jam.
  */
 
-import type { MessageKey } from "../../../client/i18n/translate.ts";
+import type { MessageKey } from "./i18n/translate.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -86,6 +86,8 @@ export function presetRange(
   key: PresetKey,
   nowMs: number,
   weekStartsOn: 0 | 1,
+  /** Rentang hari penuh (tanpa jam): "7 hari terakhir" = 7 hari termasuk hari ini. */
+  wholeDays = false,
 ): { fromMs: number; toMs: number } {
   const now = Math.floor(nowMs / MINUTE) * MINUTE;
   const p = wibParts(now);
@@ -101,9 +103,9 @@ export function presetRange(
       return { fromMs: today - back * DAY, toMs: now };
     }
     case "last7Days":
-      return { fromMs: now - 7 * DAY, toMs: now };
+      return { fromMs: wholeDays ? today - 6 * DAY : now - 7 * DAY, toMs: now };
     case "last28Days":
-      return { fromMs: now - 28 * DAY, toMs: now };
+      return { fromMs: wholeDays ? today - 27 * DAY : now - 28 * DAY, toMs: now };
     case "thisMonth":
       return { fromMs: wibMs(p.year, p.month, 1), toMs: now };
     case "lastMonth":
@@ -180,4 +182,29 @@ export function clockText(ms: number, locale: "id" | "en"): string {
   return locale === "id"
     ? `${String(p.hour).padStart(2, "0")}:${minute}`
     : `${p.hour % 12 === 0 ? 12 : p.hour % 12}:${minute} ${p.hour < 12 ? "AM" : "PM"}`;
+}
+
+/** `YYYY-MM-DD` dari hari kalender (dipakai filter tanggal di URL dan API). */
+export function isoDay(day: CalendarDay): string {
+  return new Date(Date.UTC(day.year, day.month, day.day)).toISOString().slice(0, 10);
+}
+
+/** Kebalikan `isoDay`; tanggal yang tidak ada (30 Februari) = null. */
+export function parseIsoDay(text: string): CalendarDay | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const day = { year: Number(match[1]), month: Number(match[2]) - 1, day: Number(match[3]) };
+  return isoDay(day) === text ? day : null;
+}
+
+/** "6 Nov 2026 – 20 Nov 2026", atau satu tanggal bila awal dan akhir sama. */
+export function dayRangeText(from: CalendarDay, to: CalendarDay, locale: "id" | "en"): string {
+  const format = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const text = (d: CalendarDay) => format.format(Date.UTC(d.year, d.month, d.day));
+  return sameDay(from, to) ? text(from) : `${text(from)} – ${text(to)}`;
 }

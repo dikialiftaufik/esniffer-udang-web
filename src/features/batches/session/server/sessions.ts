@@ -7,6 +7,7 @@ import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 import { backfillSessionReadings } from "../../server/backfill.ts";
 import { assertSessionWindow } from "../../server/session-window.ts";
+import { assertTestingOpen } from "../../server/ended.ts";
 import { resolveAttribution } from "../../../../server/auth/attribution.ts";
 
 const UUID_REGEX =
@@ -386,6 +387,9 @@ export async function reopenSession({ context }: ServiceEnv<{ sessionId: string 
 
   const reopened = await prisma.$transaction(async (tx) => {
     await lockEditableBatch(tx, session.batchId);
+    assertTestingOpen(
+      await tx.sampleGroup.findUniqueOrThrow({ where: { groupId: session.groupId } }),
+    );
     if (session.chamberId)
       await assertSessionWindow(tx, {
         chamberId: session.chamberId,

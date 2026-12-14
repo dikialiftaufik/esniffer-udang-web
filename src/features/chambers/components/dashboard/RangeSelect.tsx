@@ -6,7 +6,7 @@ import { optionCheck, optionItem, panel } from "../../../../components/shell/das
 import { useMenu } from "../../../../components/shell/dashboard/useMenu";
 import { rangeLabel } from "../../client/range-label";
 import { RANGE_GROUPS, type RangeKey } from "../../client/ranges";
-import { BUTTON, CONTROL_ICON } from "./controls";
+import { BUTTON, CONTROL_ICON } from "../../../../components/ui/controls";
 
 export interface RangeSelectProps {
   value: RangeKey;

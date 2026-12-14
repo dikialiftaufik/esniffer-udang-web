@@ -319,7 +319,7 @@ export default function BatchGroupsSection({
                       );
                       const runable = isAdmin && !locked && s.status === "open";
                       const reopnable =
-                        isAdmin && !locked && s.status === "incomplete";
+                        isAdmin && !locked && !g.endedAtUtc && s.status === "incomplete";
                       const editable = isAdmin && !locked;
                       return (
                         <tr
@@ -592,7 +592,10 @@ export default function BatchGroupsSection({
                 sesi pertama.
               </p>
             )}
-            {isAdmin && !locked && (
+            {g.endedAtUtc && (
+              <p className="text-xs font-mono text-amber-200">Pengujian sudah diakhiri.</p>
+            )}
+            {isAdmin && !locked && !g.endedAtUtc && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {(() => {
                   const nextSuggested = suggestNext(g);

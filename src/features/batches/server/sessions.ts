@@ -19,6 +19,7 @@ import { backfillSessionReadings } from "./backfill.ts";
 import { requireCompletedCalibration } from "./calibration.ts";
 import { serializeSession } from "./dataset.ts";
 import { lockEditableBatch } from "./groups.ts";
+import { assertTestingOpen } from "./ended.ts";
 import { assertSessionWindow } from "./session-window.ts";
 
 import type { Attribution } from "../../../server/auth/attribution.ts";
@@ -43,6 +44,8 @@ export async function createGroupSession(
       `Batch "${group.batchId}" sudah terkunci dan tidak bisa diubah`,
     );
   }
+
+  assertTestingOpen(group);
 
   const body = await loadBody();
   const timepointCode =
@@ -197,6 +200,10 @@ export async function createGroupSession(
   const suffix = group.storageCondition === "COLD" ? "SD" : "SR";
   const session = await prisma.$transaction(async (tx) => {
     await lockEditableBatch(tx, group.batchId);
+    // Dicek ulang di bawah kunci baris: "Akhiri pengujian" bisa datang bersamaan.
+    assertTestingOpen(
+      await tx.sampleGroup.findUniqueOrThrow({ where: { groupId: group.groupId } }),
+    );
     await assertSessionWindow(tx, {
       chamberId: chamberId!,
       startedAtUtc,

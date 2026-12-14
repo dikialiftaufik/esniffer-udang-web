@@ -83,3 +83,15 @@ export function formatShortDate(locale: Locale, ms: number): string {
   const part = wibParts(locale, ms, { day: "numeric", month: "short" });
   return `${part("day")} ${part("month")}`;
 }
+
+/** `6 November 2026` (nama bulan penuh), zona WIB. */
+export function formatLongDate(locale: Locale, ms: number): string {
+  const parts = new Intl.DateTimeFormat(INTL_LOCALE[locale], {
+    timeZone: WIB_TIME_ZONE,
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).formatToParts(ms);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("day")} ${part("month")} ${part("year")}`;
+}

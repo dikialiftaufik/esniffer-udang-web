@@ -230,6 +230,7 @@ type DbGroup = {
   labWeightAfterG: { toNumber(): number } | null;
   sampleShrimpCount: number;
   createdAt: Date;
+  endedAtUtc: Date | null;
 };
 
 export function serializeGroup(g: DbGroup) {
@@ -247,6 +248,7 @@ export function serializeGroup(g: DbGroup) {
     labWeightAfterG: dec(g.labWeightAfterG),
     sampleShrimpCount: g.sampleShrimpCount,
     createdAt: g.createdAt.toISOString(),
+    endedAtUtc: g.endedAtUtc?.toISOString() ?? null,
   };
 }
 

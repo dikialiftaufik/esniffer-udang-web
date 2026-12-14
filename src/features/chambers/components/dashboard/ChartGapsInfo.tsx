@@ -5,7 +5,7 @@ import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { panel } from "../../../../components/shell/dashboard/styles";
 import { useMenu } from "../../../../components/shell/dashboard/useMenu";
-import { BUTTON_ICON, CONTROL_ICON } from "./controls";
+import { BUTTON_ICON, CONTROL_ICON } from "../../../../components/ui/controls";
 
 /**
  * Toggletip "cara membaca grafik": hanya ikon "i" di ujung kanan baris legenda.

@@ -7,6 +7,7 @@ import SuccessNotice from "../../../components/ui/SuccessNotice";
 import BatchGroupsSection from "../components/BatchGroupsSection.tsx";
 import BatchPhotoSection from "../components/BatchPhotoSection.tsx";
 import BatchQualityPanel from "../components/BatchQualityPanel";
+import EndTestingDialog from "../components/EndTestingDialog";
 import {
   EM_DASH,
   btnAksi,
@@ -55,6 +56,7 @@ export default function BatchDetailPage() {
     calibration,
     photos,
     sessions,
+    ending,
   } = useBatchDetail();
 
   if (isLoading || !user) {
@@ -168,6 +170,11 @@ export default function BatchDetailPage() {
               Terbuka
             </span>
           )}
+          {isAdmin && !locked && batch.sampleGroups.some((g) => !g.endedAtUtc) && (
+            <button type="button" onClick={ending.show} disabled={busy} className={btnPrimary}>
+              Akhiri pengujian
+            </button>
+          )}
           {isAdmin && !locked && (
             <button
               onClick={() => void handleLock()}
@@ -179,6 +186,16 @@ export default function BatchDetailPage() {
           )}
         </div>
       </div>
+
+      {ending.open && (
+        <EndTestingDialog
+          groups={batch.sampleGroups}
+          busy={ending.busy}
+          error={ending.error}
+          onConfirm={(scope) => void ending.confirm(scope)}
+          onCancel={ending.cancel}
+        />
+      )}
 
       <ConfirmDialog
         open={photos.confirmPhoto !== null}
