@@ -86,6 +86,8 @@ export function presetRange(
   key: PresetKey,
   nowMs: number,
   weekStartsOn: 0 | 1,
+  /** Rentang hari penuh (tanpa jam): "7 hari terakhir" = 7 hari termasuk hari ini. */
+  wholeDays = false,
 ): { fromMs: number; toMs: number } {
   const now = Math.floor(nowMs / MINUTE) * MINUTE;
   const p = wibParts(now);
@@ -101,9 +103,9 @@ export function presetRange(
       return { fromMs: today - back * DAY, toMs: now };
     }
     case "last7Days":
-      return { fromMs: now - 7 * DAY, toMs: now };
+      return { fromMs: wholeDays ? today - 6 * DAY : now - 7 * DAY, toMs: now };
     case "last28Days":
-      return { fromMs: now - 28 * DAY, toMs: now };
+      return { fromMs: wholeDays ? today - 27 * DAY : now - 28 * DAY, toMs: now };
     case "thisMonth":
       return { fromMs: wibMs(p.year, p.month, 1), toMs: now };
     case "lastMonth":

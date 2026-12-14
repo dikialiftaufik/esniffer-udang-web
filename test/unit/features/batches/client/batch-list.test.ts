@@ -32,9 +32,13 @@ test("query API selalu memuat page dan pageSize", () => {
   assert.equal(apiQuery(DEFAULTS).toString(), "page=1&pageSize=10");
 });
 
-test("urutan: kolom sama dibalik; kolom baru naik, tanggal turun", () => {
+test("urutan: kolom sama dibalik; kolom baru naik, tanggal turun (dari bawaan: naik)", () => {
   assert.deepEqual(nextSort(DEFAULTS, "location"), { sort: "location", order: "asc", page: 1 });
-  assert.deepEqual(nextSort(DEFAULTS, "procuredAt"), { sort: "procuredAt", order: "desc", page: 1 });
+  // Tampilan bawaan sudah menunjukkan "tanggal ▼", jadi klik pertama harus membaliknya.
+  assert.deepEqual(nextSort(DEFAULTS, "procuredAt"), { sort: "procuredAt", order: "asc", page: 1 });
+  assert.deepEqual(nextSort({ ...DEFAULTS, sort: "location", order: "asc" }, "procuredAt"), {
+    sort: "procuredAt", order: "desc", page: 1,
+  });
   assert.deepEqual(nextSort({ ...DEFAULTS, sort: "location", order: "asc" }, "location"), {
     sort: "location", order: "desc", page: 1,
   });

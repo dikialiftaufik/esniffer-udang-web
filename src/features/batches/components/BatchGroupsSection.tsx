@@ -319,7 +319,7 @@ export default function BatchGroupsSection({
                       );
                       const runable = isAdmin && !locked && s.status === "open";
                       const reopnable =
-                        isAdmin && !locked && s.status === "incomplete";
+                        isAdmin && !locked && !g.endedAtUtc && s.status === "incomplete";
                       const editable = isAdmin && !locked;
                       return (
                         <tr

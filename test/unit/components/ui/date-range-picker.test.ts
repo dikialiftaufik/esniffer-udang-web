@@ -84,3 +84,12 @@ test("mode dashboard tetap punya dua pilihan jam dan WIB", () => {
   assert.equal(timeRows(p).length, 2);
   assert.match(textOf(p.instance.current), /WIB/);
 });
+
+test("mode tanggal: preset N hari terakhir mencakup tepat N hari termasuk hari ini", () => {
+  for (const [preset, from] of [["picker.last7Days", "2026-12-08"], ["picker.last28Days", "2026-11-17"]]) {
+    const p = mount({ dateOnly: true, from: null, to: null });
+    p.click(p.button(preset));
+    p.click(p.button("picker.apply"));
+    assert.deepEqual(p.calls, [["apply", from, "2026-12-14"]], preset);
+  }
+});

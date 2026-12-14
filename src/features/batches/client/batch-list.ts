@@ -74,9 +74,12 @@ export function apiQuery(state: ListState): URLSearchParams {
   ]);
 }
 
-/** Klik judul kolom: kolom sama dibalik; kolom baru naik, kecuali tanggal. */
+/**
+ * Klik judul kolom: kolom sama dibalik; kolom baru naik, kecuali tanggal.
+ * Tanpa `sort`, kolom tanggal sudah tampil "▼", jadi dari situ ia langsung dibalik.
+ */
 export function nextSort(state: ListState, column: ListSort): Pick<ListState, "sort" | "order" | "page"> {
-  const first = column === "procuredAt" ? "desc" : "asc";
+  const first = column === "procuredAt" && state.sort !== null ? "desc" : "asc";
   const order = state.sort === column ? (state.order === "asc" ? "desc" : "asc") : first;
   return { sort: column, order, page: 1 };
 }

@@ -163,7 +163,7 @@ export default function DateRangePicker(props: DateRangePickerProps) {
   };
 
   const pickPreset = (key: PresetKey) => {
-    const range = presetRange(key, nowMs, weekStartsOn);
+    const range = presetRange(key, nowMs, weekStartsOn, props.dateOnly === true);
     setDraft(draftOf(range.fromMs, range.toMs, key));
     const p = wibParts(range.toMs);
     setView({ year: p.year, month: p.month });

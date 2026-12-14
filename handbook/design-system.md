@@ -694,7 +694,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 **Sumber:** `src/components/ui/DateRangePicker.tsx`, logika murni `src/client/date-range.ts` (diuji `test/unit/client/date-range.test.ts`).
 
-- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa preset jam, tanpa batas 366 hari; pemicu menampilkan "Semua tanggal" bila kosong, dan "Hapus filter" menggantikan baris jam.
+- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa pilihan jam, preset dihitung sebagai hari penuh ("7 hari terakhir" = 7 hari termasuk hari ini), tanpa batas 366 hari; pemicu menampilkan "Semua tanggal" bila kosong, dan "Hapus filter" menggantikan baris jam.
 - Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), jam + menit awal/akhir, Batal/Terapkan. Rentang baru diterapkan hanya saat Terapkan.
 - Semua perhitungan dalam WIB (UTC+7 tetap). Jam 24 jam ("08", "13") untuk bahasa Indonesia; AM/PM hanya untuk bahasa Inggris.
 - Validasi (`checkRange`): belum lengkap, awal di masa depan, akhir ≤ awal, > 366 hari; akhir di masa depan dipotong ke sekarang. Galat `role="alert"`.

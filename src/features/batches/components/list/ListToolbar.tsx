@@ -22,18 +22,26 @@ export default function ListToolbar({
   const { t } = useI18n();
   const nowMs = useServerNow(60_000);
   const [text, setText] = useState(state.q);
-  // URL berubah dari luar (Back, reset filter) → isi kolom mengikuti. Spasi di
-  // ujung yang sedang diketik tidak ditimpa.
+  // URL berubah dari luar (Back, reset filter) → isi kolom mengikuti. Gema dari
+  // kata yang kita kirim sendiri diabaikan: pengguna mungkin sudah mengetik lagi
+  // sebelum URL selesai diperbarui.
+  const [sentQ, setSentQ] = useState(state.q);
   const [shownQ, setShownQ] = useState(state.q);
   if (shownQ !== state.q) {
     setShownQ(state.q);
-    if (text.trim() !== state.q) setText(state.q);
+    if (state.q !== sentQ) {
+      setSentQ(state.q);
+      setText(state.q);
+    }
   }
 
   useEffect(() => {
     const q = text.trim();
     if (q === state.q) return;
-    const timer = setTimeout(() => onSet({ q }), SEARCH_DELAY_MS);
+    const timer = setTimeout(() => {
+      setSentQ(q);
+      onSet({ q });
+    }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [text, state.q, onSet]);
 
