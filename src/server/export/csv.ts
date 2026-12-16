@@ -70,6 +70,15 @@ export function buildCsvRow(cells: unknown[]): string {
 }
 
 /**
+ * Lama pengiriman satu pembacaan (waktu diterima − waktu diukur) dalam milidetik.
+ * Kosong bila waktu ukur tidak diketahui; negatif dibiarkan karena menandakan
+ * jam alat dan server tidak sinkron.
+ */
+export function latencyMs(measuredAt: Date | null, receivedAt: Date): number | "" {
+  return measuredAt ? receivedAt.getTime() - measuredAt.getTime() : "";
+}
+
+/**
  * Penanda urutan byte UTF-8 di awal file. Excel Windows tidak mendeteksi
  * UTF-8 tanpa BOM sehingga simbol seperti ° tampil rusak (Â°); satu-satunya
  * cara yang didukung Excel agar CSV terbuka benar tanpa dialog impor.
