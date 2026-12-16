@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   apiQuery,
   nextSort,
+  placeKey,
   progressCaption,
   readListState,
   writeListState,
@@ -51,4 +52,13 @@ test("keterangan progress: lima keadaan", () => {
   assert.equal(progressCaption({ ...stage, done: 9, percent: 100, complete: true }), null);
   assert.deepEqual(progressCaption(stage), { kind: "notStarted" });
   assert.deepEqual(progressCaption({ ...stage, done: 4 }), { kind: "count", done: 4, total: 9 });
+});
+
+test("nama lokasi: diawali jenis sumber, kecuali sudah disebut", () => {
+  assert.equal(placeKey("market", "Ciroyom"), "batchList.place.market");
+  assert.equal(placeKey("supermarket", "Pasar Modern"), "batchList.place.supermarket");
+  assert.equal(placeKey("farm", "Indramayu"), "batchList.place.farm");
+  assert.equal(placeKey("market", "pasar testing"), null);
+  assert.equal(placeKey("market", "Pasarean"), "batchList.place.market");
+  assert.equal(placeKey("farm", "Tambak Lorok"), null);
 });

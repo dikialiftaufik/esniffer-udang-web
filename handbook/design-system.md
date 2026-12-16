@@ -582,7 +582,7 @@ Tidak semua kartu memakai seluruh resep tersebut. Kartu detail batch dan wizard 
 - Wordmark `E-Sniffer` berukuran 20px dan menjadi 24px pada `md`, bobot 900, tracking 0.1em.
 - Label `IoT Telemetry` berukuran 10px, uppercase, tersembunyi di bawah `sm`.
 - Halaman login memakai logo gambar `public/logo-esniffer.png` (lebar tampil 137px, `alt="E-Sniffer"`).
-- `src/app/favicon.ico` menyediakan favicon. `LOGO_PROMPT.md` bukan sumber logo yang dirender header.
+- Ikon aplikasi memakai konvensi berkas Next.js dari logo submark udang: `src/app/favicon.ico` (16/32/48px), `src/app/icon.png` (192px), dan `src/app/apple-icon.png` (180px, latar putih). Sumbernya `public/logo-esniffer-submark.png`. `LOGO_PROMPT.md` bukan sumber logo yang dirender header.
 
 Belum ada pedoman resmi clear space, ukuran minimum logo lintas media, atau varian logo terang/gelap yang terpisah.
 
@@ -745,7 +745,7 @@ Subjudul kartu dan judul grafik DHT22: "DHT22 · Suhu udara" / "DHT22 · Kelemba
 
 - Lebar penuh dan kepala halaman memakai `PageHeader` (§11.4.5).
 - Urutan halaman: judul + "Kelompok baru" (`BUTTON_ACTION`, ADMIN) → tab Semua/Aktif/Selesai dengan jumlah (`aria-pressed`) → pencarian nama lokasi (jeda 300 ms), filter tanggal pembelian (`DateRangePicker` `dateOnly`), baris per halaman (10/25/50) → tabel → `TablePager`.
-- Kolom: No., Nama lokasi, Tanggal pembelian, Pengujian suhu ruang, Pengujian suhu dingin, Status, Aksi. ID batch tidak ditampilkan. Semua kolom data dapat diurutkan (`aria-sort`); tanpa pilihan, aktif dulu lalu tanggal terbaru.
+- Kolom: No., Nama lokasi, Tanggal pembelian, Pengujian suhu ruang, Pengujian suhu dingin, Status, Aksi. ID batch tidak ditampilkan. Nama lokasi = jenis sumber + lokasi pembelian ("Pasar Ciroyom"; `placeKey`), tanpa awalan ganda bila lokasi sudah menyebutnya; pencarian dan urutan memakai teks yang sama. Semua kolom data dapat diurutkan (`aria-sort`); tanpa pilihan, aktif dulu lalu tanggal terbaru.
 - Progress: bar + persen. Target 9 tahap (suhu ruang) dan 7 tahap (suhu dingin); tahap tambahan memperbesar pembagi. Keterangan di bawah bar: "Tahap N berjalan" hanya saat ada sesi OPEN, selain itu "x dari y tahap", "Belum dimulai", atau "Tidak diuji" (tanpa bar).
 - Selesai = kedua pengujian 100% atau diakhiri lewat "Akhiri pengujian" di detail (atau batch terkunci). Kunci batch bukan syarat.
 - Aksi: "Lanjutkan" (`BUTTON_PRIMARY`, ADMIN + aktif), selain itu "Lihat" (`BUTTON`); keduanya ke halaman detail lama.
@@ -1284,3 +1284,4 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.7   | 10 Desember 2026 | Mode Terkini menulis rentang data (hari, tanggal, jam WIB) di bawah judul panel sebagai metadata; catatan cara membaca grafik diringkas jadi ikon info di legenda; menu akun hanya Edit profil (`/profile`) dan Keluar (§11.4, §11.4.1). Diperiksa di browser pada 375, 768, 1280, 1536 px |
 | 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
 | 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
+| 1.10  | 16 Desember 2026 | Daftar Kelompok: kolom Nama lokasi diawali jenis sumber (Pasar/Supermarket/Tambak), pencarian dan urutan mengikuti teks yang tampil (§11.5.1) |

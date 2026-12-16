@@ -11,6 +11,7 @@ const stage = (over: object = {}) => ({ done: 9, total: 9, percent: 100, openSta
 const item = (over: object = {}) => ({
   batchId: "BT-20261106-01",
   marketSource: "Pasar Andir",
+  sourceType: "market",
   procuredAtUtc: "2026-11-05T23:30:00.000Z",
   status: "active",
   room: stage({ done: 2, percent: 22, openStage: 3, complete: false }),
@@ -40,6 +41,7 @@ function render(props: Record<string, unknown> = {}) {
     {
       ...i18n,
       ...icons,
+      "../../client/batch-list.ts": model,
       "next/link": { __esModule: true, default: (p: object) => ({ type: "a", props: p }) },
       "../../../../client/i18n/format": { formatLongDate },
       "../../../../components/ui/controls": { BUTTON: "secondary", BUTTON_PRIMARY: "primary", CONTROL_ICON: 16 },
@@ -70,6 +72,11 @@ test("baris: tanggal WIB panjang, tahap berjalan, tidak diuji, tanpa batch ID", 
   const bars = r.all().filter((e) => e.props.role === "progressbar");
   assert.equal(bars.length, 1, "sel tidak diuji tanpa bar");
   assert.equal(bars[0].props["aria-valuenow"], 22);
+});
+
+test("nama lokasi diawali jenis sumber", () => {
+  assert.match(textOf(render({ items: [item({ marketSource: "Ciroyom" })] }).tree), /Pasar Ciroyom/);
+  assert.doesNotMatch(textOf(render().tree), /Pasar Pasar/);
 });
 
 test("nomor baris melanjutkan antarhalaman", () => {
