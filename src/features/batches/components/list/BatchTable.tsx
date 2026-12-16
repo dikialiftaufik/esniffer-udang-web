@@ -7,7 +7,7 @@ import type { MessageKey } from "../../../../client/i18n/translate";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { BUTTON, BUTTON_PRIMARY, CONTROL_ICON } from "../../../../components/ui/controls";
 import type { BatchListItem, ListSort } from "../../../../shared/dataset/batch-list.ts";
-import type { ListState } from "../../client/batch-list.ts";
+import { placeKey, type ListState } from "../../client/batch-list.ts";
 import StageProgressCell from "./StageProgressCell";
 
 const HEAD = "text-xs font-bold uppercase leading-4 tracking-wide text-[var(--mu)]";
@@ -77,10 +77,13 @@ export default function BatchTable({ items, state, isAdmin, onSort }: BatchTable
           {items.map((item, index) => {
             const active = item.status === "active";
             const resume = isAdmin && active;
+            const place = placeKey(item.sourceType, item.marketSource);
             return (
               <tr key={item.batchId} className="h-14 border-b border-[var(--bd)] last:border-b-0">
                 <td className={`${CELL} v2-mono text-[var(--mu)]`}>{offset + index + 1}</td>
-                <th scope="row" className={`${CELL} text-left font-medium text-[var(--tx)]`}>{item.marketSource}</th>
+                <th scope="row" className={`${CELL} text-left font-medium capitalize text-[var(--tx)]`}>
+                  {place ? t(place, { name: item.marketSource }) : item.marketSource}
+                </th>
                 <td className={`${CELL} v2-mono whitespace-nowrap font-medium`}>
                   {formatLongDate(locale, Date.parse(item.procuredAtUtc))}
                 </td>

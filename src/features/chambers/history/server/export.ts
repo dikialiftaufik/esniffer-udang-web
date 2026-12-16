@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { CSV_UTF8_BOM, READING_CSV_HEADERS, buildCsvRow, getMaxExportRows, toWibIso, toWibParts } from "../../../../server/export/csv.ts";
+import { CSV_UTF8_BOM, READING_CSV_HEADERS, buildCsvRow, getMaxExportRows, latencyMs, toWibIso, toWibParts } from "../../../../server/export/csv.ts";
 import { notFound, payloadTooLarge, validationError } from "../../../../server/http/errors.ts";
 import { parseIsoDate, parseSnapshotWatermark, validateTimeRangeCalendar } from "../../../../server/http/validation.ts";
 import { getCurrentWatermark, prisma } from "../../../../server/db/client.ts";
@@ -107,7 +107,7 @@ export async function exportChamberHistory({ request, context, requestId }: Serv
       try {
         if (!headerSent) {
           controller.enqueue(
-            encoder.encode(CSV_UTF8_BOM + buildCsvRow(READING_CSV_HEADERS)),
+            encoder.encode(CSV_UTF8_BOM + buildCsvRow([...READING_CSV_HEADERS])),
           );
           headerSent = true;
         }
@@ -165,6 +165,7 @@ export async function exportChamberHistory({ request, context, requestId }: Serv
             mq4Quality: true,
             ingestionSource: true,
             historySequence: true,
+            sampleUptimeMs: true,
           },
         });
 
@@ -176,33 +177,37 @@ export async function exportChamberHistory({ request, context, requestId }: Serv
 
         let buffer = "";
         for (const r of chunk) {
-          const row = [
-            chamber.code,
-            deviceMap.get(r.deviceId) || "",
-            r.messageId,
-            r.measuredAt ? timestamp(r.measuredAt) : "",
-            timestamp(r.receivedAt),
-            r.measurementTimeQuality,
-            r.temperatureC !== null ? Number(r.temperatureC) : "",
-            "°C",
-            r.temperatureQuality,
-            r.humidityPercent !== null ? Number(r.humidityPercent) : "",
-            "%RH",
-            r.humidityQuality,
-            r.mq137Raw !== null ? Number(r.mq137Raw) : "",
-            "raw",
-            r.mq137Quality,
-            r.mq136Raw !== null ? Number(r.mq136Raw) : "",
-            "raw",
-            r.mq136Quality,
-            r.mq4Raw !== null ? Number(r.mq4Raw) : "",
-            "raw",
-            r.mq4Quality,
-            r.ingestionSource,
-            r.measuredAt ? toWibIso(r.measuredAt) : "",
-            toWibIso(r.receivedAt),
-          ];
-          buffer += buildCsvRow(row);
+          const row: Record<(typeof READING_CSV_HEADERS)[number], unknown> = {
+            measured_at_wib: r.measuredAt ? toWibIso(r.measuredAt) : "",
+            received_at_wib: toWibIso(r.receivedAt),
+            latency_ms: latencyMs(r.measuredAt, r.receivedAt),
+            sample_uptime_ms: r.sampleUptimeMs,
+            mq137_raw_value: r.mq137Raw !== null ? Number(r.mq137Raw) : "",
+            mq136_raw_value: r.mq136Raw !== null ? Number(r.mq136Raw) : "",
+            mq4_raw_value: r.mq4Raw !== null ? Number(r.mq4Raw) : "",
+            temperature_c_value:
+              r.temperatureC !== null ? Number(r.temperatureC) : "",
+            humidity_percent_value:
+              r.humidityPercent !== null ? Number(r.humidityPercent) : "",
+            message_id: r.messageId,
+            mq137_raw_quality: r.mq137Quality,
+            mq136_raw_quality: r.mq136Quality,
+            mq4_raw_quality: r.mq4Quality,
+            temperature_c_quality: r.temperatureQuality,
+            humidity_percent_quality: r.humidityQuality,
+            measurement_time_quality: r.measurementTimeQuality,
+            chamber_code: chamber.code,
+            device_id: deviceMap.get(r.deviceId) || "",
+            ingestion_source: r.ingestionSource,
+            mq137_raw_unit: "raw",
+            mq136_raw_unit: "raw",
+            mq4_raw_unit: "raw",
+            temperature_c_unit: "°C",
+            humidity_percent_unit: "%RH",
+            measured_at: r.measuredAt ? timestamp(r.measuredAt) : "",
+            received_at: timestamp(r.receivedAt),
+          };
+          buffer += buildCsvRow(READING_CSV_HEADERS.map((name) => row[name]));
         }
 
         const last = chunk[chunk.length - 1];

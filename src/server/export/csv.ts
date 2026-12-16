@@ -70,6 +70,15 @@ export function buildCsvRow(cells: unknown[]): string {
 }
 
 /**
+ * Lama pengiriman satu pembacaan (waktu diterima − waktu diukur) dalam milidetik.
+ * Kosong bila waktu ukur tidak diketahui; negatif dibiarkan karena menandakan
+ * jam alat dan server tidak sinkron.
+ */
+export function latencyMs(measuredAt: Date | null, receivedAt: Date): number | "" {
+  return measuredAt ? receivedAt.getTime() - measuredAt.getTime() : "";
+}
+
+/**
  * Penanda urutan byte UTF-8 di awal file. Excel Windows tidak mendeteksi
  * UTF-8 tanpa BOM sehingga simbol seperti ° tampil rusak (Â°); satu-satunya
  * cara yang didukung Excel agar CSV terbuka benar tanpa dialog impor.
@@ -81,31 +90,34 @@ export const CSV_UTF8_BOM = "\uFEFF";
  * Standard CSV headers for chamber readings export.
  */
 export const READING_CSV_HEADERS = [
-  "chamber_code",
-  "device_id",
-  "message_id",
-  "measured_at",
-  "received_at",
-  "measurement_time_quality",
-  "temperature_c_value",
-  "temperature_c_unit",
-  "temperature_c_quality",
-  "humidity_percent_value",
-  "humidity_percent_unit",
-  "humidity_percent_quality",
-  "mq137_raw_value",
-  "mq137_raw_unit",
-  "mq137_raw_quality",
-  "mq136_raw_value",
-  "mq136_raw_unit",
-  "mq136_raw_quality",
-  "mq4_raw_value",
-  "mq4_raw_unit",
-  "mq4_raw_quality",
-  "ingestion_source",
+  // Urutan untuk dibaca manusia: waktu, nilai sensor (CARD_ORDER), lalu teknis.
   "measured_at_wib",
   "received_at_wib",
-];
+  "latency_ms",
+  "sample_uptime_ms",
+  "mq137_raw_value",
+  "mq136_raw_value",
+  "mq4_raw_value",
+  "temperature_c_value",
+  "humidity_percent_value",
+  "message_id",
+  "mq137_raw_quality",
+  "mq136_raw_quality",
+  "mq4_raw_quality",
+  "temperature_c_quality",
+  "humidity_percent_quality",
+  "measurement_time_quality",
+  "chamber_code",
+  "device_id",
+  "ingestion_source",
+  "mq137_raw_unit",
+  "mq136_raw_unit",
+  "mq4_raw_unit",
+  "temperature_c_unit",
+  "humidity_percent_unit",
+  "measured_at",
+  "received_at",
+] as const;
 
 /**
  * Header CSV ML-ready untuk export batch dataset (PRD §3.4).
@@ -130,26 +142,30 @@ export const DATASET_CSV_HEADERS = [
 
 /**
  * Header CSV ekspor hasil pengujian per sesi individual.
- * Menyertakan detik relatif dari awal pengujian, timestamp WIB (ISO +07:00 & teks),
- * respons sensor gas, suhu, kelembaban, serta observasi suhu & berat udang.
+ * Urutan untuk dibaca manusia: waktu, sensor (CARD_ORDER), data pengiriman
+ * (diterima, latency, uptime, message_id), observasi udang, lalu konteks sesi.
  */
 export const SESSION_READINGS_CSV_HEADERS = [
-  "detik_ke",
-  "timestamp_wib",
   "waktu_wib",
-  "session_id",
-  "batch_id",
-  "timepoint_code",
-  "elapsed_hours",
+  "detik_ke",
   "mq137_raw",
   "mq136_raw",
   "mq4_raw",
   "temp_chamber_c",
   "rh_chamber_pct",
+  "received_at_wib",
+  "latency_ms",
+  "sample_uptime_ms",
+  "message_id",
   "is_baseline",
   "shrimp_temp_c",
   "shrimp_weight_g",
-];
+  "timepoint_code",
+  "elapsed_hours",
+  "batch_id",
+  "session_id",
+  "timestamp_wib",
+] as const;
 
 /**
  * Header CSV metadata batch (satu baris per sesi, atau per grup bila belum

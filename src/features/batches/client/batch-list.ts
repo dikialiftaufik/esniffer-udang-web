@@ -6,8 +6,10 @@ import {
   LIST_SORTS,
   LIST_STATUSES,
   MAX_SEARCH_LENGTH,
+  SOURCE_PREFIX,
   type ListSort,
   type ListStatus,
+  type SourceType,
   type StageProgress,
 } from "../../../shared/dataset/batch-list.ts";
 
@@ -95,4 +97,11 @@ export function progressCaption(p: StageProgress): ProgressCaption {
   if (p.openStage !== null) return { kind: "running", stage: p.openStage };
   if (p.complete) return p.done === 0 ? { kind: "untested" } : null;
   return p.done === 0 ? { kind: "notStarted" } : { kind: "count", done: p.done, total: p.total };
+}
+
+/** Kunci kamus untuk "Pasar {name}"; null bila nama sudah menyebut jenisnya. */
+export function placeKey(sourceType: SourceType, name: string) {
+  return new RegExp(`^(${SOURCE_PREFIX[sourceType].has})\\b`, "i").test(name)
+    ? null
+    : (`batchList.place.${sourceType}` as const);
 }

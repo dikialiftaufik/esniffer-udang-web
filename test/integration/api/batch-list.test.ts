@@ -10,7 +10,7 @@ const runId = randomUUID().slice(0, 8);
 const PREFIX = "BT-20990606";
 type Status = "OPEN" | "COMPLETE" | "INCOMPLETE" | "LOCKED";
 interface Stage { done: number; total: number; percent: number; openStage: number | null; complete: boolean }
-interface Item { batchId: string; marketSource: string; status: string; room: Stage; cold: Stage }
+interface Item { batchId: string; marketSource: string; sourceType: string; status: string; room: Stage; cold: Stage }
 
 describe("HTTP API v1: daftar kelompok berhalaman", () => {
   let cookie = "";
@@ -148,6 +148,13 @@ describe("HTTP API v1: daftar kelompok berhalaman", () => {
     assert.deepStrictEqual((await items({ q: "%" })).map((i) => i.marketSource), ["Uji 100% Asli"]);
     assert.deepStrictEqual((await items({ q: "a_b" })).map((i) => i.marketSource), ["Uji a_b"]);
     assert.strictEqual((await items({ q: "\\" })).length, 0);
+  });
+
+  it("nama lokasi dicari beserta jenis sumbernya, tanpa awalan ganda", async () => {
+    const [item] = await items({ q: "pasar uji delapan" });
+    assert.strictEqual(item.marketSource, "Uji Delapan");
+    assert.strictEqual(item.sourceType, "market");
+    assert.strictEqual((await items({ q: "pasar pasar" })).length, 0);
   });
 
   it("filter tanggal memakai hari WIB, inklusif", async () => {

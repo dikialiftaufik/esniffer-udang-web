@@ -14,9 +14,11 @@ import {
   LIST_SORTS,
   LIST_STATUSES,
   MAX_SEARCH_LENGTH,
+  SOURCE_PREFIX,
   TARGET_STAGES,
   type BatchListItem,
   type ListSort,
+  type SourceType,
   type StageProgress,
 } from "../../../../shared/dataset/batch-list.ts";
 
@@ -26,7 +28,7 @@ const ORDERS = ["asc", "desc"] as const;
 
 /** Daftar tetap: hanya ekspresi di sini yang boleh masuk ORDER BY. */
 const SORT_SQL: Record<ListSort, string> = {
-  location: "lower(market_source)",
+  location: "lower(location_name)",
   procuredAt: "procured_at_utc",
   roomProgress: "room_percent",
   coldProgress: "cold_percent",
@@ -36,6 +38,7 @@ const SORT_SQL: Record<ListSort, string> = {
 interface Row {
   batch_id: string;
   market_source: string;
+  source_type: string;
   procured_at_utc: Date;
   batch_done: boolean;
   room_done: number; room_total: number; room_percent: number; room_open: number | null; room_complete: boolean;
@@ -83,17 +86,28 @@ function parseParams(params: URLSearchParams) {
   };
 }
 
+/** "Pasar Ciroyom": teks yang dicari dan diurutkan sama dengan yang tampil. */
+const LOCATION_NAME = Prisma.sql`CASE ${Prisma.join(
+  Object.entries(SOURCE_PREFIX).map(
+    ([type, { word, has }]) => Prisma.sql`
+      WHEN b.source_type::text = ${type.toUpperCase()} AND b.market_source !~* ${`^(${has})\\y`}
+      THEN ${`${word} `}::text || b.market_source`,
+  ),
+  " ",
+)} ELSE b.market_source END`;
+
 /** Satu baris per batch dengan progress kedua grup; sudah tersaring `q` dan tanggal. */
 function listCte(f: ReturnType<typeof parseParams>): Prisma.Sql {
   const where: Prisma.Sql[] = [Prisma.sql`TRUE`];
   // `\`, `%`, dan `_` dicari sebagai teks biasa.
-  if (f.q) where.push(Prisma.sql`b.market_source ILIKE ${`%${f.q.replace(/[\\%_]/g, "\\$&")}%`}`);
+  if (f.q) where.push(Prisma.sql`${LOCATION_NAME} ILIKE ${`%${f.q.replace(/[\\%_]/g, "\\$&")}%`}`);
   if (f.from !== null) where.push(Prisma.sql`b.procured_at_utc >= ${new Date(f.from)}`);
   if (f.to !== null) where.push(Prisma.sql`b.procured_at_utc < ${new Date(f.to + DAY_MS)}`);
 
   return Prisma.sql`
     WITH filtered AS (
-      SELECT b.batch_id, b.market_source, b.procured_at_utc, b.created_at, b.locked_at
+      SELECT b.batch_id, b.market_source, b.source_type::text AS source_type,
+             ${LOCATION_NAME} AS location_name, b.procured_at_utc, b.created_at, b.locked_at
       FROM collection_batches b WHERE ${Prisma.join(where, " AND ")}),
     ranked AS (
       SELECT s.group_id, s.status::text AS status,
@@ -120,7 +134,7 @@ function listCte(f: ReturnType<typeof parseParams>): Prisma.Sql {
              (ended OR (done >= denom AND open_stage IS NULL)) AS complete
       FROM per_group),
     listed AS (
-      SELECT f.batch_id, f.market_source, f.procured_at_utc, f.created_at,
+      SELECT f.batch_id, f.market_source, f.source_type, f.location_name, f.procured_at_utc, f.created_at,
              (r.complete AND c.complete) AS batch_done,
              r.done AS room_done, r.total AS room_total, r.percent AS room_percent, r.open_stage AS room_open, r.complete AS room_complete,
              c.done AS cold_done, c.total AS cold_total, c.percent AS cold_percent, c.open_stage AS cold_open, c.complete AS cold_complete
@@ -136,6 +150,7 @@ function toItem(row: Row): BatchListItem {
   return {
     batchId: row.batch_id,
     marketSource: row.market_source,
+    sourceType: row.source_type.toLowerCase() as SourceType,
     procuredAtUtc: row.procured_at_utc.toISOString(),
     status: row.batch_done ? "done" : "active",
     room: stage(row.room_done, row.room_total, row.room_percent, row.room_open, row.room_complete),

@@ -22,9 +22,22 @@ export interface StageProgress {
   complete: boolean;
 }
 
+export type SourceType = "market" | "supermarket" | "farm";
+
+/**
+ * Awalan jenis sumber pada nama lokasi. `has` = lokasi yang sudah menyebut
+ * jenisnya, jadi tidak diawali lagi. Dipakai SQL (cari, urut) dan UI.
+ */
+export const SOURCE_PREFIX: Record<SourceType, { word: string; has: string }> = {
+  market: { word: "Pasar", has: "pasar|market" },
+  supermarket: { word: "Supermarket", has: "supermarket" },
+  farm: { word: "Tambak", has: "tambak|farm" },
+};
+
 export interface BatchListItem {
   batchId: string;
   marketSource: string;
+  sourceType: SourceType;
   procuredAtUtc: string;
   status: "active" | "done";
   room: StageProgress;
