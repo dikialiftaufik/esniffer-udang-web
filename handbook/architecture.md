@@ -249,6 +249,14 @@ Urutan di atas menggambarkan pesan baru dengan waktu yang dapat ditentukan. Caba
 6. ACK aplikasi berstatus `accepted` diterbitkan setelah commit. Status lain mencakup `duplicate`, `rejected`, dan `accepted_unresolved_time`.
 7. Next.js membaca PostgreSQL untuk endpoint latest, history, series, summary (statistik rentang), ekspor, dan stream SSE. Browser memperbarui kartu sensor serta grafik.
 
+### Kolom evaluasi di CSV
+
+Ekspor chamber dan ekspor tahap pengujian memuat kolom untuk menilai pengiriman data. Kolom disusun untuk dibaca manusia (waktu, nilai sensor, lalu data teknis), jadi skrip harus membaca menurut **nama** kolom, bukan posisi. Urutannya didefinisikan di `src/server/export/csv.ts`.
+
+- `latency_ms` = `received_at − measured_at`. `received_at` dicatat worker saat pesan mulai diproses, sebelum commit database. Akurasinya bergantung pada jam alat (NTP) dan ketelitian `measured_at` dari firmware; nilai negatif menandakan jam tidak sinkron.
+- `sample_uptime_ms` = milidetik sejak alat menyala menurut firmware. Selisih antar baris hanya bermakna untuk `boot_id` yang sama (awalan `message_id`).
+- Angka setelah titik dua pada `message_id` adalah nomor urut. Lompatan menandakan data yang tidak tersimpan atau berada di luar rentang ekspor.
+
 ### Kanal komunikasi
 
 | Kanal                    | Arah                    | Peran                                                 |
