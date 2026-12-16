@@ -536,7 +536,9 @@ describe("HTTP API v1: Time-Bucket Series & Safe CSV Export Tests", () => {
 
     // Header baris pertama
     assert.ok(
-      lines[0].includes("chamber_code,device_id,message_id,measured_at"),
+      lines[0].startsWith(
+        "measured_at_wib,received_at_wib,latency_ms,sample_uptime_ms,mq137_raw_value",
+      ),
     );
     // Baris data memuat data sensor
     assert.ok(lines.some((l) => l.includes(deviceMqttId) && l.includes("20")));
@@ -806,6 +808,86 @@ describe("HTTP API v1: Time-Bucket Series & Safe CSV Export Tests", () => {
       cells[headers.indexOf("received_at_wib")],
       "2026-09-16T17:00:00.123+07:00",
     );
+  });
+
+  it("9a. CSV dashboard memuat latency_ms dan sample_uptime_ms dalam urutan baca", async () => {
+    const tag = Date.now();
+    const insert = async (
+      name: string,
+      measuredAt: string,
+      receivedAt: string,
+      sampleUptimeMs?: bigint,
+    ) =>
+      prisma.$transaction(async (tx) => {
+        const sequence = await allocateHistorySequence(tx);
+        return tx.sensorReading.create({
+          data: {
+            deviceId,
+            chamberId,
+            assignmentId,
+            bootId,
+            messageId: `${name}-${tag}`,
+            payloadSha256: "e".repeat(64),
+            sequence,
+            historySequence: sequence,
+            sampleUptimeMs,
+            measuredAt: new Date(measuredAt),
+            receivedAt: new Date(receivedAt),
+            measurementTimeQuality: "SYNCED",
+            temperatureC: 25,
+            temperatureQuality: "OK",
+            humidityPercent: 60,
+            humidityQuality: "OK",
+            mq137Raw: 137,
+            mq137Quality: "OK",
+            mq136Raw: 136,
+            mq136Quality: "OK",
+            mq4Raw: 4,
+            mq4Quality: "OK",
+            rawPayload: {},
+          },
+        });
+      });
+    await insert("lat-ada", "2026-09-16T11:00:00.000Z", "2026-09-16T11:00:01.234Z", 5000n);
+    await insert("lat-kosong", "2026-09-16T11:00:02.000Z", "2026-09-16T11:00:02.100Z");
+
+    const res = await getExportHandler(
+      new Request(
+        `http://localhost:3000/api/v1/chambers/${chamberCode}/export?from=2026-09-16T10:59:59Z&to=2026-09-16T11:00:05Z`,
+        { method: "GET", headers: { Cookie: adminCookie } },
+      ),
+      { params: Promise.resolve({ chamberId: chamberCode }) },
+    );
+    assert.strictEqual(res.status, 200);
+    const lines = (await res.text()).split("\r\n");
+    const headers = lines[0].split(",");
+    assert.deepStrictEqual(headers, [
+      "measured_at_wib", "received_at_wib", "latency_ms", "sample_uptime_ms",
+      "mq137_raw_value", "mq136_raw_value", "mq4_raw_value",
+      "temperature_c_value", "humidity_percent_value", "message_id",
+      "mq137_raw_quality", "mq136_raw_quality", "mq4_raw_quality",
+      "temperature_c_quality", "humidity_percent_quality",
+      "measurement_time_quality", "chamber_code", "device_id", "ingestion_source",
+      "mq137_raw_unit", "mq136_raw_unit", "mq4_raw_unit",
+      "temperature_c_unit", "humidity_percent_unit",
+      "measured_at", "received_at",
+    ]);
+    const row = (id: string) => {
+      const line = lines.find((l) => l.includes(`${id}-${tag}`));
+      assert.ok(line, `baris ${id} harus ada`);
+      const cells = line.split(",");
+      assert.strictEqual(cells.length, headers.length);
+      return (name: string) => cells[headers.indexOf(name)];
+    };
+    const ada = row("lat-ada");
+    assert.strictEqual(ada("latency_ms"), "1234");
+    assert.strictEqual(ada("sample_uptime_ms"), "5000");
+    assert.strictEqual(ada("mq137_raw_value"), "137");
+    assert.strictEqual(ada("temperature_c_value"), "25");
+    assert.strictEqual(ada("measured_at_wib"), "2026-09-16T18:00:00.000+07:00");
+    const kosong = row("lat-kosong");
+    assert.strictEqual(kosong("latency_ms"), "100");
+    assert.strictEqual(kosong("sample_uptime_ms"), "");
   });
 
   it("9b. Rentang 20.10–20.25 WIB: CSV dan tabel berbagi batas serta snapshot meskipun data baru masuk", async () => {
