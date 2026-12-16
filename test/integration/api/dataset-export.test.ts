@@ -479,6 +479,13 @@ describe("HTTP API v1: Dataset Batch CSV Export (Fase 7)", () => {
   });
 
   it("6. Ekspor CSV per sesi menghasilkan header, format RFC 4180, dan row telemetri", async () => {
+    await prisma.sensorReading.updateMany({
+      where: { messageId: `exp-base-${runId}` },
+      data: {
+        receivedAt: new Date("2099-06-06T06:00:30.250Z"),
+        sampleUptimeMs: 30000n,
+      },
+    });
     const res = await exportSession(
       new Request(`http://localhost:3000/api/v1/sessions/${SESSION}/export`, {
         headers: { Cookie: viewerCookie },
@@ -507,5 +514,25 @@ describe("HTTP API v1: Dataset Batch CSV Export (Fase 7)", () => {
     assert.strictEqual(firstData[headerCols.indexOf("session_id")], SESSION);
     assert.strictEqual(firstData[headerCols.indexOf("batch_id")], BATCH);
     assert.strictEqual(firstData[headerCols.indexOf("timepoint_code")], "H0");
+    assert.deepStrictEqual(headerCols, [
+      "waktu_wib", "detik_ke", "mq137_raw", "mq136_raw", "mq4_raw",
+      "temp_chamber_c", "rh_chamber_pct", "received_at_wib", "latency_ms",
+      "sample_uptime_ms", "message_id", "is_baseline", "shrimp_temp_c",
+      "shrimp_weight_g", "timepoint_code", "elapsed_hours", "batch_id",
+      "session_id", "timestamp_wib",
+    ]);
+    const cell = (cells: string[], name: string) => cells[headerCols.indexOf(name)];
+    assert.strictEqual(firstData.length, headerCols.length);
+    assert.strictEqual(cell(firstData, "message_id"), `exp-base-${runId}`);
+    assert.strictEqual(cell(firstData, "received_at_wib"), "2099-06-06T13:00:30.250+07:00");
+    assert.strictEqual(cell(firstData, "latency_ms"), "250");
+    assert.strictEqual(cell(firstData, "sample_uptime_ms"), "30000");
+    assert.strictEqual(cell(firstData, "detik_ke"), "30");
+    assert.strictEqual(cell(firstData, "mq137_raw"), "1.842");
+
+    const secondData = lines[2].split(",");
+    assert.strictEqual(secondData.length, headerCols.length);
+    assert.strictEqual(cell(secondData, "sample_uptime_ms"), "");
+    assert.strictEqual(cell(secondData, "mq136_raw"), "");
   });
 });

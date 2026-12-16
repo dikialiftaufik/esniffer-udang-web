@@ -142,26 +142,30 @@ export const DATASET_CSV_HEADERS = [
 
 /**
  * Header CSV ekspor hasil pengujian per sesi individual.
- * Menyertakan detik relatif dari awal pengujian, timestamp WIB (ISO +07:00 & teks),
- * respons sensor gas, suhu, kelembaban, serta observasi suhu & berat udang.
+ * Urutan untuk dibaca manusia: waktu, sensor (CARD_ORDER), data pengiriman
+ * (diterima, latency, uptime, message_id), observasi udang, lalu konteks sesi.
  */
 export const SESSION_READINGS_CSV_HEADERS = [
-  "detik_ke",
-  "timestamp_wib",
   "waktu_wib",
-  "session_id",
-  "batch_id",
-  "timepoint_code",
-  "elapsed_hours",
+  "detik_ke",
   "mq137_raw",
   "mq136_raw",
   "mq4_raw",
   "temp_chamber_c",
   "rh_chamber_pct",
+  "received_at_wib",
+  "latency_ms",
+  "sample_uptime_ms",
+  "message_id",
   "is_baseline",
   "shrimp_temp_c",
   "shrimp_weight_g",
-];
+  "timepoint_code",
+  "elapsed_hours",
+  "batch_id",
+  "session_id",
+  "timestamp_wib",
+] as const;
 
 /**
  * Header CSV metadata batch (satu baris per sesi, atau per grup bila belum

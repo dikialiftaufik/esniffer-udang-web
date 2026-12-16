@@ -1,4 +1,4 @@
-import { CSV_UTF8_BOM, SESSION_READINGS_CSV_HEADERS, buildCsvRow, toWibIso, toWibParts } from "../../../../server/export/csv.ts";
+import { CSV_UTF8_BOM, SESSION_READINGS_CSV_HEADERS, buildCsvRow, latencyMs, toWibIso, toWibParts } from "../../../../server/export/csv.ts";
 import { notFound } from "../../../../server/http/errors.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
@@ -45,6 +45,8 @@ export async function exportSession({ context, requestId }: ServiceEnv<{ session
       id: true,
       measuredAt: true,
       receivedAt: true,
+      messageId: true,
+      sampleUptimeMs: true,
       isBaseline: true,
       temperatureC: true,
       humidityPercent: true,
@@ -66,28 +68,37 @@ export async function exportSession({ context, requestId }: ServiceEnv<{ session
     const wib = toWibParts(measuredAt);
     const wibStr = `${wib.date} ${wib.time}`;
 
-    rows.push([
-      secondsFromStart,
-      toWibIso(measuredAt),
-      wibStr,
-      session.sessionId,
-      session.batchId,
-      session.timepointCode,
-      session.elapsedHours,
-      r.mq137Raw !== null ? Number(r.mq137Raw) : "",
-      r.mq136Raw !== null ? Number(r.mq136Raw) : "",
-      r.mq4Raw !== null ? Number(r.mq4Raw) : "",
-      r.temperatureC !== null ? Number(r.temperatureC) : "",
-      r.humidityPercent !== null ? Number(r.humidityPercent) : "",
-      r.isBaseline ? "true" : "false",
-      session.shrimpTempC !== null ? Number(session.shrimpTempC) : "",
-      session.shrimpWeightG !== null ? Number(session.shrimpWeightG) : "",
-    ]);
+    const row: Record<(typeof SESSION_READINGS_CSV_HEADERS)[number], unknown> = {
+      waktu_wib: wibStr,
+      detik_ke: secondsFromStart,
+      mq137_raw: r.mq137Raw !== null ? Number(r.mq137Raw) : "",
+      mq136_raw: r.mq136Raw !== null ? Number(r.mq136Raw) : "",
+      mq4_raw: r.mq4Raw !== null ? Number(r.mq4Raw) : "",
+      temp_chamber_c: r.temperatureC !== null ? Number(r.temperatureC) : "",
+      rh_chamber_pct:
+        r.humidityPercent !== null ? Number(r.humidityPercent) : "",
+      received_at_wib: toWibIso(r.receivedAt),
+      // Waktu ukur asli, bukan `measuredAt` di atas yang jatuh ke receivedAt.
+      latency_ms: latencyMs(r.measuredAt, r.receivedAt),
+      sample_uptime_ms: r.sampleUptimeMs,
+      message_id: r.messageId,
+      is_baseline: r.isBaseline ? "true" : "false",
+      shrimp_temp_c:
+        session.shrimpTempC !== null ? Number(session.shrimpTempC) : "",
+      shrimp_weight_g:
+        session.shrimpWeightG !== null ? Number(session.shrimpWeightG) : "",
+      timepoint_code: session.timepointCode,
+      elapsed_hours: session.elapsedHours,
+      batch_id: session.batchId,
+      session_id: session.sessionId,
+      timestamp_wib: toWibIso(measuredAt),
+    };
+    rows.push(SESSION_READINGS_CSV_HEADERS.map((name) => row[name]));
   }
 
   const csvContent =
     CSV_UTF8_BOM +
-    buildCsvRow(SESSION_READINGS_CSV_HEADERS) +
+    buildCsvRow([...SESSION_READINGS_CSV_HEADERS]) +
     rows.map((r) => buildCsvRow(r)).join("");
 
   return new Response(csvContent, {
