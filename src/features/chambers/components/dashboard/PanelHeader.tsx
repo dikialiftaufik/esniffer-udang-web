@@ -71,7 +71,7 @@ function Segment<T extends string>({
             />
           ) : (
             // Panel sempit: ikon disembunyikan agar teks tidak terpotong.
-            <Icon name={option.icon} size={CONTROL_ICON} className="hidden @min-[400px]:block" />
+            <Icon name={option.icon} size={CONTROL_ICON} className="hidden @min-[480px]:block" />
           )}
           {option.text}
         </button>
@@ -129,7 +129,9 @@ export default function PanelHeader(props: PanelHeaderProps) {
               {chip.text}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 @min-[640px]:flex @min-[640px]:items-center">
+          {/* Di bawah 480 px tiap segmen selebar panel (dua segmen berdampingan
+              tidak muat: "Riwayat" terpotong). */}
+          <div className="grid grid-cols-1 gap-2 @min-[480px]:grid-cols-2 @min-[640px]:flex @min-[640px]:items-center">
             <Segment
               label={t("panel.modeLabel")}
               value={props.mode}
@@ -148,7 +150,7 @@ export default function PanelHeader(props: PanelHeaderProps) {
                 { value: "table", text: t("panel.viewTable"), icon: "table" },
               ]}
             />
-            <div className="col-span-2">
+            <div className="@min-[480px]:col-span-2 @min-[640px]:col-span-1">
               <RangeSelect value={props.range} label={props.rangeButtonLabel} onChange={props.onRange} />
             </div>
           </div>

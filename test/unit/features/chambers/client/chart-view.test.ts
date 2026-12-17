@@ -7,7 +7,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { translate } from "../../../../../src/client/i18n/translate.ts";
 import {
+  MIN_Y_SPAN,
+  Y_CLAMP,
+  chartInsets,
   pointCount,
+  rowCount,
   seriesExtent,
   xTicks,
   xTitle,
@@ -48,6 +52,57 @@ test("domain Y: satu nilai tetap punya rentang; nilai positif tidak turun di baw
   assert.ok(low && low.domain[0] >= 0);
   assert.equal(yAxis([]), null);
   assert.equal(yAxis([Number.NaN]), null);
+});
+
+test("domain Y dengan rentang minimum: derau kecil tampak datar, data tidak menempel tepi", () => {
+  const axis = yAxis([98, 107], { minSpan: 50 });
+  assert.ok(axis);
+  const [lo, hi] = axis.domain;
+  assert.ok(hi - lo >= 50, `${lo}..${hi}`);
+  assert.ok(lo >= 0);
+  assert.ok((107 - lo) / (hi - lo) <= 0.9 && (98 - lo) / (hi - lo) >= 0.1);
+  // Titik tengah data berada dekat tengah domain (terpusat).
+  assert.ok(Math.abs((lo + hi) / 2 - 102.5) <= 0.15 * (hi - lo));
+});
+
+test("domain Y dengan rentang minimum: data yang lebar tetap dinamis (sama dengan tanpa minimum)", () => {
+  assert.deepEqual(yAxis([10, 400], { minSpan: 50 }), yAxis([10, 400]));
+});
+
+test("domain Y: batas clamp menahan kelembapan dalam 0–100; satu nilai dan kosong aman", () => {
+  const hum = yAxis([99, 99.5], { minSpan: 10, clamp: [0, 100] });
+  assert.ok(hum && hum.domain[0] >= 0 && hum.domain[1] <= 100);
+  const one = yAxis([104], { minSpan: 50 });
+  assert.ok(one && one.domain.every(Number.isFinite) && one.domain[1] - one.domain[0] >= 50);
+  assert.equal(yAxis([], { minSpan: 50 }), null);
+});
+
+test("rentang Y minimum per sensor: ADC lebih lebar daripada suhu dan kelembapan", () => {
+  assert.ok(MIN_Y_SPAN.mq137 >= 50 && MIN_Y_SPAN.temp >= 2 && MIN_Y_SPAN.hum >= 5);
+  assert.deepEqual(Y_CLAMP.hum, [0, 100]);
+});
+
+test("ukuran grafik: ponsel memakai sumbu Y dan margin lebih sempit, semuanya kelipatan 8 px", () => {
+  const phone = chartInsets(311);
+  const desktop = chartInsets(900);
+  assert.ok(phone.yAxisWidth < desktop.yAxisWidth);
+  assert.ok(phone.insetLeft + phone.insetRight < desktop.insetLeft + desktop.insetRight);
+  assert.equal(phone.yAxisWidth % 8, 0);
+  assert.equal(desktop.yAxisWidth % 8, 0);
+  assert.equal(phone.insetLeft, phone.margin.left + phone.yAxisWidth);
+});
+
+test("jumlah baris di jendela menghitung baris null juga", () => {
+  const buffer: SeriesBuffer = {
+    ts: [0, 500, 1000],
+    mq137: [null, null, null],
+    mq136: [null, null, null],
+    mq4: [null, null, null],
+    temp: [null, null, null],
+    hum: [null, null, null],
+  };
+  assert.equal(rowCount(buffer, 0, 1000), 3);
+  assert.equal(rowCount(buffer, 600, 1000), 1);
 });
 
 const row = (ts: number, mq4: number | null): ChartRow => ({

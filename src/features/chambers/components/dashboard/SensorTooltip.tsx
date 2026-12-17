@@ -3,8 +3,9 @@
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { formatLongDay, formatNumber } from "../../../../client/i18n/format";
 import { formatWibTime } from "../../../../shared/time/datetime.ts";
-import { CARD_ORDER, SENSOR_CARDS } from "../../client/sensor-cards";
-import type { ChartRow, SeriesKey } from "../../client/series";
+import { SENSOR_CARDS } from "../../client/sensor-cards";
+import type { SensorPoint } from "../../client/sensor-series";
+import type { SeriesKey } from "../../client/series";
 
 interface SensorTooltipProps {
   sensor: SeriesKey;
@@ -14,48 +15,34 @@ interface SensorTooltipProps {
 }
 
 /**
- * Tooltip grafik: hari dan tanggal (bulan lengkap), jam WIB, nilai sensor
- * terpilih, lalu kelima sensor pada waktu itu ("—" bila tidak ada nilai).
+ * Tooltip grafik, sengaja ringkas agar tidak menutupi garis: hari-tanggal, jam
+ * WIB, dan nilai sensor terpilih. Kelima sensor ada di `ChartReadout` di bawah
+ * grafik.
  */
 export default function SensorTooltip({ sensor, active, payload }: SensorTooltipProps) {
   const { t, locale } = useI18n();
-  const row = payload?.[0]?.payload as ChartRow | undefined;
-  if (!active || !row || !Number.isFinite(row.ts)) return null;
-  const nameOf = (key: SeriesKey) => {
-    const name = SENSOR_CARDS[key].name;
-    return typeof name === "string" ? name : t(name.key);
-  };
-  const valueOf = (key: SeriesKey) => {
-    const meta = SENSOR_CARDS[key];
-    const value = row[key];
-    return value === null ? "—" : `${formatNumber(locale, value, meta.decimals)} ${meta.unit}`;
-  };
+  const point = payload?.[0]?.payload as (Partial<SensorPoint> & { ts: number; low?: number; high?: number }) | undefined;
+  if (!active || !point || !Number.isFinite(point.ts)) return null;
+  const isRange = point.low !== undefined && point.high !== undefined;
+  if (!isRange && (point.value === null || point.value === undefined)) return null;
+  const meta = SENSOR_CARDS[sensor];
+  const name = typeof meta.name === "string" ? meta.name : t(meta.name.key);
+  const fmt = (value: number) => `${formatNumber(locale, value, meta.decimals)} ${meta.unit}`;
+  const line = isRange
+    ? `${name} · ${t("chart.rangeValue", { low: fmt(point.low as number), high: fmt(point.high as number) })}`
+    : `${name} · ${fmt(point.value as number)}`;
 
   return (
-    <div className="box-border w-[280px] rounded-[10px] bg-[var(--tipbg)] px-3.5 py-3 shadow-[0_12px_28px_var(--shadow)]">
-      <span className="block text-[13px] font-semibold text-[var(--tiptx)]">
-        {formatLongDay(locale, row.ts)}
+    <div className="box-border w-fit max-w-[calc(100cqw-16px)] rounded-lg bg-[var(--tipbg)] px-3 py-2 shadow-[0_8px_24px_var(--shadow)]">
+      <span className="block text-xs font-semibold leading-4 text-[var(--tiptx)]">
+        {formatLongDay(locale, point.ts)}
       </span>
-      <span className="v2-mono mt-px block text-[13px] text-[var(--tipmu)]">
-        {formatWibTime(new Date(row.ts), { fraction: true })}
+      <span className="v2-mono block text-xs leading-4 text-[var(--tipmu)]">
+        {formatWibTime(new Date(point.ts), { fraction: true })}
       </span>
-      <b className="mt-1.5 block text-xl font-bold text-[var(--tiptx)]">
-        {nameOf(sensor)} · {valueOf(sensor)}
+      <b className="mt-1 block whitespace-nowrap text-sm font-bold leading-5 text-[var(--tiptx)]">
+        {line}
       </b>
-      <div className="mt-2 flex flex-col gap-1 border-t border-[var(--tipmu)] pt-2">
-        {CARD_ORDER.map((key) => (
-          <span
-            key={key}
-            className={`${SENSOR_CARDS[key].colorClass} flex items-center gap-2 text-[13px] ${
-              key === sensor ? "font-bold text-[var(--tiptx)]" : "text-[var(--tipmu)]"
-            }`}
-          >
-            <i aria-hidden="true" className="inline-block h-[9px] w-[9px] flex-none rounded-full bg-[var(--c)]" />
-            <span>{nameOf(key)}</span>
-            <b className="ml-auto font-semibold text-[var(--tiptx)]">{valueOf(key)}</b>
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
