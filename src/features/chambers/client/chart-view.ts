@@ -29,6 +29,24 @@ function decimalsOf(step: number): number {
   return decimals;
 }
 
+/**
+ * Rentang Y minimum per sensor (satuan sensor). Derau kecil (mis. 98–107 ADC)
+ * tampak datar, jadi stabil terbaca; lonjakan nyata yang lebih besar tetap
+ * melebarkan sumbu (nilai awal, disetel dari data nyata).
+ */
+export const MIN_Y_SPAN: Record<SeriesKey, number> = {
+  mq137: 50,
+  mq136: 50,
+  mq4: 50,
+  temp: 4,
+  hum: 10,
+};
+
+/** Batas fisik sumbu Y: kelembapan relatif 0–100 %. */
+export const Y_CLAMP: Partial<Record<SeriesKey, readonly [number, number]>> = {
+  hum: [0, 100],
+};
+
 export interface YAxis {
   domain: [number, number];
   ticks: number[];
@@ -43,7 +61,10 @@ export interface YAxis {
  * (< 10 %) agar label di atas maks dan di bawah min tidak terpotong. Nilai yang
  * semuanya ≥ 0 (ADC) tidak memberi domain negatif. Tanpa nilai → null.
  */
-export function yAxis(values: readonly number[]): YAxis | null {
+export function yAxis(
+  values: readonly number[],
+  opts: { minSpan?: number; clamp?: readonly [number, number] } = {},
+): YAxis | null {
   const finite = values.filter((v) => Number.isFinite(v));
   if (finite.length === 0) return null;
   let lo = Math.min(...finite);
@@ -54,6 +75,24 @@ export function yAxis(values: readonly number[]): YAxis | null {
     hi += pad;
   }
   const nonNegative = Math.min(...finite) >= 0;
+  const [clampLo, clampHi] = opts.clamp ?? [nonNegative ? 0 : -Infinity, Infinity];
+  // Rentang minimum: derau kecil tampak datar. Data dipusatkan; bila menabrak
+  // batas, rentang digeser (bukan dipersempit) supaya tetap selebar minimum.
+  const minSpan = opts.minSpan ?? 0;
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2;
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+    if (lo < clampLo) {
+      hi += clampLo - lo;
+      lo = clampLo;
+    }
+    if (hi > clampHi) {
+      lo -= hi - clampHi;
+      hi = clampHi;
+    }
+    lo = Math.max(lo, clampLo);
+  }
   const step = niceStep((hi - lo) / 4);
   let top = Math.ceil(hi / step) * step;
   let bottom = Math.floor(lo / step) * step;
@@ -61,6 +100,8 @@ export function yAxis(values: readonly number[]): YAxis | null {
   if ((Math.max(...finite) - bottom) / (top - bottom) > 0.9) top += step;
   if ((Math.min(...finite) - bottom) / (top - bottom) < 0.1)
     bottom = nonNegative ? Math.max(0, bottom - step) : bottom - step;
+  top = Math.min(top, clampHi);
+  bottom = Math.max(bottom, clampLo);
   const decimals = decimalsOf(step);
   const round = (v: number) => Number(v.toFixed(decimals + 2));
   const ticks: number[] = [];
@@ -88,6 +129,29 @@ export function pointCount(buffer: SeriesBuffer, key: SeriesKey, fromMs: number,
   for (let i = 0; i < buffer.ts.length; i++)
     if (buffer.ts[i] >= fromMs && buffer.ts[i] <= toMs && column[i] !== null) count += 1;
   return count;
+}
+
+/** Jumlah baris buffer (nilai apa pun) di dalam [fromMs, toMs]. */
+export function rowCount(buffer: SeriesBuffer, fromMs: number, toMs: number): number {
+  let count = 0;
+  for (let i = 0; i < buffer.ts.length; i++) if (buffer.ts[i] >= fromMs && buffer.ts[i] <= toMs) count += 1;
+  return count;
+}
+
+/** Lebar wadah (px) di bawah ini memakai sumbu Y dan margin yang lebih sempit. */
+const COMPACT_CHART_PX = 480;
+
+/**
+ * Ukuran sumbu Y dan margin grafik. Di ponsel sumbu dipersempit supaya plot
+ * tidak habis dimakan label (lebar kelipatan 8 px).
+ */
+export function chartInsets(containerWidthPx: number) {
+  const compact = containerWidthPx < COMPACT_CHART_PX;
+  const yAxisWidth = compact ? 64 : 80;
+  // Atas 24 px: label Maks (24 px + jarak 12 px di atas titik) muat di atas plot,
+  // karena yAxis menjaga titik ekstrem ≥ 10 % tinggi plot dari tepi.
+  const margin = { top: 24, right: compact ? 16 : 24, left: 8, bottom: 4 };
+  return { yAxisWidth, margin, insetLeft: margin.left + yAxisWidth, insetRight: margin.right };
 }
 
 export interface XTick {

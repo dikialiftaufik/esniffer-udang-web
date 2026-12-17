@@ -92,7 +92,6 @@ export default function Dashboard() {
     deviceId: deviceStatus?.device?.id ?? null,
     timeWindow,
     streamTick,
-    context: batchContext.context,
     quality: latestQualities(shown?.values, timeWindow.anchor),
     latestFailed: data === null && requestState === "error",
     retryLatest: refetch,

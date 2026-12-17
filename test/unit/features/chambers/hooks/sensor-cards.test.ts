@@ -1,6 +1,6 @@
 /**
- * Data lima kartu: dua ringkasan (rentang dan 30 dtk status). Yang diuji:
- * memuat bukan "tidak ada data", dan status tidak pernah basi.
+ * Data lima kartu dari satu ringkasan rentang. Yang diuji: memuat bukan "tidak
+ * ada data", rentang lama tidak tampil, dan tidak ada permintaan status kesegaran.
  */
 
 import assert from "node:assert/strict";
@@ -11,7 +11,6 @@ import * as sensorCards from "../../../../../src/features/chambers/client/sensor
 import type { TimeWindow } from "../../../../../src/features/chambers/client/ranges.ts";
 import type { SensorCardView } from "../../../../../src/features/chambers/client/sensor-cards.ts";
 import type { SeriesKey } from "../../../../../src/features/chambers/client/series.ts";
-import type { ChamberContext } from "../../../../../src/shared/telemetry/context.ts";
 import type {
   MetricSummary,
   RangeSummary,
@@ -49,37 +48,23 @@ const summaryOf = (median: number | null, last = 700): RangeSummary => ({
 });
 
 const ok = { mq137: "OK", mq136: "OK", mq4: "OK", temp: "OK", hum: "OK" } as const;
-const session: ChamberContext = {
-  batch: null,
-  groups: [],
-  activeSession: {
-    sessionId: "s",
-    storageCondition: "ROOM_TEMP",
-    startedAtUtc: new Date(NOW).toISOString(),
-    endsAtUtc: new Date(NOW + 15 * MIN).toISOString(),
-  },
-};
 
 interface Args {
   chamberId: string;
   deviceId: string | null;
   timeWindow: TimeWindow;
   streamTick: null;
-  context: ChamberContext | null;
   quality: Record<SeriesKey, string | null>;
   latestFailed?: boolean;
   retryLatest?: () => void;
 }
 interface Result {
   views: Record<SeriesKey, SensorCardView>;
-  mq137Median30s: number | null;
   failed: boolean;
   retry: () => void;
 }
 interface Call {
   url: string;
-  /** Jendela 30 dtk = ringkasan status; selain itu ringkasan rentang. */
-  isStatus: boolean;
   respond: (body: RangeSummary) => void;
   fail: (status: number) => void;
 }
@@ -89,10 +74,8 @@ function setup(initial: Partial<Args> = {}) {
   const calls: Call[] = [];
   const apiFetch = (url: string) =>
     new Promise<Response>((resolve) => {
-      const q = new URL(url, "http://x").searchParams;
       calls.push({
         url,
-        isStatus: Date.parse(q.get("to")!) - Date.parse(q.get("from")!) === 30_000,
         respond: (data) => resolve(Response.json({ data })),
         fail: (status) => resolve(Response.json({ error: {} }, { status })),
       });
@@ -126,12 +109,11 @@ function setup(initial: Partial<Args> = {}) {
     deviceId: "d",
     timeWindow: live(15 * MIN),
     streamTick: null,
-    context: session,
     quality: { ...ok },
     ...initial,
   };
   const ui = harness.mount(() => useSensorCards(args));
-  const latest = (isStatus: boolean) => calls.filter((c) => c.isStatus === isStatus).at(-1)!;
+  const latest = () => calls.at(-1)!;
   return {
     ui,
     calls,
@@ -160,69 +142,20 @@ test("sebelum ringkasan pertama datang kartu 'memuat', bukan 'tidak ada data'", 
   }
 });
 
-test("ringkasan rentang termuat tetapi status masih dimuat: angka MQ-137 tampil, status belum", async () => {
+test("ringkasan termuat: angka tampil tanpa badge kesegaran dan tanpa permintaan status 30 dtk", async () => {
   const h = setup();
-  h.latest(false).respond(summaryOf(480));
+  h.latest().respond(summaryOf(480));
   await h.ui.flush();
+  assert.equal(h.calls.length, 1, "hanya satu ringkasan (rentang halaman)");
+  for (const key of ["mq137", "mq136", "mq4", "temp", "hum"] as const) assert.equal(views(h)[key].badge, "none", key);
   assert.equal(views(h).mq137.value, 700);
-  assert.equal(views(h).mq137.badge, "loading");
-  assert.equal(views(h).mq136.badge, "none");
-});
-
-test("status dari median yang berhasil diambil", async () => {
-  const h = setup();
-  h.latest(false).respond(summaryOf(null));
-  h.latest(true).respond(summaryOf(480));
-  await h.ui.flush();
-  assert.equal(h.ui.current.mq137Median30s, 480);
-  assert.equal(views(h).mq137.badge, "fresh");
-});
-
-test("jendela bergeser melewati akhir sesi saat /context basi: status hilang", async () => {
-  const h = setup();
-  h.latest(false).respond(summaryOf(null));
-  h.latest(true).respond(summaryOf(480));
-  await h.ui.flush();
-  assert.equal(views(h).mq137.badge, "fresh");
-  // Konteks yang sama (gagal diperbarui), jendela live sudah lewat akhir sesi.
-  h.set({ timeWindow: { ...live(15 * MIN), toMs: NOW + 16 * MIN } });
-  h.latest(false).respond(summaryOf(null));
-  h.latest(true).respond(summaryOf(480));
-  await h.ui.flush();
-  assert.equal(h.ui.current.mq137Median30s, 480, "median tetap ada; hanya sesinya yang berakhir");
-  assert.equal(views(h).mq137.badge, "none");
-});
-
-test("poll status gagal: median jadi null dan badge status hilang; poll berikutnya memulihkan", async () => {
-  const h = setup();
-  h.latest(false).respond(summaryOf(null));
-  h.latest(true).respond(summaryOf(480));
-  await h.ui.flush();
-  assert.equal(views(h).mq137.badge, "fresh");
-
-  await h.fireAll();
-  h.latest(true).fail(500);
-  h.latest(false).respond(summaryOf(null));
-  await h.ui.flush();
-  assert.equal(h.ui.current.mq137Median30s, null);
-  assert.equal(views(h).mq137.badge, "unavailable");
-  assert.equal(views(h).mq137.gaugePercent, null);
-  assert.equal(views(h).mq137.value, 700, "angka rentang tetap tampil");
-
-  await h.fireAll();
-  h.latest(true).respond(summaryOf(560));
-  h.latest(false).respond(summaryOf(null));
-  await h.ui.flush();
-  assert.equal(h.ui.current.mq137Median30s, 560);
-  assert.equal(views(h).mq137.badge, "edible");
 });
 
 test("ganti rentang: kartu memuat lagi, nilai rentang lama tidak tampil", async () => {
   const h = setup();
-  h.latest(false).respond(summaryOf(null));
-  h.latest(true).respond(summaryOf(480));
+  h.latest().respond(summaryOf(null));
   await h.ui.flush();
-  assert.equal(views(h).mq137.badge, "fresh");
+  assert.equal(views(h).mq137.badge, "none");
 
   h.set({ timeWindow: live(60 * MIN) });
   for (const view of Object.values(views(h))) {
@@ -231,28 +164,23 @@ test("ganti rentang: kartu memuat lagi, nilai rentang lama tidak tampil", async 
   }
 });
 
-test("pindah ke jendela riwayat: median jendela sebelumnya tidak dipakai sebagai status", async () => {
+test("pindah ke jendela riwayat: ringkasan jendela sebelumnya tidak dipakai", async () => {
   const h = setup();
-  h.latest(false).respond(summaryOf(null));
-  h.latest(true).respond(summaryOf(480));
+  h.latest().respond(summaryOf(null));
   await h.ui.flush();
-  assert.equal(views(h).mq137.badge, "fresh");
 
   const pinned: TimeWindow = { fromMs: NOW - 2 * 60 * MIN, toMs: NOW - 60 * MIN, anchor: "pinned" };
   h.set({ timeWindow: pinned });
-  assert.equal(h.ui.current.mq137Median30s, null);
   assert.equal(views(h).mq137.badge, "loading");
-  // Ringkasan rentang riwayat datang lebih dulu; status jendela itu belum.
-  h.latest(false).respond(summaryOf(null, 650));
+  h.latest().respond(summaryOf(null, 650));
   await h.ui.flush();
   assert.equal(views(h).mq137.value, 650);
-  assert.equal(views(h).mq137.badge, "loading");
+  assert.equal(views(h).mq137.badge, "none");
 });
 
 test("rentang gagal tanpa data: badge tidak tersedia dan failed=true", async () => {
   const h = setup();
-  h.latest(false).fail(500);
-  h.latest(true).fail(500);
+  h.latest().fail(500);
   await h.ui.flush();
   assert.equal(h.ui.current.failed, true);
   for (const view of Object.values(views(h))) assert.equal(view.badge, "unavailable");

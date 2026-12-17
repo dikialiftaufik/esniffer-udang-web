@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../client/i18n/translate.ts";
 import { sampleIntervalMs } from "../client/cadence";
 import { chartNotice } from "../client/chart-notice";
-import { pointCount } from "../client/chart-view";
+import { futureHeadroomMs } from "../client/chart-type";
+import { chartInsets, pointCount, rowCount } from "../client/chart-view";
 import type { TimeWindow } from "../client/ranges";
-import { analyzeChartRows, toChartRows, type SeriesKey } from "../client/series";
+import { toSensorPoints } from "../client/sensor-series";
+import type { SeriesKey } from "../client/series";
 import type { StreamTick } from "./useChamberStream";
 import { useChartSeries } from "./useChartSeries";
+import { useChartViewport } from "./useChartViewport";
 
 interface UseSensorChartArgs {
   /** Kosong = belum boleh mengambil. */
@@ -33,6 +36,7 @@ interface UseSensorChartArgs {
  * buffer live; jendela data terakhir dan riwayat dimuat sebagai jendela
  * tersemat, jadi grafik, tile, dan kartu membaca rentang waktu yang sama.
  * Lebar plot diukur untuk decimation M4; langkah bucket mengikuti jendela.
+ * Titik grafik hanya milik sensor terpilih dan hanya untuk viewport (zoom/geser).
  */
 export function useSensorChart({
   chamberId,
@@ -71,18 +75,57 @@ export function useSensorChart({
     return () => observer.disconnect();
   }, [body]);
 
+  const insets = chartInsets(plotWidthPx);
+
+  // Rentang waktu data sensor terpilih, dibaca hanya saat "Sesuaikan ke data".
+  const latestData = useRef({ buffer, sensor, fromMs, toMs });
+  useEffect(() => {
+    latestData.current = { buffer, sensor, fromMs, toMs };
+  });
+  const getExtent = useCallback(() => {
+    const { buffer: b, sensor: key, fromMs: from, toMs: to } = latestData.current;
+    let first: number | null = null;
+    let last: number | null = null;
+    for (let i = 0; i < b.ts.length; i++) {
+      if (b.ts[i] < from || b.ts[i] > to || b[key][i] === null) continue;
+      if (first === null) first = b.ts[i];
+      last = b.ts[i];
+    }
+    return first === null || last === null ? null : { firstTs: first, lastTs: last };
+  }, []);
+
+  // Ruang kosong di kanan ujung jendela: tampak jelas di mana data berakhir dan
+  // tempat nilai berikutnya muncul; pada live terisi seiring data masuk.
+  const headroomMs = futureHeadroomMs({ spanMs: toMs - fromMs, stepMs });
+  const viewport = useChartViewport({
+    bounds: { fromMs, toMs: toMs + headroomMs },
+    stepMs,
+    live: anchor === "now",
+    resetKey: `${sensor}|${anchor}|${rangeMs}|${pinnedFrom ?? ""}`,
+    getExtent,
+    insetLeft: insets.insetLeft,
+    insetRight: insets.insetRight,
+  });
+  const { view } = viewport;
+
   // Lebar 0 membuat semua titik jatuh ke satu kolom M4, jadi tunggu terukur.
-  const rows = useMemo(
-    () => (plotWidthPx > 0 ? toChartRows(buffer, { fromMs, toMs, plotWidthPx, stepMs }) : []),
-    [buffer, fromMs, toMs, plotWidthPx, stepMs],
+  const innerWidthPx = Math.max(plotWidthPx - insets.insetLeft - insets.insetRight, 1);
+  const points = useMemo(
+    () =>
+      plotWidthPx > 0
+        ? toSensorPoints(buffer, sensor, { fromMs: view.fromMs, toMs: view.toMs, plotWidthPx: innerWidthPx, stepMs })
+        : [],
+    [buffer, sensor, view.fromMs, view.toMs, plotWidthPx, innerWidthPx, stepMs],
   );
-  const analysis = useMemo(() => analyzeChartRows(rows), [rows]);
   const intervalMs = useMemo(() => sampleIntervalMs(buffer.ts, fromMs, toMs), [buffer, fromMs, toMs]);
   const count = useMemo(() => pointCount(buffer, sensor, fromMs, toMs), [buffer, sensor, fromMs, toMs]);
+  // Pesan kosong dinilai pada jendela penuh, bukan viewport: memperbesar ke
+  // celah tidak boleh menyembunyikan grafik.
+  const windowRows = useMemo(() => rowCount(buffer, fromMs, toMs), [buffer, fromMs, toMs]);
 
   const notice = chartNotice({
-    hasRows: rows.length > 0,
-    hasValues: analysis.counts[sensor] > 0,
+    hasRows: windowRows > 0,
+    hasValues: count > 0,
     pinned: anchor === "pinned",
     lastMeasuredAt,
     rangeLabel: rangeText,
@@ -93,8 +136,13 @@ export function useSensorChart({
   return {
     attachBody,
     plotWidthPx,
-    rows,
-    analysis,
+    insets,
+    /** Batas "sekarang"; di kanannya ruang kosong yang akan terisi. */
+    nowMs: toMs,
+    headroomMs,
+    points,
+    buffer,
+    viewport,
     stepMs,
     intervalMs,
     count,

@@ -11,6 +11,20 @@
 import { formatNumber } from "../../../client/i18n/format.ts";
 import { translate, type Locale } from "../../../client/i18n/translate.ts";
 
+/** Jumlah timestamp terbaru yang dipakai untuk median. */
+const SAMPLE_LIMIT = 1024;
+
+function lowerBound(sorted: readonly number[], x: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid] < x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
  * Median jarak antar-timestamp di dalam [fromMs, toMs] (ms), atau null bila
  * kurang dari dua pembacaan. Median dipakai agar jeda panjang (alat berhenti)
@@ -21,11 +35,16 @@ export function sampleIntervalMs(
   fromMs: number,
   toMs: number,
 ): number | null {
-  const inWindow = timestamps.filter((ts) => ts >= fromMs && ts <= toMs);
-  if (inWindow.length < 2) return null;
+  // `timestamps` urut naik: cari jendela dengan pencarian biner dan sampel hanya
+  // ujung terbarunya. Dipanggil tiap 0,5 dtk saat live, jadi tidak boleh
+  // menyalin dan mengurutkan ratusan ribu timestamp (rentang 1 hari).
+  const start = lowerBound(timestamps, fromMs);
+  const end = lowerBound(timestamps, toMs + 1);
+  const from = Math.max(start, end - SAMPLE_LIMIT);
+  if (end - from < 2) return null;
   const gaps: number[] = [];
-  for (let index = 1; index < inWindow.length; index++) {
-    const delta = inWindow[index] - inWindow[index - 1];
+  for (let index = from + 1; index < end; index++) {
+    const delta = timestamps[index] - timestamps[index - 1];
     if (delta > 0) gaps.push(delta);
   }
   if (gaps.length === 0) return null;
