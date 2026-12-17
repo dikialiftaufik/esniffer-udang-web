@@ -1,15 +1,10 @@
 /**
- * Model lima kartu sensor dashboard: urutan, identitas, badge, gauge, baris
- * perubahan. Murni tanpa React agar aturan
- * tampilan dapat diuji tanpa DOM.
+ * Model lima kartu sensor dashboard: urutan, identitas, keadaan data, baris
+ * perubahan. Murni tanpa React agar aturan tampilan dapat diuji tanpa DOM.
+ * Kartu tidak menilai kesegaran sampel (lihat `card-view.ts`).
  */
 
 import type { MessageKey } from "../../../client/i18n/translate.ts";
-import {
-  FRESHNESS_REFERENCE,
-  MQ137_GAUGE_MAX,
-} from "../../../shared/dataset/freshness-reference.ts";
-import type { ChamberContext } from "../../../shared/telemetry/context.ts";
 import type { RangeSummary } from "../../../shared/telemetry/summary.ts";
 import { cardView, type CardBadge, type CardView } from "./card-view.ts";
 import type { TimeWindow } from "./ranges.ts";
@@ -80,18 +75,6 @@ export const SENSOR_CARDS: Record<SeriesKey, SensorCardMeta> = {
   },
 };
 
-/** Lebar jendela median MQ-137 untuk status (sama dengan server). */
-export const STATUS_WINDOW_MS = 30_000;
-
-/**
- * Jendela sempit `[akhir − 30 dtk, akhir]` untuk median status. Ringkasan
- * rentang panjang jarang diambil ulang, jadi status memakai ringkasan sendiri
- * yang murah dan selalu segar.
- */
-export function statusWindow(window: TimeWindow): TimeWindow {
-  return { fromMs: window.toMs - STATUS_WINDOW_MS, toMs: window.toMs, anchor: window.anchor };
-}
-
 interface ReadingCell {
   quality?: string | null;
 }
@@ -142,7 +125,7 @@ export function summaryState(
   return result.isLoading ? "loading" : "idle";
 }
 
-/** Badge kartu: status dari `cardView` ditambah dua keadaan pengambilan data. */
+/** Badge kartu: keadaan data dari `cardView` ditambah dua keadaan pengambilan data. */
 export type DisplayBadge = CardBadge | "loading" | "unavailable";
 export type SensorCardView = Omit<CardView, "badge"> & { badge: DisplayBadge };
 
@@ -151,14 +134,7 @@ interface CardViewsInput {
   summary: RangeSummary | null;
   /** Keadaan ringkasan rentang; selain `ready` kartu tidak menampilkan angka. */
   rangeState: SummaryState;
-  /** Median MQ-137 30 dtk dari ringkasan jendela sempit. */
-  mq137Median30s: number | null;
-  /** Keadaan ringkasan 30 dtk; selain `ready` status MQ-137 tidak boleh tampil. */
-  statusState: SummaryState;
   quality: Record<SeriesKey, string | null>;
-  context: ChamberContext | null;
-  /** Akhir jendela halaman; status hanya bila sesi masih berjalan sesudahnya. */
-  windowEndMs: number;
 }
 
 function placeholderView(badge: "loading" | "unavailable"): SensorCardView {
@@ -169,65 +145,47 @@ function placeholderView(badge: "loading" | "unavailable"): SensorCardView {
     isLastValid: false,
     lastValidAt: null,
     badge,
-    gaugePercent: null,
   };
 }
 
 /**
  * Kartu untuk satu keadaan data. Sedang dimuat atau gagal bukan "tidak ada
- * data": "Tidak ada data" hanya untuk hasil yang sudah termuat dan kosong. Saat
- * sesi aktif tetapi median 30 dtk belum ada (dimuat/gagal), MQ-137 tidak
- * menampilkan status, supaya median jendela lama atau yang basi tidak terbaca
- * sebagai kondisi sekarang.
+ * data": "Tidak ada data" hanya untuk hasil yang sudah termuat dan kosong.
  */
 export function buildCardViews(input: CardViewsInput): Record<SeriesKey, SensorCardView> {
   const out = {} as Record<SeriesKey, SensorCardView>;
   const pending = input.rangeState === "loading" || input.rangeState === "idle";
   const blocked = pending || input.rangeState === "failed";
-  const statusReady = input.statusState === "ready";
   for (const key of SERIES_KEYS) {
     if (blocked || !input.summary) {
       out[key] = placeholderView(pending ? "loading" : "unavailable");
       continue;
     }
-    const metric = input.summary.metrics[key];
-    const view = cardView({
-      metric: key,
-      summary: metric,
-      quality: input.quality[key],
-      context: input.context,
-      mq137Median30s: statusReady ? input.mq137Median30s : null,
-      windowEndMs: input.windowEndMs,
-    });
-    out[key] =
-      key === "mq137" && !statusReady && view.badge === "noData" && metric.count > 0
-        ? { ...view, badge: input.statusState === "failed" ? "unavailable" : "loading" }
-        : view;
+    out[key] = cardView({ summary: input.summary.metrics[key], quality: input.quality[key] });
   }
   return out;
 }
 
-export type BadgeTone = "fresh" | "edible" | "spoiled" | "neutral" | "error";
+export type BadgeTone = "neutral" | "error";
 
 export interface BadgeView {
   labelKey: MessageKey;
   /** Ikon di samping teks: status tidak pernah hanya lewat warna. */
-  icon: "checkCircle" | "hourglass" | "xCircle" | "alert" | "dash";
+  icon: "alert" | "dash";
   tone: BadgeTone;
 }
 
-const BADGES: Record<DisplayBadge, BadgeView> = {
-  fresh: { labelKey: "status.fresh", icon: "checkCircle", tone: "fresh" },
-  edible: { labelKey: "status.edible", icon: "hourglass", tone: "edible" },
-  spoiled: { labelKey: "status.spoiled", icon: "xCircle", tone: "spoiled" },
-  none: { labelKey: "status.noSample", icon: "dash", tone: "neutral" },
+/** Badge yang tampil; "none" (data normal) tidak punya tampilan. */
+export type VisibleBadge = Exclude<DisplayBadge, "none">;
+
+const BADGES: Record<VisibleBadge, BadgeView> = {
   sensorError: { labelKey: "status.sensorError", icon: "alert", tone: "error" },
   noData: { labelKey: "status.noData", icon: "dash", tone: "neutral" },
   loading: { labelKey: "card.loading", icon: "dash", tone: "neutral" },
   unavailable: { labelKey: "card.unavailable", icon: "alert", tone: "neutral" },
 };
 
-export function badgeView(badge: DisplayBadge): BadgeView {
+export function badgeView(badge: VisibleBadge): BadgeView {
   return BADGES[badge];
 }
 
@@ -250,23 +208,4 @@ export function changeView(change: number | null, decimals: number): ChangeView 
   return change > 0
     ? { direction: "up", sign: "+", magnitude }
     : { direction: "down", sign: "−", magnitude };
-}
-
-export interface GaugeZones {
-  /** Lebar tiap zona (persen dari skala gauge), jumlahnya 100. */
-  fresh: number;
-  edible: number;
-  spoiled: number;
-}
-
-/** Zona gauge dari ambang MQ-137 (sama untuk kedua kondisi simpan). */
-export function gaugeZones(): GaugeZones {
-  const { fresh, edible } = FRESHNESS_REFERENCE.ROOM_TEMP.mq137;
-  const freshEnd = (fresh?.max ?? 0) / MQ137_GAUGE_MAX;
-  const edibleEnd = (edible?.max ?? 0) / MQ137_GAUGE_MAX;
-  return {
-    fresh: freshEnd * 100,
-    edible: (edibleEnd - freshEnd) * 100,
-    spoiled: (1 - edibleEnd) * 100,
-  };
 }
