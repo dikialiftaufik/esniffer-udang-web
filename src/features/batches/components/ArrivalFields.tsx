@@ -30,7 +30,7 @@ export default function ArrivalFields({
   errors: WizardErrors;
   onChange: (patch: Partial<ArrivalDraft>) => void;
 }) {
-  // Peringatan acuan 0–4 °C: tidak pernah memblokir simpan.
+  // Peringatan suhu ≥ 4 °C: tidak pernah memblokir simpan.
   const coolerLabWarning = coolerTempWarning(value.coolerLab);
   return (
     <>

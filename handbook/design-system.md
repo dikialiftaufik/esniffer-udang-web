@@ -864,7 +864,7 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 
 - **Kondisi awal udang** memakai radio chip native (dua pilihan: mati/hidup), bukan select. Fieldset-nya ber-`tabIndex={-1}` agar fokus programatik dari pesan error mendarat di grup pilihan.
 - **Jumlah total udang (ekor)** (minimal 1, acuan 1–10; di luar acuan hanya peringatan amber) memunculkan daftar **pengukuran per ekor** di area bergulir `max-h-80`: setiap baris “Udang N” punya input suhu (°C) dan panjang (cm) **tanpa rentang** dan menerima desimal (maks 2 angka desimal). Baris 1-based sehingga pesan error memakai kode `shrimpTemp-N` / `shrimpLength-N`. Baris di luar viewport memakai `content-visibility: auto` agar jumlah besar tetap ringan.
-- **Suhu cool box** (berangkat, di pasar, di lab) menerima angka desimal apa pun; nilai di luar acuan **0–4 °C** hanya memunculkan peringatan `role="status"` di bawah input (bukan galat) sehingga data tetap bisa disimpan.
+- **Suhu cool box** (berangkat, di pasar, di lab) menerima angka desimal apa pun; nilai **4 °C atau lebih** memunculkan peringatan `role="status"` di bawah input (bukan galat); suhu di bawah 4, termasuk minus berapa pun, tidak diperingatkan. Semua nilai tetap bisa disimpan.
 - **Suhu awal udang saat pembelian (°C)** dan **Panjang udang (cm)** di bawah daftar bersifat **disabled** dan terisi otomatis dari rata-rata baris tersebut (pembulatan 2 desimal), dengan helper text yang menyebut asal angkanya.
 - **Berat total udang saat pembelian (g)** tetap satu kolom karena berat ditimbang sekaligus untuk semua udang.
 - Langkah **Pengelompokan** memuat waktu tiba, suhu cool box di lab, dan **dua** kolom jumlah udang per sesi: **suhu ruang (SR)** dan **suhu dingin (SD)**.
@@ -881,7 +881,7 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 - Aksi utama memakai label tujuan langkah, misalnya “Lanjut ke Kondisi Udang”.
 - Tombol bawah wizard berada dalam action bar sticky dengan latar `slate-900/85`, blur, border, dan radius 16px.
 
-Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–08:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
+Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
 
 Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tidak ikut tersimpan dan perlu dipilih ulang. Tombol “Isi otomatis (data tes)” masih diaktifkan oleh `AUTO_FILL_ENABLED = true`; ini adalah alat bantu pengujian yang terlihat saat analisis, bukan fondasi desain produk.
 
@@ -1285,3 +1285,4 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
 | 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
 | 1.10  | 16 Desember 2026 | Daftar Kelompok: kolom Nama lokasi diawali jenis sumber (Pasar/Supermarket/Tambak), pencarian dan urutan mengikuti teks yang tampil (§11.5.1) |
+| 1.11  | 17 Desember 2026 | Form batch baru: peringatan suhu cool box hanya untuk 4 °C atau lebih (suhu minus tidak diperingatkan; semua nilai tetap tersimpan) dan jendela jam berangkat/beli/tiba menjadi 05:00–12:00 WIB (§ wizard batch) |

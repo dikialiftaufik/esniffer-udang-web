@@ -27,8 +27,8 @@ import {
 import { seedCalibration } from "../../helpers/calibration.ts";
 
 const DAY = "2099-02-02";
-const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–08:00
-const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–08:00
+const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–12:00
+const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–12:00
 
 function postHeaders(cookie: string): Record<string, string> {
   return {
@@ -274,14 +274,14 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     }
   });
 
-  it("2a. POST /batches menerima suhu cool box di luar 0–4 °C (warning hanya di UI)", async () => {
+  it("2a. POST /batches menerima suhu cool box minus maupun ≥ 4 °C (warning hanya di UI)", async () => {
     const extreme = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",
         headers: postHeaders(adminCookie),
         body: JSON.stringify(
           batchBody({
-            coolerTempDepartureC: -3.5,
+            coolerTempDepartureC: -45,
             coolerTempMarketC: 12.75,
             coolerTempLabC: 0.25,
           }),
@@ -290,7 +290,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     );
     assert.strictEqual(extreme.status, 201);
     const body = await extreme.json();
-    assert.strictEqual(body.data.coolerTempDepartureC, -3.5);
+    assert.strictEqual(body.data.coolerTempDepartureC, -45);
     assert.strictEqual(body.data.coolerTempMarketC, 12.75);
     assert.strictEqual(body.data.coolerTempLabC, 0.25);
     await prisma.collectionBatch.delete({
@@ -473,7 +473,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   });
 
   it("4. POST /batches menolak cold-chain >3 jam tanpa deviasi (422) dan menerima dengan deviasi", async () => {
-    // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–08:00.
+    // Lintas hari: >3 jam dari beli (07:30 WIB) dan tetap di jendela 05:00–12:00.
     const late = batchBody({ arrivedAtUtc: "2099-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
     const refused = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
@@ -494,17 +494,36 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     assert.strictEqual(accepted.status, 201);
   });
 
-  it("5. POST /batches menolak di luar jendela 05:00–08:00 WIB dan field hilang (422)", async () => {
+  it("5. POST /batches menolak di luar jendela 05:00–12:00 WIB dan field hilang (422)", async () => {
     const outside = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",
         headers: postHeaders(adminCookie),
         body: JSON.stringify(
-          batchBody({ procuredAtUtc: `${DAY}T02:00:00.000Z` }),
-        ), // 09:00 WIB
+          batchBody({ procuredAtUtc: `${DAY}T06:00:00.000Z` }),
+        ), // 13:00 WIB
       }),
     );
     assert.strictEqual(outside.status, 422);
+
+    // Batas akhir 12:00 WIB inklusif: berangkat 11:00, beli 11:30, tiba 12:00.
+    const atEdge = await createBatch(
+      new Request("http://localhost:3000/api/v1/batches", {
+        method: "POST",
+        headers: postHeaders(adminCookie),
+        body: JSON.stringify(
+          batchBody({
+            departedAtUtc: `${DAY}T04:00:00.000Z`,
+            procuredAtUtc: `${DAY}T04:30:00.000Z`,
+            arrivedAtUtc: `${DAY}T05:00:00.000Z`,
+          }),
+        ),
+      }),
+    );
+    assert.strictEqual(atEdge.status, 201);
+    await prisma.collectionBatch.delete({
+      where: { batchId: (await atEdge.json()).data.batchId },
+    });
 
     const earlyDeparture = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
@@ -522,8 +541,8 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
         method: "POST",
         headers: postHeaders(adminCookie),
         body: JSON.stringify(
-          batchBody({ arrivedAtUtc: `${DAY}T02:30:00.000Z` }),
-        ), // 09:30 WIB
+          batchBody({ arrivedAtUtc: `${DAY}T06:30:00.000Z` }),
+        ), // 13:30 WIB
       }),
     );
     assert.strictEqual(lateArrival.status, 422);

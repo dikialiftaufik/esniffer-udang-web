@@ -317,7 +317,7 @@ describe("Dataset Schema Integrity (Fase 1)", () => {
   });
 
   it("CHECK: suhu cooler tidak lagi dibatasi -10..10 (hanya kapasitas kolom)", async () => {
-    // Nilai ekstrem tersimpan apa adanya: protokol 0–4 °C hanya peringatan di UI.
+    // Nilai ekstrem tersimpan apa adanya: peringatan suhu ≥ 4 °C hanya di UI.
     const extreme = await prisma.collectionBatch.create({
       data: batchData({
         batchId: "BT-20990101-05",

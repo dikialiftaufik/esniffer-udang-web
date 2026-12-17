@@ -76,31 +76,25 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
       assert.deepStrictEqual(validateStepA(stepAOk), {});
     });
 
-    it("jam berangkat kosong dan di luar jendela 05:00–08:00 WIB ditolak", () => {
+    it("jam berangkat kosong dan di luar jendela 05:00–12:00 WIB ditolak", () => {
       assert.strictEqual(
         validateStepA({ ...stepAOk, departedAt: "" }).departedAt,
         "Wajib diisi.",
       );
-      assert.match(
-        validateStepA({ ...stepAOk, departedAt: "2026-10-21T04:30" })
-          .departedAt ?? "",
-        /05:00–08:00 WIB/,
-      );
-      assert.match(
-        validateStepA({ ...stepAOk, departedAt: "2026-10-21T08:30" })
-          .departedAt ?? "",
-        /05:00–08:00 WIB/,
-      );
-      assert.strictEqual(
-        validateStepA({ ...stepAOk, departedAt: "2026-10-21T05:00" })
-          .departedAt,
-        undefined,
-      );
-      assert.strictEqual(
-        validateStepA({ ...stepAOk, departedAt: "2026-10-21T08:00" })
-          .departedAt,
-        undefined,
-      );
+      for (const time of ["04:30", "12:01", "13:00"]) {
+        assert.match(
+          validateStepA({ ...stepAOk, departedAt: `2026-10-21T${time}` })
+            .departedAt ?? "",
+          /05:00–12:00 WIB/,
+        );
+      }
+      for (const time of ["05:00", "08:30", "11:59", "12:00"]) {
+        assert.strictEqual(
+          validateStepA({ ...stepAOk, departedAt: `2026-10-21T${time}` })
+            .departedAt,
+          undefined,
+        );
+      }
     });
 
     it("suhu cool box saat berangkat wajib, bebas rentang, dan hanya diwajibkan angka", () => {
@@ -121,11 +115,12 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
       }
     });
 
-    it("peringatan cool box hanya muncul di luar acuan 0–4 °C dan tidak memblokir", () => {
-      for (const value of ["0", "2.5", "4", "3.99"])
+    it("peringatan cool box hanya muncul untuk suhu ≥ 4 °C dan tidak memblokir", () => {
+      // Suhu di bawah 4, termasuk minus berapa pun, tidak diperingatkan.
+      for (const value of ["0", "2.5", "3.99", "-0.1", "-10", "-45", "-999.99"])
         assert.strictEqual(coolerTempWarning(value), null);
-      for (const value of ["-0.1", "4.01", "-10", "12"]) {
-        assert.match(coolerTempWarning(value) ?? "", /Di luar acuan 0–4 °C/);
+      for (const value of ["4", "4.01", "12"]) {
+        assert.match(coolerTempWarning(value) ?? "", /4 °C atau lebih/);
         assert.match(coolerTempWarning(value) ?? "", /tetap bisa disimpan/);
       }
       // Kosong/bukan angka bukan urusan peringatan (validasi yang menangani).
@@ -134,7 +129,8 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
       assert.strictEqual(coolerTempWarning(null), null);
       // Nilai numerik (tampilan baca halaman detail) juga didukung.
       assert.strictEqual(coolerTempWarning(3.5), null);
-      assert.match(coolerTempWarning(9) ?? "", /Di luar acuan/);
+      assert.strictEqual(coolerTempWarning(-7), null);
+      assert.match(coolerTempWarning(9) ?? "", /4 °C atau lebih/);
     });
 
     it("sumber wajib diisi dan maksimal 100 karakter", () => {
@@ -170,28 +166,32 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
       assert.deepStrictEqual(validateStepB(stepBOk), {});
     });
 
-    it("jam beli kosong dan di luar jendela 05:00–08:00 WIB ditolak", () => {
+    it("jam beli kosong dan di luar jendela 05:00–12:00 WIB ditolak", () => {
       assert.strictEqual(
         validateStepB({ ...stepBOk, procuredAt: "" }).procuredAt,
         "Wajib diisi.",
       );
-      assert.match(
-        validateStepB({ ...stepBOk, procuredAt: "2026-10-21T04:59" })
-          .procuredAt ?? "",
-        /05:00–08:00 WIB/,
-      );
-      assert.match(
-        validateStepB({ ...stepBOk, procuredAt: "2026-10-21T08:01" })
-          .procuredAt ?? "",
-        /05:00–08:00 WIB/,
-      );
+      for (const time of ["04:59", "12:01"]) {
+        assert.match(
+          validateStepB({ ...stepBOk, procuredAt: `2026-10-21T${time}` })
+            .procuredAt ?? "",
+          /05:00–12:00 WIB/,
+        );
+      }
+      for (const time of ["08:01", "12:00"]) {
+        assert.strictEqual(
+          validateStepB({ ...stepBOk, procuredAt: `2026-10-21T${time}` })
+            .procuredAt,
+          undefined,
+        );
+      }
     });
 
-    it("jam tiba juga wajib di jendela 05:00–08:00 WIB", () => {
+    it("jam tiba juga wajib di jendela 05:00–12:00 WIB", () => {
       assert.match(
-        validateStepC({ ...stepBOk, ...groupOk, arrivedAt: "2026-10-21T08:30" })
+        validateStepC({ ...stepBOk, ...groupOk, arrivedAt: "2026-10-21T12:01" })
           .arrivedAt ?? "",
-        /05:00–08:00 WIB/,
+        /05:00–12:00 WIB/,
       );
     });
 
