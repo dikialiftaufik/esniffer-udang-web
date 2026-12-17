@@ -5,8 +5,11 @@ import {
   clampViewport,
   fitTo,
   followViewport,
+  isDoubleTap,
   isFull,
+  keyCommand,
   panBy,
+  wheelIntent,
   zoomAt,
   type Viewport,
 } from "../client/chart-viewport";
@@ -15,15 +18,8 @@ import {
 const ZOOM_STEP = 0.5;
 /** Geser keyboard per tekan: seperlima lebar viewport. */
 const KEY_PAN_FRACTION = 0.2;
-/** Kepekaan roda: faktor = exp(delta × ini); satu klik roda biasa (100) ≈ 14 %. */
-const WHEEL_SENSITIVITY = 0.0015;
-/** Satu peristiwa roda tidak boleh melompat lebih dari ini (px). */
-const WHEEL_MAX_DELTA = 120;
 /** Lama kursor zoom bertahan setelah roda/cubit berhenti. */
 const ZOOM_CURSOR_MS = 400;
-/** Dua ketukan dalam selang ini dan sedekat ini = ketuk ganda. */
-const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_PX = 24;
 /** Gerak (px) sebelum satu jari dianggap menggeser, bukan mengetuk untuk memeriksa. */
 const DRAG_THRESHOLD_PX = 4;
 
@@ -62,15 +58,7 @@ interface State {
  * Halus: semua perubahan gestur dikumpulkan dan diterapkan sekali per frame
  * (`requestAnimationFrame`), bukan sekali per peristiwa mouse/roda.
  */
-export function useChartViewport({
-  bounds,
-  stepMs,
-  live,
-  resetKey,
-  getExtent,
-  insetLeft,
-  insetRight,
-}: UseChartViewportArgs) {
+export function useChartViewport({ bounds, stepMs, live, resetKey, getExtent, insetLeft, insetRight }: UseChartViewportArgs) {
   const [state, setState] = useState<State>({ key: resetKey, custom: null, follow: false });
   const custom = state.key === resetKey ? state.custom : null;
   const follow = state.key === resetKey && state.follow;
@@ -130,21 +118,6 @@ export function useChartViewport({
     [schedule],
   );
 
-  const zoomNow = useCallback(
-    (factor: number, ratio = 0.5) => {
-      const { view: v, boundsMemo: b, stepMs: s } = latest.current;
-      commit(zoomAt(v, b, ratio, factor, s));
-    },
-    [commit],
-  );
-  const panNow = useCallback(
-    (deltaMs: number) => {
-      const { view: v, boundsMemo: b } = latest.current;
-      commit(panBy(v, b, deltaMs));
-    },
-    [commit],
-  );
-
   const reset = useCallback(() => {
     pending.current = { zoom: 1, anchor: 0.5, pan: 0 };
     setState({ key: latest.current.resetKey, custom: null, follow: false });
@@ -202,23 +175,16 @@ export function useChartViewport({
   useEffect(() => {
     if (!element) return;
     const onWheel = (event: WheelEvent) => {
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
-      const dx = event.deltaX * unit;
-      const dy = event.deltaY * unit;
-      const horizontal = event.shiftKey ? dy || dx : Math.abs(dx) > Math.abs(dy) ? dx : 0;
-      if (horizontal !== 0) {
-        event.preventDefault();
+      const intent = wheelIntent(event);
+      if (!intent) return;
+      event.preventDefault();
+      if (intent.kind === "pan") {
         const { view: v } = latest.current;
-        queuePan((horizontal / plotWidth()) * (v.toMs - v.fromMs));
+        queuePan((intent.px / plotWidth()) * (v.toMs - v.fromMs));
         return;
       }
-      if (dy === 0) return;
-      event.preventDefault();
-      const clamped = Math.max(-WHEEL_MAX_DELTA, Math.min(WHEEL_MAX_DELTA, dy));
-      // Gulir ke atas / cubit melebar = perbesar (lebar < 1), seperti peta dan grafik pasar.
-      const factor = Math.exp(clamped * WHEEL_SENSITIVITY);
-      flashZoom(factor);
-      queueZoom(factor, ratioOf(event.clientX));
+      flashZoom(intent.factor);
+      queueZoom(intent.factor, ratioOf(event.clientX));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
@@ -266,54 +232,30 @@ export function useChartViewport({
     if (pointers.current.size === 0) setDragging(false);
     // Ketuk dua kali (mouse atau sentuh) menyetel ulang tampilan.
     if (wasTap) {
-      const now = event.timeStamp;
-      const prev = lastTap.current;
-      if (now - prev.at < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) < DOUBLE_TAP_PX) {
+      const tap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+      if (isDoubleTap(lastTap.current, tap)) {
         lastTap.current = { at: 0, x: 0, y: 0 };
         reset();
       } else {
-        lastTap.current = { at: now, x: event.clientX, y: event.clientY };
+        lastTap.current = tap;
       }
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const { view: v, boundsMemo: b } = latest.current;
+    const { view: v, boundsMemo: b, stepMs: s } = latest.current;
     const span = v.toMs - v.fromMs;
-    const handled = (() => {
-      switch (event.key) {
-        case "+":
-        case "=":
-          zoomNow(ZOOM_STEP);
-          return true;
-        case "-":
-        case "_":
-          zoomNow(1 / ZOOM_STEP);
-          return true;
-        case "ArrowLeft":
-          panNow(-span * KEY_PAN_FRACTION);
-          return true;
-        case "ArrowRight":
-          panNow(span * KEY_PAN_FRACTION);
-          return true;
-        case "Home":
-          panNow(b.fromMs - v.fromMs);
-          return true;
-        case "End":
-          panNow(b.toMs - v.toMs);
-          return true;
-        case "0":
-          reset();
-          return true;
-        case "f":
-        case "F":
-          fit();
-          return true;
-        default:
-          return false;
-      }
-    })();
-    if (handled) event.preventDefault();
+    const command = keyCommand(event.key);
+    if (!command) return;
+    event.preventDefault();
+    if (command === "zoomIn") commit(zoomAt(v, b, 0.5, ZOOM_STEP, s));
+    else if (command === "zoomOut") commit(zoomAt(v, b, 0.5, 1 / ZOOM_STEP, s));
+    else if (command === "panLeft") commit(panBy(v, b, -span * KEY_PAN_FRACTION));
+    else if (command === "panRight") commit(panBy(v, b, span * KEY_PAN_FRACTION));
+    else if (command === "home") commit(panBy(v, b, b.fromMs - v.fromMs));
+    else if (command === "end") commit(panBy(v, b, b.toMs - v.toMs));
+    else if (command === "reset") reset();
+    else fit();
   };
 
   return {
@@ -331,10 +273,7 @@ export function useChartViewport({
       onPointerCancel: onPointerEnd,
       onKeyDown,
       tabIndex: 0,
-      style: {
-        touchAction: "pan-y" as const,
-        cursor: dragging ? "grabbing" : (zooming ?? "crosshair"),
-      },
+      style: { touchAction: "pan-y" as const, cursor: dragging ? "grabbing" : (zooming ?? "crosshair") },
     },
   };
 }

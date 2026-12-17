@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   gapThresholdMs,
+  isolatedPoints,
   isolatedTs,
   nearestRow,
   toSensorPoints,
@@ -140,4 +141,21 @@ test("baris terdekat: dalam toleransi; di luar → null; buffer kosong → null"
   assert.equal(row.ts, T0 + 1_000);
   assert.equal(nearestRow(buf, T0 + 60_000, 1000), null);
   assert.equal(nearestRow({ ts: [], mq137: [], mq136: [], mq4: [], temp: [], hum: [] }, T0, 1000), null);
+});
+
+test("isolatedPoints mengembalikan titik terisolasi dan menghormati batas", () => {
+  const points = [
+    { ts: 1, value: 5 },
+    { ts: 2, value: null },
+    { ts: 3, value: 7 },
+    { ts: 4, value: null },
+    { ts: 5, value: 9 },
+  ];
+  assert.deepEqual(isolatedPoints(points, 10), [
+    { ts: 1, value: 5 },
+    { ts: 3, value: 7 },
+    { ts: 5, value: 9 },
+  ]);
+  assert.equal(isolatedPoints(points, 2).length, 2);
+  assert.deepEqual(isolatedPoints([{ ts: 1, value: 1 }, { ts: 2, value: 2 }], 10), []);
 });

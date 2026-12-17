@@ -19,14 +19,15 @@ import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { formatNumber } from "../../../../client/i18n/format";
 import type { MetricSummary, Point } from "../../../../shared/telemetry/summary.ts";
 import { barSizePx, baselineSplit, needsZeroBase, showsMarkers, toRangeBins } from "../../client/chart-type";
-import { MIN_Y_SPAN, Y_CLAMP, xTicks, yAxis, type XTick } from "../../client/chart-view";
-import { createHoverStore, hoverTarget } from "../../client/chart-hover";
-import { isolatedTs, viewExtremes } from "../../client/sensor-series";
+import { MIN_Y_SPAN, Y_CLAMP, xTicks, yAxis } from "../../client/chart-view";
+import { createHoverStore, hoveredTs, hoverTarget } from "../../client/chart-hover";
+import { isolatedPoints, viewExtremes } from "../../client/sensor-series";
 import type { SeriesKey } from "../../client/series";
 import { useChartType } from "../../hooks/useChartType";
 import type { SensorChartData } from "../../hooks/useSensorChart";
 import { ChartFetchError, ChartLoading, ChartNoticeView } from "../ChartStateViews";
-import ChartGapsInfo from "./ChartGapsInfo";
+import ChartLegend from "./ChartLegend";
+import { MarkerLabel, XTickLabel } from "./ChartMarks";
 import ChartReadout from "./ChartReadout";
 import ChartToolbar from "./ChartToolbar";
 import SensorTooltip from "./SensorTooltip";
@@ -55,88 +56,6 @@ const MARKER_SLACK_MS = 2_000;
 const ACTIVE_DOT = { r: 6, fill: "var(--nav)", stroke: "var(--c)", strokeWidth: 2 };
 const MARKER_DOT = { r: 3, fill: "var(--nav)", stroke: "var(--c)", strokeWidth: 2 };
 const MAX_LONE_DOTS = 200;
-
-type Place = "above" | "below" | "left";
-
-/** Label berbingkai untuk titik Maks/Min/Terakhir; dijepit agar tetap di dalam plot. */
-function MarkerLabel({
-  viewBox,
-  text,
-  place,
-  bounds,
-}: {
-  viewBox?: { x?: number; y?: number; width?: number; height?: number };
-  text: string;
-  place: Place;
-  bounds: [number, number];
-}) {
-  if (!viewBox) return null;
-  const cx = (viewBox.x ?? 0) + (viewBox.width ?? 0) / 2;
-  const cy = (viewBox.y ?? 0) + (viewBox.height ?? 0) / 2;
-  // Lebar dibulatkan ke kelipatan 2 px agar tepi kotak tidak jatuh di setengah piksel.
-  const width = Math.ceil((text.length * 7.4 + 18) / 2) * 2;
-  const height = 24;
-  const rawX = place === "left" ? cx - width - 12 : cx - width / 2;
-  const x = Math.max(bounds[0], Math.min(rawX, bounds[1] - width));
-  const rawY = place === "above" ? cy - height - 12 : place === "below" ? cy + 12 : cy - height / 2;
-  // Jaring pengaman: tepi atas kotak (termasuk garis 1 px) tidak pernah keluar dari SVG.
-  const y = Math.max(1, rawY);
-  return (
-    <g pointerEvents="none">
-      <rect x={x} y={y} width={width} height={height} rx={6} fill="var(--nav)" stroke="var(--c)" />
-      <text
-        x={x + width / 2}
-        y={y + height / 2}
-        dominantBaseline="central"
-        textAnchor="middle"
-        fill="var(--tx)"
-        fontSize={12}
-        fontWeight={600}
-      >
-        {text}
-      </text>
-    </g>
-  );
-}
-
-/** Tick X dua baris: jam, lalu tanggal pada tick pertama dan saat hari berganti. */
-function XTickLabel({
-  x,
-  y,
-  payload,
-  labels,
-}: {
-  x?: number;
-  y?: number;
-  payload?: { value?: number };
-  labels: Map<number, XTick>;
-}) {
-  const tick = labels.get(Number(payload?.value));
-  if (!tick) return null;
-  return (
-    <g transform={`translate(${x ?? 0},${y ?? 0})`}>
-      <text textAnchor="middle" fill="var(--mu)" fontSize={12}>
-        <tspan x={0} dy={14}>
-          {tick.time}
-        </tspan>
-        {tick.date && (
-          <tspan x={0} dy={16} fontWeight={600} fill="var(--lab)">
-            {tick.date}
-          </tspan>
-        )}
-      </text>
-    </g>
-  );
-}
-
-/** Waktu titik yang sedang diperiksa dari state mouse/sentuh Recharts. */
-function hoveredTs(state: unknown, points: readonly { ts: number }[]): number | null {
-  const s = state as { activeLabel?: unknown; activeIndex?: unknown; activeTooltipIndex?: unknown } | null;
-  const label = Number(s?.activeLabel);
-  if (s?.activeLabel !== undefined && Number.isFinite(label)) return label;
-  const index = Number(s?.activeTooltipIndex ?? s?.activeIndex);
-  return Number.isInteger(index) && points[index] ? points[index].ts : null;
-}
 
 /**
  * Grafik Recharts satu sensor: area, garis rata-rata, penanda berlabel, tooltip
@@ -207,9 +126,7 @@ export default function SensorChart({
 
   const axis = useMemo(() => {
     const values =
-      type === "range"
-        ? bins.flatMap((b) => [b.low, b.high])
-        : points.flatMap((p) => (p.value === null ? [] : [p.value]));
+      type === "range" ? bins.flatMap((b) => [b.low, b.high]) : points.flatMap((p) => (p.value === null ? [] : [p.value]));
     if (!isZoomed) {
       if (metric?.min) values.push(metric.min.value);
       if (metric?.max) values.push(metric.max.value);
@@ -226,18 +143,10 @@ export default function SensorChart({
   const markers = showsMarkers(type, points.length, innerWidth);
 
   // Titik tunggal (tetangganya putus) tidak punya garis, jadi digambar sebagai titik.
-  // Hanya titik itu yang dirender (bukan callback per titik), dan dibatasi agar ringan.
-  const lonePoints = useMemo(() => {
-    if (type === "columns" || type === "range") return [];
-    const lone = isolatedTs(points);
-    if (lone.size === 0) return [];
-    const out: { ts: number; value: number }[] = [];
-    for (const p of points) {
-      if (p.value !== null && lone.has(p.ts)) out.push({ ts: p.ts, value: p.value });
-      if (out.length >= MAX_LONE_DOTS) break;
-    }
-    return out;
-  }, [type, points]);
+  const lonePoints = useMemo(
+    () => (type === "columns" || type === "range" ? [] : isolatedPoints(points, MAX_LONE_DOTS)),
+    [type, points],
+  );
 
   const firstTs = points.find((p) => p.value !== null)?.ts ?? null;
   const lastTs = points.findLast((p) => p.value !== null)?.ts ?? null;
@@ -402,19 +311,9 @@ export default function SensorChart({
             />
           )}
           {lonePoints.map((p) => (
-            <ReferenceDot
-              key={p.ts}
-              x={p.ts}
-              y={p.value}
-              r={4}
-              fill="var(--c)"
-              stroke="var(--nav)"
-              strokeWidth={2}
-            />
+            <ReferenceDot key={p.ts} x={p.ts} y={p.value} r={4} fill="var(--c)" stroke="var(--nav)" strokeWidth={2} />
           ))}
-          {avg !== null && (
-            <ReferenceLine y={avg} stroke="var(--lab)" strokeWidth={2} strokeDasharray="6 6" />
-          )}
+          {avg !== null && <ReferenceLine y={avg} stroke="var(--lab)" strokeWidth={2} strokeDasharray="6 6" />}
           {max && (
             <ReferenceDot
               x={max.ts}
@@ -454,49 +353,8 @@ export default function SensorChart({
 
   return (
     <figure aria-label={ariaLabel} className="m-0 flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs leading-4 text-[var(--mu)]">
-        {type === "baseline" ? (
-          <>
-            <span className="inline-flex items-center gap-2">
-              <i aria-hidden="true" className="inline-block h-3 w-3 rounded-sm bg-[var(--c)] opacity-60" />
-              {legendName} · {t("chart.aboveAvg")}
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <i aria-hidden="true" className="inline-block h-3 w-3 rounded-sm bg-[var(--mu)] opacity-60" />
-              {t("chart.belowAvg")}
-            </span>
-          </>
-        ) : (
-          <span className="inline-flex items-center gap-2">
-            {type === "columns" || type === "range" ? (
-              <i aria-hidden="true" className="inline-block h-3 w-3 rounded-sm bg-[var(--c)]" />
-            ) : (
-              <i aria-hidden="true" className="inline-block w-6 border-t-2 border-[var(--c)]" />
-            )}
-            {type === "range" ? `${legendName} · ${t("chartType.range")}` : legendName}
-          </span>
-        )}
-        <span className="inline-flex items-center gap-2">
-          <i aria-hidden="true" className="inline-block w-6 border-t-2 border-dashed border-[var(--lab)]" />
-          {t("stats.average")}
-        </span>
-        <span className="inline-flex items-center gap-2">
-          <i
-            aria-hidden="true"
-            className="inline-block h-3 w-3 rounded-full border-2 border-[var(--nav)] bg-[var(--c)] shadow-[0_0_0_1px_var(--c)]"
-          />
-          {t("chart.marks")}
-        </span>
-        {/* Cara membaca grafik di ujung baris legenda (satu tempat untuk
-            "kunci" grafik), diringkas menjadi satu ikon info. */}
-        <ChartGapsInfo />
-      </div>
-      <ChartToolbar
-        type={type}
-        onType={setType}
-        isDetached={viewport.isDetached}
-        onBackToLive={viewport.backToLive}
-      />
+      <ChartLegend type={type} legendName={legendName} />
+      <ChartToolbar type={type} onType={setType} isDetached={viewport.isDetached} onBackToLive={viewport.backToLive} />
       <div
         ref={setBody}
         {...bind}
@@ -506,14 +364,7 @@ export default function SensorChart({
       >
         {body}
       </div>
-      <ChartReadout
-        hover={hover}
-        buffer={buffer}
-        fromMs={view.fromMs}
-        toMs={view.toMs}
-        stepMs={stepMs}
-        sensor={sensor}
-      />
+      <ChartReadout hover={hover} buffer={buffer} fromMs={view.fromMs} toMs={view.toMs} stepMs={stepMs} sensor={sensor} />
       <figcaption className="text-center text-sm font-semibold leading-5 text-[var(--lab)]">{xTitle}</figcaption>
     </figure>
   );

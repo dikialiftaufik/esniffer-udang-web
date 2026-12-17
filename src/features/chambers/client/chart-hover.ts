@@ -51,3 +51,12 @@ export function hoverTarget(ts: number, range: HoverRange): number | null {
   if (ts > nowMs || ts < firstTs - toleranceMs || ts > lastTs + toleranceMs) return null;
   return ts;
 }
+
+/** Waktu titik yang sedang diperiksa dari state mouse/sentuh Recharts. */
+export function hoveredTs(state: unknown, points: readonly { ts: number }[]): number | null {
+  const s = state as { activeLabel?: unknown; activeIndex?: unknown; activeTooltipIndex?: unknown } | null;
+  const label = Number(s?.activeLabel);
+  if (s?.activeLabel !== undefined && Number.isFinite(label)) return label;
+  const index = Number(s?.activeTooltipIndex ?? s?.activeIndex);
+  return Number.isInteger(index) && points[index] ? points[index].ts : null;
+}

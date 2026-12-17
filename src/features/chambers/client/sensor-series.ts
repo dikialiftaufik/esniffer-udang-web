@@ -65,6 +65,18 @@ export function isolatedTs(points: readonly SensorPoint[]): Set<number> {
   return out;
 }
 
+/** Titik nyata yang terisolasi (maksimal `limit`), untuk digambar sebagai titik. */
+export function isolatedPoints(points: readonly SensorPoint[], limit: number): { ts: number; value: number }[] {
+  const lone = isolatedTs(points);
+  const out: { ts: number; value: number }[] = [];
+  if (lone.size === 0) return out;
+  for (const p of points) {
+    if (p.value !== null && lone.has(p.ts)) out.push({ ts: p.ts, value: p.value });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /**
  * Titik grafik satu sensor di [fromMs, toMs]. Bila titik ≤ 2 × lebar plot semua
  * dipertahankan; selain itu M4 (pertama, terakhir, min, maks per kolom piksel)

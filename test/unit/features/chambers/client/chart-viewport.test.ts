@@ -6,9 +6,12 @@ import {
   clampViewport,
   fitTo,
   followViewport,
+  isDoubleTap,
   isFull,
+  keyCommand,
   minSpanMs,
   panBy,
+  wheelIntent,
   zoomAt,
 } from "../../../../../src/features/chambers/client/chart-viewport.ts";
 
@@ -87,4 +90,38 @@ test("mode live: lebar dipertahankan dan ujung kanan menempel ke jendela yang ma
   const followed = followViewport(view, next);
   assert.equal(followed.toMs, next.toMs);
   assert.equal(followed.toMs - followed.fromMs, 2 * MIN);
+});
+
+test("keyCommand memetakan tombol grafik dan mengabaikan lainnya", () => {
+  assert.equal(keyCommand("+"), "zoomIn");
+  assert.equal(keyCommand("-"), "zoomOut");
+  assert.equal(keyCommand("ArrowLeft"), "panLeft");
+  assert.equal(keyCommand("F"), "fit");
+  assert.equal(keyCommand("0"), "reset");
+  assert.equal(keyCommand("a"), null);
+});
+
+test("wheelIntent: gulir tegak = zoom, Shift atau mendatar = geser, nol = abaikan", () => {
+  const base = { deltaX: 0, deltaY: 0, deltaMode: 0, shiftKey: false };
+  assert.equal(wheelIntent(base), null);
+  const up = wheelIntent({ ...base, deltaY: -100 });
+  assert.ok(up?.kind === "zoom" && up.factor < 1);
+  const down = wheelIntent({ ...base, deltaY: 100 });
+  assert.ok(down?.kind === "zoom" && down.factor > 1);
+  assert.deepEqual(wheelIntent({ ...base, deltaY: 40, shiftKey: true }), { kind: "pan", px: 40 });
+  assert.deepEqual(wheelIntent({ ...base, deltaX: 30 }), { kind: "pan", px: 30 });
+});
+
+test("wheelIntent membatasi lompatan satu peristiwa", () => {
+  const base = { deltaX: 0, deltaMode: 0, shiftKey: false };
+  const a = wheelIntent({ ...base, deltaY: 5_000 });
+  const b = wheelIntent({ ...base, deltaY: 120 });
+  assert.deepEqual(a, b);
+});
+
+test("isDoubleTap butuh waktu dan jarak yang dekat", () => {
+  const first = { at: 1_000, x: 10, y: 10 };
+  assert.equal(isDoubleTap(first, { at: 1_200, x: 12, y: 11 }), true);
+  assert.equal(isDoubleTap(first, { at: 1_400, x: 12, y: 11 }), false);
+  assert.equal(isDoubleTap(first, { at: 1_200, x: 80, y: 10 }), false);
 });
