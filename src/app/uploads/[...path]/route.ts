@@ -32,6 +32,11 @@ export async function GET(
       }
     }
 
+    // Foto draf hanya boleh dibaca pemiliknya lewat API draf.
+    if (segments[0].toLowerCase() === "drafts") {
+      return new Response("Not Found", { status: 404 });
+    }
+
     const uploadsBase = path.join(process.cwd(), "public", "uploads");
     const filePath = path.resolve(uploadsBase, ...segments);
 

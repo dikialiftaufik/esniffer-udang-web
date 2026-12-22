@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
 import { useEffect, useRef, useState } from "react";
 import { formatWibDateTime } from "../../../shared/time/datetime.ts";
 import { useNotifications } from "../hooks/useNotifications";
@@ -29,6 +30,7 @@ const BellIcon = ({ className = "" }: { className?: string }) => (
 );
 
 export default function NotificationBell() {
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const {
     isSignedIn,
@@ -93,8 +95,8 @@ export default function NotificationBell() {
           aria-haspopup="menu"
           aria-label={
             unreadCount > 0
-              ? `${unreadCount} notifikasi belum dibaca`
-              : "Notifikasi"
+              ? t("detail.bell.unread", { count: unreadCount })
+              : t("detail.bell.title")
           }
           className="relative min-h-[44px] min-w-[44px] p-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 flex items-center justify-center"
         >
@@ -113,7 +115,7 @@ export default function NotificationBell() {
         {isOpen && (
           <div
             role="menu"
-            aria-label="Riwayat notifikasi"
+            aria-label={t("detail.bell.history")}
             className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 overflow-hidden z-20"
             style={{
               background: "linear-gradient(180deg, #24407f 0%, #16295c 100%)",
@@ -122,7 +124,7 @@ export default function NotificationBell() {
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-white/10">
               <h3 className="text-sm font-mono font-bold text-white">
-                Notifikasi
+                {t("detail.bell.title")}
               </h3>
               <button
                 onClick={markAllRead}
@@ -132,13 +134,13 @@ export default function NotificationBell() {
                   color: unreadCount > 0 ? "#6EE7B7" : "#6B7280",
                 }}
               >
-                Tandai semua dibaca
+                {t("detail.bell.markAll")}
               </button>
             </div>
 
             {notifications.length === 0 && !loading ? (
               <div className="px-3 py-6 text-center text-[12px] font-mono text-white/50">
-                Tidak ada notifikasi
+                {t("detail.bell.empty")}
               </div>
             ) : (
               <>
@@ -167,7 +169,7 @@ export default function NotificationBell() {
                           </p>
                           {n.sessionId && (
                             <p className="text-[10px] font-mono text-white/40 truncate">
-                              Sesi: {n.sessionId}
+                              {t("detail.bell.session", { id: n.sessionId })}
                             </p>
                           )}
                         </div>
@@ -182,7 +184,7 @@ export default function NotificationBell() {
                     disabled={loading}
                     className="w-full px-3 py-2 text-center text-[12px] font-mono text-white/70 hover:text-white border-t border-white/10 disabled:opacity-50"
                   >
-                    {loading ? "Memuat…" : "Lebih banyak"}
+                    {t(loading ? "detail.bell.loading" : "detail.bell.more")}
                   </button>
                 )}
               </>
@@ -232,7 +234,7 @@ export default function NotificationBell() {
                   id="notify-modal-title"
                   className="text-base font-mono font-bold text-white"
                 >
-                  Sesi Siap Dimulai
+                  {t("detail.bell.ready")}
                 </h3>
                 <p
                   id="notify-modal-message"
@@ -249,9 +251,9 @@ export default function NotificationBell() {
                   type="checkbox"
                   checked={audioEnabled}
                   onChange={(e) => setAudioEnabled(e.target.checked)}
-                  className="accent-emerald-500 w-4 h-4"
+                  className="ui-checkbox"
                 />
-                Audio lonceng
+                {t("detail.bell.audio")}
               </label>
             </div>
 
@@ -259,7 +261,7 @@ export default function NotificationBell() {
               onClick={() => dismissAlert(true)}
               className="w-full py-2.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100 text-sm font-mono font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
             >
-              Tutup
+              {t("detail.close")}
             </button>
           </div>
         </div>

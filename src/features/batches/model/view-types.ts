@@ -14,6 +14,8 @@ export interface SessionItem {
   durationSeconds?: number | null;
   shrimpTempC: number | null;
   shrimpWeightG: number | null;
+  /** Suhu per udang; kosong pada sesi lama. */
+  shrimpTemps?: number[];
 }
 
 export interface GroupItem {
@@ -51,6 +53,12 @@ export interface PhotoItem {
 export interface BatchDetail {
   batchId: string;
   departedAtUtc: string | null;
+  departureLocation?: string | null;
+  buyerName?: string | null;
+  /** Hanya terisi untuk ADMIN. */
+  buyerEmail?: string | null;
+  shrimpMeasurements?: { no: number; tempC: number | null; lengthCm: number | null; visualCheck: string }[];
+  revisionId?: string | null;
   procuredAtUtc: string;
   arrivedAtUtc: string;
   marketSource: string;
@@ -83,6 +91,8 @@ export type SessionModalState = {
   durationMinutes: number;
   shrimpTemps: string[];
   shrimpWeightG: string;
+  /** Nilai tersimpan saat modal edit dibuka. */
+  original?: { temp: string; weight: string; rows: number; revisionId: string | null };
   photos: File[];
   photoPreviews: string[];
   photoCaptions: string[];

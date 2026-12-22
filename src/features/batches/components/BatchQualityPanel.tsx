@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useState } from "react";
 
 interface QualityReport {
@@ -9,21 +11,21 @@ interface QualityReport {
   reasons: Record<string, number>;
   batchIssues: string[];
 }
-const labels: Record<string, string> = {
-  BATCH_UNLOCKED: "Batch belum dikunci",
-  SHRIMP_TYPE_MISSING: "Jenis udang belum tercatat",
-  SESSION_MISSING: "Reading belum memiliki sesi",
-  SESSION_NOT_COMPLETE: "Sesi belum selesai",
-  SESSION_DEVICE_MISSING: "Chamber atau alat belum lengkap",
-  RELATION_MISMATCH: "Relasi data tidak konsisten",
-  TIMEPOINT_MISMATCH: "Tahap dan waktu pengamatan tidak konsisten",
-  TIME_NOT_SYNCED: "Waktu sensor belum tersinkron",
-  OUTSIDE_SESSION_WINDOW: "Reading di luar waktu sesi",
-  OBSERVATION_INVALID: "Berat atau suhu tahap belum valid",
-  BASELINE_MISSING: "Baseline valid belum tersedia",
-  BASELINE_FLAG_MISMATCH: "Penandaan baseline tidak sesuai waktu",
-  BASELINE_READING: "Reading baseline dipisahkan dari sampel",
-};
+const REASON_KEY = {
+  BATCH_UNLOCKED: "detail.quality.BATCH_UNLOCKED",
+  SHRIMP_TYPE_MISSING: "detail.quality.SHRIMP_TYPE_MISSING",
+  SESSION_MISSING: "detail.quality.SESSION_MISSING",
+  SESSION_NOT_COMPLETE: "detail.quality.SESSION_NOT_COMPLETE",
+  SESSION_DEVICE_MISSING: "detail.quality.SESSION_DEVICE_MISSING",
+  RELATION_MISMATCH: "detail.quality.RELATION_MISMATCH",
+  TIMEPOINT_MISMATCH: "detail.quality.TIMEPOINT_MISMATCH",
+  TIME_NOT_SYNCED: "detail.quality.TIME_NOT_SYNCED",
+  OUTSIDE_SESSION_WINDOW: "detail.quality.OUTSIDE_SESSION_WINDOW",
+  OBSERVATION_INVALID: "detail.quality.OBSERVATION_INVALID",
+  BASELINE_MISSING: "detail.quality.BASELINE_MISSING",
+  BASELINE_FLAG_MISMATCH: "detail.quality.BASELINE_FLAG_MISMATCH",
+  BASELINE_READING: "detail.quality.BASELINE_READING",
+} as const;
 
 export default function BatchQualityPanel({
   batchId,
@@ -32,6 +34,9 @@ export default function BatchQualityPanel({
   batchId: string;
   apiFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 }) {
+  const { t, locale } = useI18n();
+  const label = (reason: string) =>
+    reason in REASON_KEY ? t(REASON_KEY[reason as keyof typeof REASON_KEY]) : null;
   const [report, setReport] = useState<QualityReport | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,14 +74,13 @@ export default function BatchQualityPanel({
   return (
     <section
       className="p-5 rounded-2xl bg-white/10 border border-white/20 space-y-3"
-      aria-label="Kualitas dataset"
+      aria-label={t("detail.quality.title")}
     >
       <h3 className="font-mono font-bold text-white text-sm">
-        Kualitas dataset
+        {t("detail.quality.title")}
       </h3>
       <p className="text-xs text-white/65">
-        Periksa kelengkapan dan kualitas sensor sebelum mengunduh dataset. Data
-        mentah tetap tersedia pada ekspor biasa.
+        {t("detail.quality.desc")}
       </p>
       <div className="flex flex-wrap gap-3">
         <button
@@ -85,7 +89,7 @@ export default function BatchQualityPanel({
           onClick={() => void request(false)}
           className="min-h-11 px-4 border border-cyan-400/40 rounded-xl text-xs text-cyan-100"
         >
-          {busy ? "Memproses…" : "Periksa kualitas"}
+          {t(busy ? "detail.processing" : "detail.quality.check")}
         </button>
         <button
           type="button"
@@ -93,38 +97,37 @@ export default function BatchQualityPanel({
           onClick={() => void request(true)}
           className="min-h-11 px-4 border border-emerald-400/40 rounded-xl text-xs text-emerald-100 disabled:opacity-50"
         >
-          Unduh dataset ML
+          {t("detail.quality.download")}
         </button>
       </div>
       {error && (
         <p role="alert" className="text-xs text-rose-300">
-          {error}
+          {errorText(locale, error)}
         </p>
       )}
       {report && (
         <div aria-live="polite" className="text-xs text-white/80 space-y-2">
           <p>
-            {report.checked} reading diperiksa · {report.included} lolos ·{" "}
-            {report.excluded} dikecualikan.
+            {t("detail.quality.summary", { checked: report.checked, included: report.included, excluded: report.excluded })}
           </p>
           {report.batchIssues.map((reason) => (
             <p key={reason} className="text-amber-200">
-              {labels[reason] ?? reason}
+              {label(reason) ?? reason}
             </p>
           ))}
           <ul className="space-y-1">
             {Object.entries(report.reasons).map(([reason, count]) => (
               <li key={reason}>
-                {labels[reason] ??
+                {label(reason) ??
                   (reason.startsWith("SENSOR_INVALID_")
-                    ? `Sensor ${reason.slice(15).toLowerCase()} tidak valid`
+                    ? t("detail.quality.sensorInvalid", { sensor: reason.slice(15).toLowerCase() })
                     : reason)}
                 : {count}
               </li>
             ))}
           </ul>
           <p className="text-white/50">
-            Satu reading dapat memiliki lebih dari satu alasan pengecualian.
+            {t("detail.quality.note")}
           </p>
         </div>
       )}

@@ -55,11 +55,6 @@ export function useBatchDetail() {
 
   // Form edit semua bagian (ikon pensil): satu tombol, pengadaan + kondisi &
   // dokumentasi + pengelompokan dalam satu form.
-  const [editOpen, setEditOpen] = useState(false);
-
-  const [savingEdit, setSavingEdit] = useState(false);
-
-  const [editError, setEditError] = useState<string | null>(null);
 
   const { message: notice, notify, dismiss } = useSuccessNotice();
 
@@ -161,61 +156,22 @@ export function useBatchDetail() {
   };
 
   const handleLock = async () => {
-    if (
-      !window.confirm(
-        `Kunci batch ${batchId}? Setelah terkunci tidak bisa diubah.`,
-      )
-    ) {
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
       await callJson(`/api/v1/batches/${encodeURIComponent(batchId)}/lock`, {});
-      notify(`Batch ${batchId} berhasil dikunci.`);
       refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengunci batch");
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const ending = useEndTesting({ batchId, callJson, notify, refresh });
+  const ending = useEndTesting({ batchId, callJson, refresh });
 
-  const startEdit = () => setEditOpen(true);
-
-  const closeEdit = () => {
-    setEditOpen(false);
-    setEditError(null);
-  };
-
-  const saveEdit = async (payload: Record<string, unknown>) => {
-    setSavingEdit(true);
-    setEditError(null);
-    try {
-      const response = await apiFetch(
-        `/api/v1/batches/${encodeURIComponent(batchId)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok)
-        throw new Error(body.error?.message ?? "Gagal menyimpan perubahan");
-      closeEdit();
-      notify("Data batch berhasil diperbarui.");
-      refresh();
-    } catch (err) {
-      setEditError(
-        err instanceof Error ? err.message : "Gagal menyimpan perubahan",
-      );
-    } finally {
-      setSavingEdit(false);
-    }
-  };
   const calibration = useBatchCalibration({
     batch,
     user,
@@ -287,7 +243,7 @@ export function useBatchDetail() {
     };
   }, [user, apiFetch, batchId, refreshKey]);
 
-  canAutoRefreshRef.current = !sessionModal && !editOpen && !busy && !ending.open;
+  canAutoRefreshRef.current = !sessionModal && !busy && !ending.open;
 
   refreshRef.current = refresh;
 
@@ -374,9 +330,6 @@ export function useBatchDetail() {
     setColdChamberErrors,
     chambers,
     refreshKey,
-    editOpen,
-    savingEdit,
-    editError,
     notice,
     dismiss,
     handleSaveColdChamber,
@@ -384,9 +337,6 @@ export function useBatchDetail() {
     chamberName,
     deviceLabel,
     handleLock,
-    startEdit,
-    closeEdit,
-    saveEdit,
     calibration,
     photos,
     sessions,

@@ -16,10 +16,15 @@ export const DRAFT_MAX_PAYLOAD_BYTES = 64 * 1024;
 export const DRAFT_STEP_COUNT = 3;
 /** Batas jumlah draf terbuka per akun — mencegah penumpukan tanpa disadari. */
 export const DRAFT_MAX_OPEN_PER_OWNER = 20;
+/** Batas foto yang disimpan satu draf — pengaman disk. */
+export const DRAFT_MAX_PHOTOS = 60;
 
 /** Field teks tunggal yang boleh ada di draf (nilai form apa adanya). */
 export const DRAFT_STRING_KEYS = [
   "departedAt",
+  "departureLocation",
+  "buyerName",
+  "buyerEmail",
   "coolerDeparture",
   "procuredAt",
   "arrivedAt",
@@ -36,12 +41,17 @@ export const DRAFT_STRING_KEYS = [
   "sampleShrimpCountCold",
 ] as const;
 
-/** Field daftar teks: pengukuran per ekor dan caption foto. */
+/** Field daftar teks: pengukuran per ekor, caption foto, dan id berkasnya. */
 export const DRAFT_ARRAY_KEYS = [
   "shrimpTemperatures",
   "shrimpLengths",
   "batchCaptions",
   "groupingCaptions",
+  "shrimpVisuals",
+  "departureCaptions",
+  "departurePhotoIds",
+  "batchPhotoIds",
+  "groupingPhotoIds",
 ] as const;
 
 /** Field boolean: pengakuan deviasi durasi transport. */

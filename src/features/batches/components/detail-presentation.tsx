@@ -28,41 +28,28 @@ export /** Tombol ikon tidak teks: cukup target sentuh 42px, tetap ring fokus. *
 const btnAksi =
   "w-[42px] h-[42px] rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70";
 
-export /** Tanggal + jam WIB (UTC+7) — input wizard memakai datetime-local WIB. */
-const dtFmt = new Intl.DateTimeFormat("id-ID", {
+/** Waktu 24 jam di kedua bahasa. */
+const INTL = { id: "id-ID", en: "en-GB" } as const;
+type Lang = keyof typeof INTL;
+
+/** Tanggal + jam WIB (UTC+7) — input wizard memakai datetime-local WIB. */
+export const formatWhen = (locale: Lang, date: Date) =>
+  new Intl.DateTimeFormat(INTL[locale], {
   day: "numeric",
   month: "long",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
   timeZone: WIB_TIME_ZONE,
-});
+  }).format(date);
 
-export /** Angka id-ID (koma desimal) — dipakai semua nilai numerik di section ini. */
-const numFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 });
-
-export const SOURCE_LABEL: Record<string, string> = {
-  market: "Pasar",
-  supermarket: "Supermarket",
-  farm: "Tambak",
-};
-
-export const CONDITION_LABEL: Record<string, string> = {
-  alive: "Hidup saat dibeli",
-  dead: "Mati saat dibeli",
-};
-
-export const VISUAL_LABEL: Record<string, string> = {
-  normal: "Normal",
-  melanosis: "Melanosis (bintik hitam)",
-  damaged: "Rusak fisik",
-  mixed_species: "Campur spesies lain",
-};
+const numFmt = (locale: Lang, digits = 1) =>
+  new Intl.NumberFormat(INTL[locale], { maximumFractionDigits: digits });
 
 export const EM_DASH = "—";
 
-export const num = (v: number | null | undefined, unit = "") =>
-  v === null || v === undefined ? EM_DASH : `${numFmt.format(v)}${unit}`;
+export const num = (v: number | null | undefined, unit = "", locale: Lang = "id") =>
+  v === null || v === undefined ? EM_DASH : `${numFmt(locale).format(v)}${unit}`;
 
 export /**
  * Nilai angka dengan penanda amber bila menyimpang dari acuan protokol
@@ -71,10 +58,11 @@ export /**
  */
 const numWithWarning = (
   v: number | null | undefined,
-  warning: string | null,
+    warning: string | null,
   unit = "",
+  locale: Lang = "id",
 ) => {
-  const text = num(v, unit);
+  const text = num(v, unit, locale);
   if (!warning) return text;
   return (
     <>
@@ -89,19 +77,16 @@ const numWithWarning = (
   );
 };
 
-export /** Tabel riwayat boleh 2 desimal (sensor suhu 0,25 langkah). */
-const tabelNumFmt = new Intl.NumberFormat("id-ID", {
-  maximumFractionDigits: 2,
-});
+/** Tabel riwayat boleh 2 desimal (sensor suhu 0,25 langkah). */
+export const tabelNum = (v: number, locale: Lang = "id") => numFmt(locale, 2).format(v);
 
 export /** Durasi beli→tiba: menit bila <1 jam, jam berpecahan desimal bila ≥1 jam. */
-const durationText = (procuredIso: string, arrivedIso: string) => {
+const durationText = (procuredIso: string, arrivedIso: string, locale: Lang = "id") => {
   const minutes = Math.round(
     (Date.parse(arrivedIso) - Date.parse(procuredIso)) / 60_000,
   );
-  return minutes < 60
-    ? `${minutes} menit`
-    : `${numFmt.format(minutes / 60)} jam`;
+    if (minutes < 60) return `${minutes} ${locale === "en" ? "min" : "menit"}`;
+  return `${numFmt(locale).format(minutes / 60)} ${locale === "en" ? "h" : "jam"}`;
 };
 
 export /**

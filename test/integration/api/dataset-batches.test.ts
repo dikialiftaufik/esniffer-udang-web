@@ -26,7 +26,7 @@ import {
 } from "../../../src/server/db/client.ts";
 import { seedCalibration } from "../../helpers/calibration.ts";
 
-const DAY = "2099-02-02";
+const DAY = "2020-02-02";
 const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–12:00
 const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–12:00
 
@@ -43,6 +43,8 @@ function batchBody(overrides: Record<string, unknown> = {}) {
   return {
     departedAtUtc: DEPARTED,
     procuredAtUtc: PROCURED,
+    departureLocation: "Lab uji",
+    buyerName: "Pembeli uji",
     marketSource: "Pasar Bebas Ketik Manual",
     sourceType: "market",
     shrimpType: "vaname",
@@ -148,15 +150,15 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   after(async () => {
     await prisma.sensorReading.deleteMany({ where: { deviceId } });
     await prisma.measurementSession.deleteMany({
-      where: { batchId: { startsWith: "BT-20990202" } },
+      where: { batchId: { startsWith: "BT-20200202" } },
     });
     await prisma.sampleGroup.deleteMany({
-      where: { batchId: { startsWith: "BT-20990202" } },
+      where: { batchId: { startsWith: "BT-20200202" } },
     });
     await prisma.collectionBatch.deleteMany({
-      where: { batchId: { startsWith: "BT-20990202" } },
+      where: { batchId: { startsWith: "BT-20200202" } },
     });
-    for (const suffix of ["BT-20990202-01", "BT-20990202-02"]) {
+    for (const suffix of ["BT-20200202-01", "BT-20200202-02"]) {
       await rm(path.join(process.cwd(), "public", "uploads", suffix), {
         recursive: true,
         force: true,
@@ -180,7 +182,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     );
     assert.strictEqual(res.status, 201);
     const body = await res.json();
-    assert.match(body.data.batchId, /^BT-20990202-\d{2}$/);
+    assert.match(body.data.batchId, /^BT-20200202-\d{2}$/);
     assert.strictEqual(body.data.sourceType, "market");
     assert.strictEqual(body.data.sizeGrade, 25); // Math.round(12 / 485.5 * 1000), dihitung server
     assert.strictEqual(body.data.departedAtUtc, DEPARTED);
@@ -241,8 +243,8 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   });
 
   it("2. POST /batches menerima jumlah udang kecil dan menolak yang tidak masuk akal (422)", async () => {
-    // Dulu shrimpCount < 10 ditolak; kini minimal 1 ekor (tanpa batas atas).
-    for (const shrimpCount of [1, 5, 40]) {
+    // Minimal 2 ekor (satu per kelompok), tanpa batas atas.
+    for (const shrimpCount of [2, 5, 40]) {
       const accepted = await createBatch(
         new Request("http://localhost:3000/api/v1/batches", {
           method: "POST",
@@ -258,7 +260,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
       assert.strictEqual((await accepted.json()).data.shrimpCount, shrimpCount);
     }
 
-    for (const shrimpCount of [0, -3, 12.5, "dua belas", 1e30]) {
+    for (const shrimpCount of [0, 1, -3, 12.5, "dua belas", 1e30]) {
       const res = await createBatch(
         new Request("http://localhost:3000/api/v1/batches", {
           method: "POST",
@@ -474,7 +476,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
 
   it("4. POST /batches menolak cold-chain >3 jam tanpa deviasi (422) dan menerima dengan deviasi", async () => {
     // Lintas hari: >3 jam dari beli (07:30 WIB) dan tetap di jendela 05:00–12:00.
-    const late = batchBody({ arrivedAtUtc: "2099-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
+    const late = batchBody({ arrivedAtUtc: "2020-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
     const refused = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { parseColdStorageMode, serializeGroup } from "../../server/dataset.ts";
-import { lockEditableBatch, parseGrouping } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, lockEditableBatch, parseGrouping } from "../../server/groups.ts";
+import { assertSampleCountCoversSessions } from "../../server/shrimp-measurements.ts";
 import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseBoundedNumber, parsePositiveNumber } from "../../../../server/http/validation.ts";
@@ -117,6 +118,21 @@ export async function updateGroup({ request, context }: ServiceEnv<{ groupId: st
 
   const updated = await prisma.$transaction(async (tx) => {
     await lockEditableBatch(tx, group.batchId);
+    if (typeof data.sampleShrimpCount === "number" && data.sampleShrimpCount < group.sampleShrimpCount)
+      await assertSampleCountCoversSessions(tx, groupId, data.sampleShrimpCount);
+    if (typeof data.sampleShrimpCount === "number" && data.sampleShrimpCount > group.sampleShrimpCount) {
+      const others = await tx.sampleGroup.findMany({
+        where: { batchId: group.batchId, groupId: { not: groupId } },
+        select: { sampleShrimpCount: true },
+      });
+      assertGroupsFitPurchase(group.batch.shrimpCount, [
+        data.sampleShrimpCount,
+        ...others.map((g) => g.sampleShrimpCount),
+      ]);
+    }
+    // Kalibrasi melekat pada ruang tempat ia dijalankan.
+    if (data.chamberId !== undefined && group.chamberId && data.chamberId !== group.chamberId)
+      await tx.groupCalibration.deleteMany({ where: { groupId } });
     return tx.sampleGroup.update({ where: { groupId }, data });
   });
   return jsonResponse(serializeGroup(updated));

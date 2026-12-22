@@ -9,9 +9,11 @@ import { isShrimpType } from "../../../shared/dataset/shrimp.ts";
 import {
   COOLER_TEMP_WARN_FROM_C,
   DECIMAL_5_2_MAX_ABS,
+  MIN_BATCH_SHRIMP,
   SHRIMP_COUNT_GUIDE_MAX,
   SHRIMP_COUNT_GUIDE_MIN,
   isColdChainCompliant,
+  isFutureTime,
   isProcurementWindow,
   transportDurationMs,
 } from "../../../shared/dataset/dataset.ts";
@@ -22,6 +24,11 @@ export type WizardErrors = Record<string, string>;
 /** Pesan tunggal untuk ketiga titik waktu yang wajib di jendela pengadaan. */
 const WINDOW_MESSAGE =
   "Harus di antara 05:00–12:00 WIB (Anda mengisi jam di luar jendela).";
+
+const FUTURE_MESSAGE = "Tidak boleh di masa depan.";
+const DECIMALS_MESSAGE = "Maksimal 2 angka desimal.";
+
+const hasExtraDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) > 1e-7;
 
 /** Nilai `sourceType` yang diakui kontrak API (lowercase). */
 export const SOURCE_TYPE_VALUES = ["market", "supermarket", "farm"] as const;
@@ -172,9 +179,13 @@ export function parseFormNumber(value: string): number | null {
 /** Field milik langkah 1 — keberangkatan & sumber. */
 export const STEP_A_FIELDS = [
   "departedAt",
+  "departureLocation",
+  "buyerName",
+  "buyerEmail",
   "coolerDeparture",
   "marketSource",
   "sourceType",
+  "departurePhotos",
 ] as const;
 /** Field milik langkah 2 — pembelian & kondisi udang (temuan visual ikut di sini). */
 export const STEP_B_FIELDS = [
@@ -191,7 +202,7 @@ export const STEP_B_FIELDS = [
 ] as const;
 
 /** Field dinamis pengukuran per ekor: `shrimpTemp-3`, `shrimpLength-12`, dst. */
-export const SHRIMP_ROW_FIELD_PATTERN = /^shrimp(?:Temp|Length)-\d+$/;
+export const SHRIMP_ROW_FIELD_PATTERN = /^shrimp(?:Temp|Length|Visual)-\d+$/;
 
 /** Nomor langkah (0-based) yang memiliki sebuah field galat. */
 export function stepOfField(key: string): number {
@@ -206,6 +217,10 @@ export interface StepAInput {
   coolerDeparture: string;
   marketSource: string;
   sourceType: string;
+  /** Wizard v2; pemanggil lama tidak mengirimnya. */
+  departureLocation?: string;
+  buyerName?: string;
+  buyerEmail?: string;
 }
 
 export interface StepBInput {
@@ -221,6 +236,8 @@ export interface StepBInput {
   /** Wizard: pengukuran per ekor menggantikan dua field skalar di atas. */
   shrimpTemperatures?: string[];
   shrimpLengths?: string[];
+  /** Temuan visual per ekor; baris kosong memakai `visualCheck`. */
+  shrimpVisuals?: string[];
   /** Wizard: temuan visual pindah ke langkah Kondisi Udang. */
   visualCheck?: string;
   totalWeightG: string;
@@ -253,7 +270,15 @@ function validateFreeDecimal(
     target[key] = "Harus berupa angka.";
   } else if (Math.abs(parsed) > DECIMAL_5_2_MAX_ABS) {
     target[key] = `Maksimal ${DECIMAL_5_2_MAX_ABS} (kapasitas kolom).`;
+  } else if (hasExtraDecimals(parsed)) {
+    target[key] = DECIMALS_MESSAGE;
   }
+}
+
+/** Panjang udang: angka biasa yang juga harus lebih dari 0. */
+function validateLength(value: string, key: string, target: WizardErrors): void {
+  validateFreeDecimal(value, key, target);
+  if (!target[key] && Number(value) <= 0) target[key] = "Harus lebih dari 0.";
 }
 
 /** Jumlah udang bebas batas domain: bilangan bulat ≥ 1, tanpa batas maksimum. */
@@ -286,6 +311,8 @@ export function validateStepA(input: StepAInput): WizardErrors {
     e.departedAt = dep.error;
   } else if (dep.date && !isProcurementWindow(dep.date)) {
     e.departedAt = WINDOW_MESSAGE;
+  } else if (dep.date && isFutureTime(dep.date)) {
+    e.departedAt = FUTURE_MESSAGE;
   }
 
   validateFreeDecimal(input.coolerDeparture, "coolerDeparture", e);
@@ -300,6 +327,16 @@ export function validateStepA(input: StepAInput): WizardErrors {
   if (!(SOURCE_TYPE_VALUES as readonly string[]).includes(input.sourceType)) {
     e.sourceType = "Wajib dipilih.";
   }
+
+  for (const field of ["departureLocation", "buyerName"] as const) {
+    const value = input[field];
+    if (value === undefined) continue;
+    if (value.trim() === "") e[field] = "Wajib diisi.";
+    else if (value.trim().length > 100) e[field] = "Maksimal 100 karakter.";
+  }
+  const email = input.buyerEmail?.trim();
+  if (email && !(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+    e.buyerEmail = "Bukan alamat email yang sah.";
 
   return e;
 }
@@ -328,6 +365,8 @@ export function validateStepB(input: StepBInput): WizardErrors {
     e.procuredAt = proc.error;
   } else if (proc.date && !isProcurementWindow(proc.date)) {
     e.procuredAt = WINDOW_MESSAGE;
+  } else if (proc.date && isFutureTime(proc.date)) {
+    e.procuredAt = FUTURE_MESSAGE;
   } else if (
     proc.date &&
     dep.date &&
@@ -352,6 +391,8 @@ export function validateStepB(input: StepBInput): WizardErrors {
   const measuredPerShrimp = temperatures !== undefined && lengths !== undefined;
 
   validateFreeCount(input.shrimpCount, "shrimpCount", e);
+  if (!e.shrimpCount && Number(input.shrimpCount) < MIN_BATCH_SHRIMP)
+    e.shrimpCount = "Minimal 2 ekor: satu untuk suhu ruang, satu untuk suhu dingin.";
   // Satu-satunya batas atas adalah batas TEKNIS render baris per ekor pada
   // wizard; API/DB sendiri menerima jumlah berapa pun (bilangan bulat ≥ 1).
   if (
@@ -367,10 +408,13 @@ export function validateStepB(input: StepBInput): WizardErrors {
     for (let i = 0; i < rows; i += 1) {
       const key = i + 1;
       validateFreeDecimal(temperatures[i] ?? "", `shrimpTemp-${key}`, e);
-      validateFreeDecimal(lengths[i] ?? "", `shrimpLength-${key}`, e);
+      validateLength(lengths[i] ?? "", `shrimpLength-${key}`, e);
+      const visual = input.shrimpVisuals?.[i] || input.visualCheck;
+      if (input.shrimpVisuals && !(VISUAL_CHECK_VALUES as readonly string[]).includes(visual ?? ""))
+        e[`shrimpVisual-${key}`] = "Wajib dipilih.";
     }
   } else {
-    validateFreeDecimal(input.shrimpLengthCm ?? "", "shrimpLengthCm", e);
+    validateLength(input.shrimpLengthCm ?? "", "shrimpLengthCm", e);
     validateFreeDecimal(input.initialTempC ?? "", "initialTempC", e);
   }
 
@@ -379,6 +423,8 @@ export function validateStepB(input: StepBInput): WizardErrors {
     e.totalWeightG = "Wajib diisi.";
   } else if (!(w > 0) || w > 2000) {
     e.totalWeightG = "Harus lebih dari 0 sampai 2000 gram.";
+  } else if (hasExtraDecimals(w)) {
+    e.totalWeightG = DECIMALS_MESSAGE;
   }
 
   validateFreeDecimal(input.coolerMarket, "coolerMarket", e);
@@ -398,8 +444,12 @@ export interface StepCInput extends Omit<
   GroupFormInput,
   "visualCheck" | "sampleShrimpCount"
 > {
+  /** Durasi perjalanan dihitung dari jam berangkat; kosong pada baris lama. */
+  departedAt?: string;
   procuredAt: string;
   arrivedAt: string;
+  /** Jumlah udang dibeli; batas total kedua kelompok. */
+  shrimpCount?: string;
   coolerLab: string;
   deviationAck: boolean;
   visualCheck?: string;
@@ -431,21 +481,31 @@ export function validateStepC(input: StepCInput): WizardErrors {
       "sampleShrimpCountCold",
       input.sampleShrimpCountCold,
     );
+    const bought = parseFormNumber(input.shrimpCount ?? "");
+    const room = "sampleShrimpCountRoomTemp";
+    const cold = "sampleShrimpCountCold";
+    if (
+      bought !== null &&
+      !e[room] &&
+      !e[cold] &&
+      Number(input[room]) + Number(input[cold]) > bought
+    )
+      e[room] = e[cold] = "Total kedua kelompok melebihi jumlah udang yang dibeli.";
   }
 
   const proc = parseWibInput(input.procuredAt);
   const arr = parseWibInput(input.arrivedAt);
+  const departed = parseWibInput(input.departedAt ?? "").date;
   if (arr.error) {
     e.arrivedAt = arr.error;
   } else if (arr.date && !isProcurementWindow(arr.date)) {
     e.arrivedAt = WINDOW_MESSAGE;
+  } else if (arr.date && isFutureTime(arr.date)) {
+    e.arrivedAt = FUTURE_MESSAGE;
   } else if (arr.date && proc.date) {
     if (transportDurationMs(proc.date, arr.date) <= 0) {
       e.arrivedAt = "Tanggal dan jam tiba harus setelah tanggal dan jam beli.";
-    } else if (
-      !isColdChainCompliant(proc.date, arr.date) &&
-      !input.deviationAck
-    ) {
+    } else if (departed && !isColdChainCompliant(departed, arr.date) && !input.deviationAck) {
       e.arrivedAt = "Melebihi 3 jam — centang deviasi di bawah untuk lanjut.";
     }
   }

@@ -30,6 +30,13 @@ export const BUTTON_ON_TONE = `${BASE} border-current bg-transparent text-inheri
 /** Tombol berisi ikon saja (persegi 40 × 40). */
 export const BUTTON_ICON = `${BUTTON} w-10 px-0`;
 
+/** Aksi menghapus: garis, latar, dan teks warna bahaya, selalu dengan ikon `trash`. */
+export const BUTTON_DANGER = `${BASE} border-[var(--danger)] bg-[var(--dangerbg)] text-[var(--danger)] hover:opacity-80`;
+
+/** Tautan kembali di atas judul halaman: teks berwarna dengan ikon panah, tanpa kotak. */
+export const LINK_BACK =
+  "inline-flex h-10 items-center gap-2 self-start text-sm font-semibold leading-5 text-[var(--navontx)] no-underline hover:underline";
+
 /** Halaman aktif / pilihan aktif dalam deretan tombol. */
 export const BUTTON_CURRENT = `${BASE} cursor-default border-[var(--navontx)] bg-[var(--navon)] text-[var(--navontx)]`;
 

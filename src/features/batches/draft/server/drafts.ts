@@ -1,12 +1,13 @@
 import { draftPayloadJson, labelForDraft, parseDraftPayload, parseDraftStep, serializeDraft, parseDraftVersion } from "../../server/batch-drafts.ts";
 import { conflict, HttpError, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
+import { removeDraftPhotos } from "./draft-photos.ts";
 import { resolveAttribution } from "../../../../server/auth/attribution.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import { DRAFT_MAX_AGE_MS, DRAFT_MAX_OPEN_PER_OWNER, isDraftPayloadEmpty } from "../../../../shared/dataset/batch-draft.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 
-async function loadOwnDraft(draftId: string, ownerId: string) {
+export async function loadOwnDraft(draftId: string, ownerId: string) {
   const draft = await prisma.batchDraft.findUnique({ where: { id: draftId } });
   if (!draft || draft.ownerId !== ownerId)
     throw notFound(`Draft "${draftId}" not found`);
@@ -52,7 +53,7 @@ const { user } = auth;
   });
   if (open >= DRAFT_MAX_OPEN_PER_OWNER) {
     throw conflict(
-      `Sudah ada ${open} draf terbuka. Selesaikan atau buang salah satu draf sebelum membuat yang baru.`,
+      `Sudah ada ${open} draf terbuka. Selesaikan atau hapus salah satu draf sebelum membuat yang baru.`,
     );
   }
 
@@ -88,7 +89,7 @@ const { user } = auth;
   );
   if (isDraftPayloadEmpty(payload)) {
     throw conflict(
-      "Draf masih kosong. Buang draf bila memang tidak jadi dipakai.",
+      "Draf masih kosong. Hapus draf bila memang tidak jadi dipakai.",
     );
   }
   const step = parseDraftStep((body as { step?: unknown } | undefined)?.step);
@@ -113,7 +114,7 @@ const { user } = auth;
     const current = await loadOwnDraft(draftId, user.id);
     if (current.status !== "OPEN") {
       throw conflict(
-        "Draf ini sudah dipakai atau dibuang, jadi tidak bisa diperbarui lagi.",
+        "Draf ini sudah dipakai atau dihapus, jadi tidak bisa diperbarui lagi.",
       );
     }
     throw new HttpError(
@@ -147,6 +148,7 @@ const { user } = auth;
       where: { id: draftId },
       data: { status: "DISCARDED", version: { increment: 1 } },
     });
+    await removeDraftPhotos(draftId);
   }
   return jsonResponse({ discarded: true, draftId });
 }

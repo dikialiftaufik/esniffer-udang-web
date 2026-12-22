@@ -21,6 +21,7 @@ import { serializeSession } from "./dataset.ts";
 import { lockEditableBatch } from "./groups.ts";
 import { assertTestingOpen } from "./ended.ts";
 import { assertSessionWindow } from "./session-window.ts";
+import { mean, parseShrimpTemps, toSessionRows } from "./shrimp-measurements.ts";
 
 import type { Attribution } from "../../../server/auth/attribution.ts";
 
@@ -185,7 +186,12 @@ export async function createGroupSession(
   // Data observasi tahap ini (modal pra-sesi): suhu udang, berat total
   // udang, dan foto (foto lewat route /photos dengan sessionId). Kolom
   // grup tidak ditimpa lagi — tiap tahap menyimpan pengukurannya sendiri.
-  const shrimpTempC = parseDecimalNumber(body?.shrimpTempC, "shrimpTempC");
+  // Bila suhu per ekor dikirim, rata-ratanya dihitung server.
+  const shrimpTemps =
+    body?.shrimpTemps === undefined ? null : parseShrimpTemps(body.shrimpTemps, group.sampleShrimpCount);
+  const shrimpTempC = shrimpTemps
+    ? mean(shrimpTemps)!
+    : parseDecimalNumber(body?.shrimpTempC, "shrimpTempC");
   const shrimpWeightG = parsePositiveNumber(
     body?.shrimpWeightG,
     "shrimpWeightG",
@@ -237,7 +243,7 @@ export async function createGroupSession(
     });
     if (previous.some((s) => !isNextTimepoint(s.timepointCode, timepointCode)))
       throw conflict("Timepoint harus setelah tahap terakhir grup");
-    return tx.measurementSession.create({
+    const created = await tx.measurementSession.create({
       data: {
         sessionId: buildSessionId(group.batchId, timepointCode, suffix),
         groupId,
@@ -262,6 +268,9 @@ export async function createGroupSession(
         shrimpWeightG,
       },
     });
+    if (shrimpTemps)
+      await tx.sessionShrimpMeasurement.createMany({ data: toSessionRows(created.sessionId, shrimpTemps) });
+    return created;
   });
 
   if (autoBackfill) {

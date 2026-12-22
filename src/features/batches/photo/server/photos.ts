@@ -17,7 +17,7 @@ const ALLOWED_TYPES: Record<string, string> = {
   "image/png": ".png",
 };
 
-function photoExtension(file: File): string | null {
+export function photoExtension(file: File): string | null {
   const byMime = ALLOWED_TYPES[file.type.toLowerCase()];
   if (byMime) return byMime;
   const match = /\.(jpe?g|png)$/i.exec(file.name);

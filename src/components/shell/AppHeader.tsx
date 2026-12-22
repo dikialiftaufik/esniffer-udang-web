@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "../../client/i18n/I18nProvider";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -17,6 +18,7 @@ import UserMenu from "./UserMenu";
  * dirender di sini karena layout dashboard yang menempatkannya.
  */
 export default function AppHeader() {
+  const { t } = useI18n();
   const pathname = usePathname();
   const { user, apiFetch } = useAuth();
   const [chambers, setChambers] = useState<ChamberNavItem[]>([]);
@@ -93,7 +95,7 @@ export default function AppHeader() {
               href="/login"
               className="px-4 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 text-xs font-mono font-bold tracking-wider transition-all"
             >
-              Masuk
+              {t("detail.shell.login")}
             </Link>
           ) : null}
         </div>

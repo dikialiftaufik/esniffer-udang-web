@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../client/i18n/error-text.ts";
 import type { SessionModalState } from "../model/view-types.ts";
 
 import React, { useEffect, useState } from "react";
@@ -218,15 +219,13 @@ export function useSessionModal({
           body.error?.message || `Gagal menghapus tahap (kode ${res.status}).`,
         );
       }
-      notify(
-        `Tahap ${confirmDeleteSession?.timepointCode ?? ""} berhasil dihapus.`,
-      );
-      setConfirmDeleteSession(null);
       refresh();
+      return true;
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Gagal menghapus tahap pengujian",
       );
+      return false;
     } finally {
       setDeletingSession(false);
     }
@@ -247,6 +246,12 @@ export function useSessionModal({
         : DEFAULT_DURATION_MINS,
       shrimpTemps: [s.shrimpTempC === null ? "" : String(s.shrimpTempC)],
       shrimpWeightG: s.shrimpWeightG === null ? "" : String(s.shrimpWeightG),
+      original: {
+        temp: s.shrimpTempC === null ? "" : String(s.shrimpTempC),
+        weight: s.shrimpWeightG === null ? "" : String(s.shrimpWeightG),
+        rows: s.shrimpTemps?.length ?? 0,
+        revisionId: batch?.revisionId ?? null,
+      },
       photos: [],
       photoPreviews: [],
       photoCaptions: [],
@@ -265,8 +270,10 @@ export function useSessionModal({
   };
 
   // Handler submit modal tahap: simpan suhu/berat (+foto) lalu buat/tandai sesi.
-  const handleSessionModalSubmit = async () => {
-    if (!sessionModal) return;
+  // `form` boleh diberikan pemanggil yang menyimpan isiannya sendiri (wizard).
+  // Hasil `"photos"` = sesi tercipta tetapi unggah fotonya gagal.
+  const handleSessionModalSubmit = async (form = sessionModal): Promise<boolean | "photos"> => {
+    if (!form) return false;
     const {
       mode,
       captureMode,
@@ -279,9 +286,11 @@ export function useSessionModal({
       shrimpWeightG,
       photos,
       photoCaptions,
-    } = sessionModal;
-    const fail = (msg: string) =>
+    } = form;
+    const fail = (msg: string): false => {
       setSessionModal((m) => (m ? { ...m, err: msg, busy: false } : null));
+      return false;
+    };
     // Suhu yang disimpan diturunkan dari baris per ekor (mode create) atau dari
     // satu angka tersimpan (mode edit). Di mode edit baris kosong tetap sah:
     // artinya pengguna menghapus nilai lama, jadi hanya isian terisi yang
@@ -305,12 +314,11 @@ export function useSessionModal({
       durationMinutes >= 1 &&
       durationMinutes <= 120;
     if (!durationOk) {
-      fail("Durasi pengujian harus antara 1 sampai 120 menit.");
-      return;
+      return fail("Durasi pengujian harus antara 1 sampai 120 menit.");
     }
     if (!tempOk) {
       if (tempRowCount < 1) {
-        fail(
+        return fail(
           "Jumlah udang per sesi grup ini belum terbaca atau melebihi 1.000 baris pengukuran. Perbaiki pengelompokan batch sebelum memulai sesi.",
         );
       } else if (mode === "edit") {
@@ -318,44 +326,39 @@ export function useSessionModal({
       } else {
         fail("Isi suhu tiap udang pada baris per ekor dengan angka.");
       }
-      return;
+      return false;
     }
     if (!weightOk) {
-      fail(
+      return fail(
         "Berat total udang harus lebih dari 0 sampai 2000 g untuk tahap ini.",
       );
-      return;
     }
 
     let startedAtUtc: Date | undefined;
     let endedAtUtc: Date | undefined;
     if (mode === "create" && captureMode === "time_range") {
       if (!startTimeWib || startTimeWib.trim() === "") {
-        fail("Waktu mulai pengujian wajib diisi.");
-        return;
+        return fail("Waktu mulai pengujian wajib diisi.");
       }
       const parsed = parseWibInput(startTimeWib);
       if (!parsed.date || parsed.error) {
-        fail("Format tanggal dan jam mulai (WIB) tidak valid.");
-        return;
+        return fail("Format tanggal dan jam mulai (WIB) tidak valid.");
       }
       startedAtUtc = parsed.date;
       endedAtUtc = new Date(startedAtUtc.getTime() + durationMinutes * 60_000);
       if (endedAtUtc.getTime() > Date.now() + 60_000) {
-        fail(
+        return fail(
           'Rentang waktu yang dipilih belum selesai (waktu selesai masih di masa depan). Untuk pengujian saat ini, silakan gunakan mode "Rekam Langsung (Live)".',
         );
-        return;
       }
     } else if (
       mode === "create" &&
       captureMode !== "time_range" &&
       !calibrationDone(calibRun[groupId] ?? null, nowMs)
     ) {
-      fail(
+      return fail(
         "Selesaikan kalibrasi dua tahap dulu (chamber tertutup, lalu chamber dibuka untuk ukur suhu & timbang udang) sebelum mulai rekam langsung.",
       );
-      return;
     }
 
     if (photos.length > 0) {
@@ -363,13 +366,13 @@ export function useSessionModal({
         (c) => c.trim() === "" || c.trim().length > MAX_PHOTO_CAPTION_LENGTH,
       );
       if (badCaption >= 0) {
-        fail(
+        return fail(
           `Caption foto ke-${badCaption + 1} wajib diisi (maks ${MAX_PHOTO_CAPTION_LENGTH} karakter) atau fotonya dihapus dulu.`,
         );
-        return;
       }
     }
     setSessionModal((m) => (m ? { ...m, busy: true, err: null } : null));
+    let createdSessionId: string | undefined;
     try {
       // 1. Suhu/berat: yang dikirim adalah nilai turunan (rata-rata baris per
       // ekor) di mode create, atau angka tunggal tersimpan di mode edit.
@@ -378,37 +381,51 @@ export function useSessionModal({
       if (shrimpWeightG.trim() !== "")
         shrimpFields.shrimpWeightG = Number(shrimpWeightG);
 
-      let createdSessionId: string | undefined;
       let linkedCount: number | undefined;
 
       if (mode === "edit") {
-        const res = await apiFetch(
-          `/api/v1/sessions/${encodeURIComponent(sessionId ?? "")}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              shrimpTempC: measuredTempC,
-              shrimpWeightG:
-                shrimpWeightG.trim() === "" ? null : Number(shrimpWeightG),
-            }),
-          },
-        );
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok)
-          throw new Error(
-            body.error?.message ||
-              `Gagal menyimpan data tahap (kode ${res.status}).`,
+        // Hanya field yang diubah: rata-rata lama yang ikut terkirim akan
+        // membuang suhu per udang hasil koreksi orang lain.
+        const original = form.original;
+        const changes: Record<string, unknown> = {};
+        if (!original || (shrimpTemps[0] ?? "").trim() !== original.temp) changes.shrimpTempC = measuredTempC;
+        if (!original || shrimpWeightG.trim() !== original.weight)
+          changes.shrimpWeightG = shrimpWeightG.trim() === "" ? null : Number(shrimpWeightG);
+        if (
+          "shrimpTempC" in changes &&
+          original?.rows &&
+          !window.confirm(
+            errorText(globalThis.document?.documentElement.lang ?? "id", "Mengubah suhu rata-rata akan menghapus suhu per udang sesi ini. Lanjutkan?"),
+          )
+        )
+          return fail("Perubahan suhu dibatalkan. Koreksi per udang tersedia di Edit data.");
+        if (Object.keys(changes).length) {
+          const res = await apiFetch(
+            `/api/v1/sessions/${encodeURIComponent(sessionId ?? "")}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                ...(original ? { baseRevisionId: original.revisionId } : {}),
+                ...changes,
+              }),
+            },
           );
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok)
+            throw new Error(
+              body.error?.message ||
+                `Gagal menyimpan data tahap (kode ${res.status}).`,
+            );
+        }
       } else {
         const chosenChamberId =
-          sessionModal.chamberId ||
+          form.chamberId ||
           chSel[groupId] ||
           batch?.sampleGroups.find((g) => g.groupId === groupId)?.chamberId ||
           "";
         if (!chosenChamberId) {
-          fail("Pilih chamber sebelum membuat sesi.");
-          return;
+          return fail("Pilih chamber sebelum membuat sesi.");
         }
 
         const durationSeconds = durationMinutes * 60;
@@ -418,6 +435,8 @@ export function useSessionModal({
           chamberId: chosenChamberId,
           durationSeconds,
           ...shrimpFields,
+          // Baris per ekor disimpan apa adanya; server menghitung rata-ratanya.
+          shrimpTemps: shrimpTemps.slice(0, tempRowCount).map(Number),
         };
 
         if (captureMode === "time_range" && startedAtUtc && endedAtUtc) {
@@ -489,7 +508,17 @@ export function useSessionModal({
         await resetCalibration(groupId);
       }
       refresh();
+      return true;
     } catch (err) {
+      // Sesi sudah tercipta: mengulang akan bentrok dengan timepoint yang sama,
+      // jadi form ditutup dan galatnya (biasanya foto) tampil di halaman.
+      if (createdSessionId) {
+        setSessionModal(null);
+        setError(err instanceof Error ? err.message : "Gagal menyimpan");
+        if (captureMode !== "time_range") await resetCalibration(groupId);
+        refresh();
+        return "photos";
+      }
       setSessionModal((m) =>
         m
           ? {
@@ -499,6 +528,7 @@ export function useSessionModal({
             }
           : null,
       );
+      return false;
     }
   };
 
@@ -530,7 +560,8 @@ export function useSessionModal({
       setResultModalSessionId(s.sessionId);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal complete sesi");
+      const reason = err instanceof Error ? err.message : "Gagal complete sesi";
+      setError(isAuto ? `Sesi ${s.timepointCode} belum bisa diselesaikan otomatis: ${reason}` : reason);
     } finally {
       setBusy(false);
       completingRef.current.delete(s.sessionId);

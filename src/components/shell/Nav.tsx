@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "../../client/i18n/I18nProvider";
 import Link from "next/link";
 
 export interface ChamberNavItem {
@@ -40,6 +41,7 @@ export default function Nav({
   isAdmin,
   onAddChamber,
 }: NavProps) {
+  const { t } = useI18n();
   return (
     <nav
       aria-label="Chamber Navigation"
@@ -92,7 +94,7 @@ export default function Nav({
         <button
           type="button"
           onClick={onAddChamber}
-          title="Tambah Chamber Baru"
+          title={t("detail.shell.addChamberNew")}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs md:text-sm font-semibold text-cyan-300 hover:text-white hover:bg-cyan-500/20 border border-dashed border-cyan-400/40 transition-all whitespace-nowrap cursor-pointer shrink-0 ml-1"
         >
           <svg

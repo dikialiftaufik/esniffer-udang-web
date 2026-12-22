@@ -89,7 +89,7 @@ test("aksi: admin aktif Lanjutkan; selesai dan viewer Lihat; tautan ke halaman d
   const active = render();
   assert.equal(textOf(active.links()[0]), "Lanjutkan");
   assert.equal(active.links()[0].props.href, "/batches/BT-20261106-01");
-  assert.equal(textOf(render({ items: [item({ status: "done" })] }).links()[0]), "Lihat");
+  assert.equal(textOf(render({ items: [item({ status: "done" })] }).links().at(-1)), "Lihat");
   assert.equal(textOf(render({ isAdmin: false }).links()[0]), "Lihat");
 });
 
@@ -103,4 +103,11 @@ test("urutan: aria-sort pada kolom tanggal secara bawaan; klik judul memanggil o
   const location = r.all().find((e) => e.type === "button" && textOf(e).includes("Nama lokasi"))!;
   (location.props.onClick as () => void)();
   assert.deepEqual(r.sorted, ["location"]);
+});
+
+test("aksi Edit hanya pada kelompok selesai untuk ADMIN", () => {
+  const edit = (r: ReturnType<typeof render>) => r.links().filter((l) => textOf(l) === "Edit");
+  assert.equal(edit(render({ items: [item({ status: "done" })] }))[0].props.href, "/batches/BT-20261106-01/edit");
+  assert.equal(edit(render()).length, 0);
+  assert.equal(edit(render({ items: [item({ status: "done" })], isAdmin: false })).length, 0);
 });

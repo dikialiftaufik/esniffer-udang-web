@@ -17,6 +17,15 @@ function parseSampleShrimpCount(value: unknown, fieldName: string): number {
   return parseIntMinimum(value, fieldName, 1);
 }
 
+/** Kedua kelompok berasal dari udang yang dibeli, jadi totalnya tidak boleh melebihinya. */
+export function assertGroupsFitPurchase(shrimpCount: number, groupCounts: readonly number[]): void {
+  const total = groupCounts.reduce((sum, n) => sum + n, 0);
+  if (total > shrimpCount)
+    throw validationError(
+      `Total udang kedua kelompok (${total}) melebihi jumlah udang yang dibeli (${shrimpCount})`,
+    );
+}
+
 export function parseGrouping(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw validationError(
@@ -139,16 +148,21 @@ export function parseGroupingPatch(value: unknown) {
     sampleShrimpCount:
       input.sampleShrimpCount === undefined ? 3 : input.sampleShrimpCount,
   });
-  if (input.visualCheck === undefined && input.sampleShrimpCount === undefined)
+  const perStorage = (key: string) =>
+    input[key] === undefined
+      ? input.sampleShrimpCount === undefined
+        ? undefined
+        : validated.sampleShrimpCount
+      : parseSampleShrimpCount(input[key], key);
+  const roomTemp = perStorage("sampleShrimpCountRoomTemp");
+  const cold = perStorage("sampleShrimpCountCold");
+  if (input.visualCheck === undefined && roomTemp === undefined && cold === undefined)
     throw validationError(
       "Pengelompokan harus memuat temuan visual atau jumlah sampel",
     );
   return {
-    ...(input.visualCheck !== undefined
-      ? { visualCheck: validated.visualCheck }
-      : {}),
-    ...(input.sampleShrimpCount !== undefined
-      ? { sampleShrimpCount: validated.sampleShrimpCount }
-      : {}),
+    visualCheck: input.visualCheck === undefined ? undefined : validated.visualCheck,
+    ROOM_TEMP: roomTemp,
+    COLD: cold,
   };
 }

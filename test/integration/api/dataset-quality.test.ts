@@ -32,9 +32,11 @@ let cookie = "";
 let batchId = "";
 let sessionId = "";
 const payload = {
-  departedAtUtc: "2099-11-05T00:00:00Z",
-  procuredAtUtc: "2099-11-05T00:15:00Z",
-  arrivedAtUtc: "2099-11-05T00:45:00Z",
+  departedAtUtc: "2020-11-05T00:00:00Z",
+  procuredAtUtc: "2020-11-05T00:15:00Z",
+  arrivedAtUtc: "2020-11-05T00:45:00Z",
+  departureLocation: "Lab uji",
+  buyerName: "Pembeli uji",
   marketSource: "Pasar kualitas",
   sourceType: "market",
   shrimpType: "vaname",
@@ -229,7 +231,7 @@ test("sessions require independent measurements and exactly one concurrent chamb
   const body = {
     timepointCode: "H0",
     chamberId,
-    startedAtUtc: "2099-11-05T01:00:00Z",
+    startedAtUtc: "2020-11-05T01:00:00Z",
     durationSeconds: 300,
     warmupDone: true,
     shrimpTempC: 5,
@@ -290,7 +292,7 @@ async function addReading(
 test("half-open linking and baseline aggregates exclude invalid values and reset missing channels to null", async () => {
   await prisma.measurementSession.update({
     where: { id: sessionId },
-    data: { endedAtUtc: new Date("2099-11-05T01:05:00Z") },
+    data: { endedAtUtc: new Date("2020-11-05T01:05:00Z") },
   });
   await addReading(0);
   await addReading(60, { mq137Raw: null, mq137Quality: "OUT_OF_RANGE" });
@@ -389,7 +391,7 @@ test("locked batches prevent edits and relinking, while historical type remains 
     data: {
       ...original,
       id: randomUUID(),
-      batchId: "BT-20991106-99",
+      batchId: "BT-20201106-99",
       shrimpType: null,
       lockedAt: null,
     },

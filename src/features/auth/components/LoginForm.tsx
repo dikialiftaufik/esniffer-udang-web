@@ -213,7 +213,7 @@ export function LoginForm() {
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
               disabled={isSubmitting}
-              className={`size-5 cursor-pointer accent-teal-700 ${FOCUS_RING}`}
+              className={`ui-checkbox ${FOCUS_RING}`}
             />
             Ingat saya
           </label>

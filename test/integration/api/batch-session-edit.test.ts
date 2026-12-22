@@ -30,7 +30,7 @@ import { seedCalibration } from "../../helpers/calibration.ts";
 // Koreksi data pencatatan: PATCH batch (form edit semua bagian di halaman
 // detail), PATCH sesi (ikon pensil di tabel riwayat dinamis), foto per sesi.
 
-const DAY = "2099-03-03";
+const DAY = "2020-03-03";
 const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB
 const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB
 const ARRIVED = `${DAY}T01:00:00.000Z`; // 08:00 WIB
@@ -48,6 +48,8 @@ function batchBody(overrides: Record<string, unknown> = {}) {
   return {
     departedAtUtc: DEPARTED,
     procuredAtUtc: PROCURED,
+    departureLocation: "Lab uji",
+    buyerName: "Pembeli uji",
     marketSource: "Pasar Bebas Ketik Manual",
     sourceType: "market",
     shrimpType: "vaname",
@@ -208,18 +210,18 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
   after(async () => {
     await prisma.sensorReading.deleteMany({ where: { deviceId } });
     await prisma.batchPhoto.deleteMany({
-      where: { batchId: { startsWith: "BT-20990303" } },
+      where: { batchId: { startsWith: "BT-20200303" } },
     });
     await prisma.measurementSession.deleteMany({
-      where: { batchId: { startsWith: "BT-20990303" } },
+      where: { batchId: { startsWith: "BT-20200303" } },
     });
     await prisma.sampleGroup.deleteMany({
-      where: { batchId: { startsWith: "BT-20990303" } },
+      where: { batchId: { startsWith: "BT-20200303" } },
     });
     await prisma.collectionBatch.deleteMany({
-      where: { batchId: { startsWith: "BT-20990303" } },
+      where: { batchId: { startsWith: "BT-20200303" } },
     });
-    await rm(path.join(process.cwd(), "public", "uploads", "BT-20990303-01"), {
+    await rm(path.join(process.cwd(), "public", "uploads", "BT-20200303-01"), {
       recursive: true,
       force: true,
     });
@@ -429,7 +431,7 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
       }),
     );
     wrongForm.append("captions", JSON.stringify(["Salah tempat"]));
-    wrongForm.append("sessionId", `SES-20990303-01-H48-SR`);
+    wrongForm.append("sessionId", `SES-20200303-01-H48-SR`);
     const wrong = await uploadPhotos(
       new Request(`http://localhost:3000/api/v1/batches/${batchId}/photos`, {
         method: "POST",
@@ -475,6 +477,8 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
         headers: jsonHeaders(adminCookie),
         body: JSON.stringify(
           batchBody({
+            departureLocation: "Lab uji",
+            buyerName: "Pembeli uji",
             marketSource: "Supermarket Koreksi",
             sourceType: "supermarket",
             shrimpCount: 10,

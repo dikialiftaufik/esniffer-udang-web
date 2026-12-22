@@ -1,188 +1,126 @@
 "use client";
 
-import {
-  formatMean,
-  meanFormNumber,
-  type WizardErrors,
-} from "../model/batch-wizard.ts";
+import { errorText } from "../../../client/i18n/error-text.ts";
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import SelectField from "../../../components/ui/SelectField";
+import { formatMean, meanFormNumber, VISUAL_CHECK_VALUES, type WizardErrors } from "../model/batch-wizard.ts";
+import { errorKey } from "../model/wizard-view.ts";
+import { ERROR, GRID, HINT, INPUT, LABEL, NOTE } from "./wizard/styles.ts";
 
-const rowInputCls =
-  "w-full px-2 py-2 rounded-lg bg-black/25 border border-white/20 text-sm font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 [color-scheme:dark]";
-const summaryInputCls =
-  "w-full px-3 py-2.5 rounded-xl bg-black/25 border border-white/20 text-sm font-mono text-white/70 cursor-not-allowed [color-scheme:dark]";
-const labelCls = "flex flex-col gap-1 text-[13px] font-mono text-white/85";
+const HEAD = "sticky top-0 bg-[var(--st)] p-2 text-left text-xs font-semibold uppercase leading-4 text-[var(--mu)]";
 
 /**
- * Pengukuran suhu & panjang tiap ekor udang (revisi wizard: Kondisi Udang).
- *
- * Pengukuran per ekor adalah sumber masukan; dua kolom yang sudah ada di
- * kontrak data (`initialTempC`, `shrimpLengthCm`) hanya menyimpan satu nilai
- * untuk seluruh batch, jadi kolomnya diisi otomatis dari rata-rata dan
- * di-disabled agar angka yang tersimpan selalu konsisten dengan baris di atas.
- * Berat sengaja tidak per ekor: ditimbang sekaligus untuk semua udang.
+ * Data per udang: suhu, panjang, dan temuan visual tiap ekor. Suhu awal dan
+ * panjang kelompok diturunkan dari rata-ratanya, jadi hanya dibaca. Berat
+ * ditimbang sekaligus untuk semua udang.
  */
 export default function ShrimpMeasurementFields({
   count,
   temperatures,
   lengths,
+  visuals = [],
+  fallbackVisual = "normal",
   errors,
   onChangeRow,
 }: {
   count: number;
   temperatures: readonly string[];
   lengths: readonly string[];
+  visuals?: readonly string[];
+  /** Temuan untuk baris yang belum dipilih (draf lama). */
+  fallbackVisual?: string;
   errors: WizardErrors;
-  onChangeRow: (
-    index: number,
-    patch: { temperature?: string; length?: string },
-  ) => void;
+  onChangeRow: (index: number, patch: { temperature?: string; length?: string; visual?: string }) => void;
 }) {
-  const meanTemp = meanFormNumber(temperatures.slice(0, count));
-  const meanLength = meanFormNumber(lengths.slice(0, count));
+  const { t, locale } = useI18n();
+  const text = (message: string) => {
+    const key = errorKey(message);
+    return key ? t(key) : errorText(locale, message);
+  };
+  const number = (kind: "temp" | "length", index: number) => {
+    const key = `shrimp${kind === "temp" ? "Temp" : "Length"}-${index + 1}`;
+    return (
+      <>
+        <input
+          id={key}
+          type="number"
+          step="any"
+          lang="en"
+          inputMode="decimal"
+          required
+          placeholder={t("wizard.measure.example", { value: kind === "temp" ? "27.5" : "12.5" })}
+          aria-label={t(kind === "temp" ? "wizard.row.temp" : "wizard.row.length", { n: index + 1 })}
+          aria-invalid={Boolean(errors[key])}
+          aria-describedby={errors[key] ? `${key}-error` : undefined}
+          value={(kind === "temp" ? temperatures : lengths)[index] ?? ""}
+          onChange={(e) => onChangeRow(index, kind === "temp" ? { temperature: e.target.value } : { length: e.target.value })}
+          className={INPUT}
+        />
+        {errors[key] && (
+          <span id={`${key}-error`} role="alert" className={ERROR}>
+            {text(errors[key])}
+          </span>
+        )}
+      </>
+    );
+  };
+  const summary = (id: string, label: string, value: number | null) => (
+    <label className="flex flex-col gap-2" htmlFor={id}>
+      <span className={LABEL}>{label}</span>
+      <input id={id} readOnly value={formatMean(value) || "—"} className={INPUT} />
+    </label>
+  );
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-[13px] font-mono font-semibold text-white/85">
-        Pengukuran per ekor udang *
-      </legend>
-      <p className="text-xs font-mono text-white/60">
-        Ukur suhu dan panjang tiap udang. Berat ditimbang sekaligus untuk
-        seluruh udang, jadi tetap satu kolom total di atas.
-      </p>
-      {count === 0 ? (
-        <p className="text-xs font-mono text-amber-200">
-          Isi jumlah total udang (minimal 1 ekor) agar kolom suhu dan panjang
-          tiap ekor muncul.
-        </p>
-      ) : (
-        <ol
-          className="space-y-2 max-h-80 overflow-y-auto pr-1"
-          aria-label={`Pengukuran ${count} ekor udang`}
-        >
-          {Array.from({ length: count }, (_, index) => {
-            const row = index + 1;
-            const tempKey = `shrimpTemp-${row}`;
-            const lengthKey = `shrimpLength-${row}`;
-            const hasError = Boolean(errors[tempKey] || errors[lengthKey]);
-            return (
-              <li
-                key={row}
-                // Baris di luar viewport ditunda paint-nya: jumlah ekor tidak lagi
-                // dibatasi 10–100, jadi daftar panjang tetap responsif tanpa
-                // mengubah DOM atau urutan fokus.
-                style={{
-                  contentVisibility: "auto",
-                  containIntrinsicSize: "52px",
-                }}
-                className="grid grid-cols-[minmax(56px,auto)_1fr_1fr] items-center gap-2"
-              >
-                <span className="text-[12px] font-mono text-white/70">
-                  Udang {row}
-                </span>
-                <input
-                  id={tempKey}
-                  type="number"
-                  required
-                  step="any"
-                  lang="en"
-                  inputMode="decimal"
-                  placeholder="°C"
-                  aria-label={`Suhu udang ${row} (°C)`}
-                  aria-invalid={!!errors[tempKey]}
-                  aria-describedby={
-                    errors[tempKey] ? `${tempKey}-error` : undefined
-                  }
-                  value={temperatures[index] ?? ""}
-                  onChange={(e) =>
-                    onChangeRow(index, { temperature: e.target.value })
-                  }
-                  className={`${rowInputCls} ${errors[tempKey] ? "border-rose-400/60" : ""}`}
-                />
-                <input
-                  id={lengthKey}
-                  type="number"
-                  required
-                  step="any"
-                  lang="en"
-                  inputMode="decimal"
-                  placeholder="cm"
-                  aria-label={`Panjang udang ${row} (cm)`}
-                  aria-invalid={!!errors[lengthKey]}
-                  aria-describedby={
-                    errors[lengthKey] ? `${lengthKey}-error` : undefined
-                  }
-                  value={lengths[index] ?? ""}
-                  onChange={(e) =>
-                    onChangeRow(index, { length: e.target.value })
-                  }
-                  className={`${rowInputCls} ${errors[lengthKey] ? "border-rose-400/60" : ""}`}
-                />
-                {hasError && (
-                  <div className="col-span-3 flex flex-wrap gap-x-3">
-                    {errors[tempKey] && (
-                      <span
-                        id={`${tempKey}-error`}
-                        role="alert"
-                        className="text-[11px] font-mono text-rose-300"
-                      >
-                        Suhu: {errors[tempKey]}
-                      </span>
-                    )}
-                    {errors[lengthKey] && (
-                      <span
-                        id={`${lengthKey}-error`}
-                        role="alert"
-                        className="text-[11px] font-mono text-rose-300"
-                      >
-                        Panjang: {errors[lengthKey]}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <div className="grid sm:grid-cols-2 gap-4">
-        <label className={labelCls} htmlFor="initialTempC">
-          Suhu awal udang saat pembelian (°C) *
-          <input
-            id="initialTempC"
-            type="text"
-            disabled
-            value={formatMean(meanTemp)}
-            aria-describedby="initialTempC-hint"
-            className={summaryInputCls}
-          />
-          <span
-            id="initialTempC-hint"
-            className="text-xs font-mono text-white/60"
-          >
-            {count > 0
-              ? `Otomatis: rata-rata dari ${count} pengukuran per ekor.`
-              : "Otomatis terisi setelah pengukuran per ekor diisi."}
-          </span>
-        </label>
-        <label className={labelCls} htmlFor="shrimpLengthCm">
-          Panjang udang (cm) *
-          <input
-            id="shrimpLengthCm"
-            type="text"
-            disabled
-            value={formatMean(meanLength)}
-            aria-describedby="shrimpLengthCm-hint"
-            className={summaryInputCls}
-          />
-          <span
-            id="shrimpLengthCm-hint"
-            className="text-xs font-mono text-white/60"
-          >
-            {count > 0
-              ? `Otomatis: rata-rata dari ${count} pengukuran per ekor.`
-              : "Otomatis terisi setelah pengukuran per ekor diisi."}
-          </span>
-        </label>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className={LABEL}>{t("wizard.rows.title")}</span>
+        <span className={HINT}>{t("wizard.rows.count", { count })}</span>
       </div>
-    </fieldset>
+      <p className={HINT}>{t("wizard.rows.desc")}</p>
+      {count === 0 ? (
+        <p className={NOTE}>{t("wizard.rows.empty")}</p>
+      ) : (
+        <div
+          role="region"
+          aria-label={t("wizard.rows.title")}
+          tabIndex={0}
+          className="max-h-96 overflow-auto rounded-xl border border-[var(--bd)]"
+        >
+          <table className="w-full min-w-[32rem] border-collapse">
+            <thead>
+              <tr>
+                <th scope="col" className={HEAD}>{t("wizard.rows.no")}</th>
+                <th scope="col" className={HEAD}>{t("wizard.rows.temp")}</th>
+                <th scope="col" className={HEAD}>{t("wizard.rows.length")}</th>
+                <th scope="col" className={HEAD}>{t("wizard.rows.visual")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: count }, (_, i) => (
+                <tr key={i} className="border-t border-[var(--bd)] align-top">
+                  <th scope="row" className="p-2 text-sm font-semibold leading-10 text-[var(--mu)]">{i + 1}</th>
+                  <td className="p-2">{number("temp", i)}</td>
+                  <td className="p-2">{number("length", i)}</td>
+                  <td className="p-2">
+                    <SelectField
+                      id={`shrimpVisual-${i + 1}`}
+                      ariaLabel={t("wizard.row.visual", { n: i + 1 })}
+                      invalid={Boolean(errors[`shrimpVisual-${i + 1}`])}
+                      value={visuals[i] || fallbackVisual}
+                      options={VISUAL_CHECK_VALUES.map((value) => [value, t(`wizard.visual.${value}`)] as const)}
+                      onChange={(visual) => onChangeRow(i, { visual })}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className={GRID}>
+        {summary("initialTempC", t("wizard.rows.meanTemp"), meanFormNumber(temperatures.slice(0, count)))}
+        {summary("shrimpLengthCm", t("wizard.rows.meanLength"), meanFormNumber(lengths.slice(0, count)))}
+      </div>
+    </div>
   );
 }

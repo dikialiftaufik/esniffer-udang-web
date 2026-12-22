@@ -851,6 +851,8 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
           procuredAtUtc: "2026-11-19T00:30:00.000Z",
           arrivedAtUtc: "2026-11-19T01:00:00.000Z",
           marketSource: "Refactor browser fixture",
+          departureLocation: "Lab",
+          buyerName: "Uji",
           sourceType: "market",
           shrimpType: "vaname",
           shrimpCount: 12,
@@ -899,24 +901,17 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
         document.body.textContent?.includes("DATA PENCATATAN"),
       );
       assert.ok(await page.$('input[type="file"]'), "Photo panel must render");
-      for (const button of await page.$$("button")) {
-        if (
-          (await button.evaluate((element) => element.textContent?.trim())) ===
-          "Edit data"
-        ) {
-          await button.click();
-          break;
-        }
-      }
-      await page.waitForSelector("form");
+      assert.ok(await page.$(`a[href="/batches/${batchId}/edit"]`), "Edit link must render");
       // Loading a session form exercises the composed calibration/session hook results.
       await page.click(
         'button[title="Ambil data telemetri sensor berdasarkan rentang waktu tertentu"]',
       );
       await page.waitForSelector("#pre-session-title");
+      await page.goto(`${BASE_URL}/batches/${batchId}/edit`, { waitUntil: "networkidle2" });
+      await page.waitForSelector("#departedAt");
       await page.goto(`${BASE_URL}/batches/new`, { waitUntil: "networkidle2" });
       await page.waitForFunction(() =>
-        document.body.textContent?.includes("Pengadaan"),
+        document.body.textContent?.includes("Keberangkatan"),
       );
       assert.ok(await page.$("input"), "Wizard fields must render");
     } finally {

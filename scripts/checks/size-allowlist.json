@@ -7,13 +7,6 @@
     "review": "2026-12-31"
   },
   {
-    "path": "features/batches/pages/NewBatchPage.tsx",
-    "max": 800,
-    "reason": "Wizard 3 langkah merangkai ArrivalFields, GroupingFields, dan photo picker; pemecahan per langkah menunggu test browser.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
     "path": "features/batches/components/BatchGroupsSection.tsx",
     "max": 800,
     "reason": "Tabel grup + form grup + panel kalibrasi masih kohesif; kandidat dipecah menjadi GroupList/GroupCard/GroupForm.",

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useEffect, useRef, useState } from "react";
 import type { GroupItem } from "../model/view-types.ts";
 
@@ -22,6 +24,7 @@ const btn =
  * Escape bawaan browser.
  */
 export default function EndTestingDialog({ groups, busy, error, onConfirm, onCancel }: EndTestingDialogProps) {
+  const { t, locale } = useI18n();
   const [scope, setScope] = useState<EndScope | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,9 +34,9 @@ export default function EndTestingDialog({ groups, busy, error, onConfirm, onCan
   const running = (cold: boolean) =>
     groups.some((g) => (g.storageCondition === "cold") === cold && !g.endedAtUtc);
   const options: { value: EndScope; label: string; enabled: boolean }[] = [
-    { value: "room", label: "Suhu ruang", enabled: running(false) },
-    { value: "cold", label: "Suhu dingin", enabled: running(true) },
-    { value: "all", label: "Keduanya", enabled: running(false) || running(true) },
+    { value: "room", label: t("detail.end.room"), enabled: running(false) },
+    { value: "cold", label: t("detail.end.cold"), enabled: running(true) },
+    { value: "all", label: t("detail.end.both"), enabled: running(false) || running(true) },
   ];
 
   return (
@@ -49,15 +52,15 @@ export default function EndTestingDialog({ groups, busy, error, onConfirm, onCan
     >
       <div className="space-y-4">
         <h3 id="end-testing-title" className="text-base font-mono font-bold">
-          Akhiri pengujian
+          {t("detail.end.title")}
         </h3>
         {error && (
           <p role="alert" className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs font-mono">
-            {error}
+            {errorText(locale, error)}
           </p>
         )}
         <fieldset className="space-y-2">
-          <legend className="sr-only">Pengujian yang diakhiri</legend>
+          <legend className="sr-only">{t("detail.end.legend")}</legend>
           {options.map((o) => (
             <label
               key={o.value}
@@ -65,6 +68,7 @@ export default function EndTestingDialog({ groups, busy, error, onConfirm, onCan
             >
               <input
                 type="radio"
+                className="ui-radio"
                 name="end-testing-scope"
                 value={o.value}
                 checked={scope === o.value}
@@ -76,11 +80,11 @@ export default function EndTestingDialog({ groups, busy, error, onConfirm, onCan
           ))}
         </fieldset>
         <p className="text-xs font-mono text-white/75 leading-relaxed">
-          Sesudah diakhiri, tahap baru tidak bisa ditambahkan. Tindakan ini tidak bisa dibatalkan.
+          {t("detail.end.warning")}
         </p>
         <div className="flex gap-2">
           <button type="button" onClick={onCancel} disabled={busy} className={`${btn} border-white/15 text-white/80 hover:bg-white/10`}>
-            Batal
+            {t("detail.cancel")}
           </button>
           <button
             type="button"
@@ -88,7 +92,7 @@ export default function EndTestingDialog({ groups, busy, error, onConfirm, onCan
             disabled={!scope || busy}
             className={`${btn} border-rose-400/50 bg-rose-500/25 text-rose-100 hover:bg-rose-500/35`}
           >
-            {busy ? "Memproses…" : "Akhiri pengujian"}
+            {t(busy ? "detail.processing" : "detail.end.title")}
           </button>
         </div>
       </div>

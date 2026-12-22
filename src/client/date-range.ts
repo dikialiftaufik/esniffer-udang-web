@@ -208,3 +208,20 @@ export function dayRangeText(from: CalendarDay, to: CalendarDay, locale: "id" | 
   const text = (d: CalendarDay) => format.format(Date.UTC(d.year, d.month, d.day));
   return sameDay(from, to) ? text(from) : `${text(from)} – ${text(to)}`;
 }
+
+/** Nilai kolom tanggal+jam (`YYYY-MM-DDTHH:mm`, dibaca sebagai WIB) → bagian-bagiannya. */
+export function parseDateTimeInput(value: string): WibParts | null {
+  const [date, time = ""] = value.split("T");
+  const day = parseIsoDay(date);
+  const match = /^(\d{2}):(\d{2})/.exec(time);
+  if (!day || !match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return hour < 24 && minute < 60 ? { ...day, hour, minute } : null;
+}
+
+/** Kebalikan `parseDateTimeInput`. */
+export function dateTimeInputValue(parts: WibParts): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${isoDay(parts)}T${pad(parts.hour)}:${pad(parts.minute)}`;
+}

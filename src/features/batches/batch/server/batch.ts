@@ -1,21 +1,30 @@
 import { deleteBatch } from "../../server/batches.ts";
 import { loadBatchCalibrations } from "../../server/calibration.ts";
-import { parseBatchFields, serializeBatch, serializeGroup, serializeSession } from "../../server/dataset.ts";
-import { lockEditableBatch, parseGroupingPatch } from "../../server/groups.ts";
+import { serializeBatch, serializeGroup, serializeSession } from "../../server/dataset.ts";
+import { latestRevisionId } from "../../server/revisions.ts";
+import { serializeShrimpRows } from "../../server/shrimp-measurements.ts";
+import { applyBatchUpdate } from "./update.ts";
+import { resolveAttribution } from "../../../../server/auth/attribution.ts";
 import { conflict, notFound } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 
-export async function getBatch({ context }: ServiceEnv<{ batchId: string }>): Promise<Response> {
+export async function getBatch({ context, auth }: ServiceEnv<{ batchId: string }>): Promise<Response> {
   const { batchId } = await context.params;
 
   const batch = await prisma.collectionBatch.findUnique({
     where: { batchId },
     include: {
+      shrimpMeasurements: { orderBy: { shrimpNo: "asc" } },
       sampleGroups: {
         orderBy: { storageCondition: "asc" },
-        include: { sessions: { orderBy: { elapsedHours: "asc" } } },
+        include: {
+          sessions: {
+            orderBy: { elapsedHours: "asc" },
+            include: { shrimpMeasurements: { orderBy: { shrimpNo: "asc" } } },
+          },
+        },
       },
     },
   });
@@ -36,7 +45,9 @@ export async function getBatch({ context }: ServiceEnv<{ batchId: string }>): Pr
   const calibrations = await loadBatchCalibrations(batchId);
 
   return jsonResponse({
-    ...serializeBatch(batch),
+    ...serializeBatch(batch, { includeEmail: auth.user.role === "ADMIN" }),
+    shrimpMeasurements: serializeShrimpRows(batch.shrimpMeasurements),
+    revisionId: await latestRevisionId(prisma, batchId),
     photos: photos.map((p) => ({
       url: p.url,
       caption: p.caption,
@@ -46,64 +57,23 @@ export async function getBatch({ context }: ServiceEnv<{ batchId: string }>): Pr
     sampleGroups: batch.sampleGroups.map((g) => ({
       ...serializeGroup(g),
       calibration: calibrations.get(g.groupId) ?? null,
-      sessions: g.sessions.map(serializeSession),
+      sessions: g.sessions.map((s) => ({
+        ...serializeSession(s),
+        shrimpTemps: s.shrimpMeasurements.map((r) => r.tempC.toNumber()),
+      })),
     })),
   });
 }
 
 export async function updateBatch({ request, context }: ServiceEnv<{ batchId: string }>): Promise<Response> {
   const { batchId } = await context.params;
-
-  const existing = await prisma.collectionBatch.findUnique({
-    where: { batchId },
-  });
-  if (!existing) {
-    throw notFound(`Batch "${batchId}" not found`);
-  }
-  if (existing.lockedAt) {
-    throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
-  }
-
   const incoming = await request.json().catch(() => undefined);
-  // Form edit selalu mengirim field lengkap; untuk klien yang mengirim
-  // sebagian, nilai lama dipakai sebagai dasar supaya baris yang tidak
-  // dikirim tidak berubah tanpa sengaja. Alias lama (coolerTempMinC/MaxC) dinonaktifkan
-  // dengan mengosongkan kunci tersebut agar tidak menimpa nilai baru.
-  const base = serializeBatch(existing) as Record<string, unknown>;
-  delete base.id;
-  delete base.sizeGrade;
-  delete base.coolerTempMinC;
-  delete base.coolerTempMaxC;
-  delete base.lockedAt;
-  delete base.createdAt;
-  const merged = {
-    ...base,
-    ...(incoming as Record<string, unknown> | undefined),
-  };
-
-  const fields = parseBatchFields(
-    merged,
-    existing.shrimpType !== null || incoming?.shrimpType !== undefined,
+  const updated = await applyBatchUpdate(
+    batchId,
+    (incoming ?? {}) as Record<string, unknown>,
+    resolveAttribution(request),
   );
-  const grouping =
-    incoming?.grouping === undefined
-      ? undefined
-      : parseGroupingPatch(incoming.grouping);
-  const updated = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, batchId);
-    if (grouping) {
-      const count = await tx.sampleGroup.updateMany({
-        where: { batchId },
-        data: grouping,
-      });
-      if (!count.count)
-        throw conflict(
-          "Batch belum memiliki grup; buat grup sebelum mengubah pengelompokan",
-        );
-    }
-    return tx.collectionBatch.update({ where: { batchId }, data: fields });
-  });
-  return jsonResponse(serializeBatch(updated));
+  return jsonResponse(serializeBatch(updated, { includeEmail: true }));
 }
 
 export async function removeBatch({ request, context }: ServiceEnv<{ batchId: string }>): Promise<Response> {
