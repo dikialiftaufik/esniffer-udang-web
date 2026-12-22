@@ -320,7 +320,7 @@ Prinsip integritas data yang terlihat pada implementasi:
 - File foto disimpan pada filesystem; database menyimpan metadata dan relasinya.
 - Kelompok menyimpan lokasi awal, pembeli, dan email pembeli (email hanya dikirim ke ADMIN). Kolom baru boleh kosong pada baris lama.
 - Jendela keberangkatan, pembelian, dan kedatangan 05:00–12:00 WIB; durasi perjalanan dihitung dari jam berangkat.
-- `PATCH` kelompok hanya menulis field yang berubah dan menolak `baseRevisionId` basi (409). Kelompok atau sesi terkunci hanya bisa dikoreksi dengan `correctionReason`; status terkuncinya tidak berubah.
+- `PATCH` kelompok hanya menulis field yang berubah dan menolak `baseRevisionId` basi (409). Kelompok atau sesi terkunci hanya bisa dikoreksi dengan `correctionReason`; status terkuncinya tidak berubah. Koreksi sesi memakai pemeriksaan revisi yang sama, jumlah udang per sesi tidak boleh turun di bawah suhu yang tersimpan, dan mengganti ruang deteksi sebuah grup menghapus kalibrasinya.
 
 ### 6.1. Mengapa ERD dipisah menjadi entitas-entitas tersebut?
 
