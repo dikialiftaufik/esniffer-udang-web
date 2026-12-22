@@ -174,6 +174,9 @@ export function parseFormNumber(value: string): number | null {
 /** Field milik langkah 1 — keberangkatan & sumber. */
 export const STEP_A_FIELDS = [
   "departedAt",
+  "departureLocation",
+  "buyerName",
+  "buyerEmail",
   "coolerDeparture",
   "marketSource",
   "sourceType",
@@ -193,7 +196,7 @@ export const STEP_B_FIELDS = [
 ] as const;
 
 /** Field dinamis pengukuran per ekor: `shrimpTemp-3`, `shrimpLength-12`, dst. */
-export const SHRIMP_ROW_FIELD_PATTERN = /^shrimp(?:Temp|Length)-\d+$/;
+export const SHRIMP_ROW_FIELD_PATTERN = /^shrimp(?:Temp|Length|Visual)-\d+$/;
 
 /** Nomor langkah (0-based) yang memiliki sebuah field galat. */
 export function stepOfField(key: string): number {
@@ -208,6 +211,10 @@ export interface StepAInput {
   coolerDeparture: string;
   marketSource: string;
   sourceType: string;
+  /** Wizard v2; pemanggil lama tidak mengirimnya. */
+  departureLocation?: string;
+  buyerName?: string;
+  buyerEmail?: string;
 }
 
 export interface StepBInput {
@@ -223,6 +230,8 @@ export interface StepBInput {
   /** Wizard: pengukuran per ekor menggantikan dua field skalar di atas. */
   shrimpTemperatures?: string[];
   shrimpLengths?: string[];
+  /** Temuan visual per ekor; baris kosong memakai `visualCheck`. */
+  shrimpVisuals?: string[];
   /** Wizard: temuan visual pindah ke langkah Kondisi Udang. */
   visualCheck?: string;
   totalWeightG: string;
@@ -303,6 +312,16 @@ export function validateStepA(input: StepAInput): WizardErrors {
     e.sourceType = "Wajib dipilih.";
   }
 
+  for (const field of ["departureLocation", "buyerName"] as const) {
+    const value = input[field];
+    if (value === undefined) continue;
+    if (value.trim() === "") e[field] = "Wajib diisi.";
+    else if (value.trim().length > 100) e[field] = "Maksimal 100 karakter.";
+  }
+  const email = input.buyerEmail?.trim();
+  if (email && !(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+    e.buyerEmail = "Bukan alamat email yang sah.";
+
   return e;
 }
 
@@ -370,6 +389,9 @@ export function validateStepB(input: StepBInput): WizardErrors {
       const key = i + 1;
       validateFreeDecimal(temperatures[i] ?? "", `shrimpTemp-${key}`, e);
       validateFreeDecimal(lengths[i] ?? "", `shrimpLength-${key}`, e);
+      const visual = input.shrimpVisuals?.[i] || input.visualCheck;
+      if (input.shrimpVisuals && !(VISUAL_CHECK_VALUES as readonly string[]).includes(visual ?? ""))
+        e[`shrimpVisual-${key}`] = "Wajib dipilih.";
     }
   } else {
     validateFreeDecimal(input.shrimpLengthCm ?? "", "shrimpLengthCm", e);
@@ -400,6 +422,8 @@ export interface StepCInput extends Omit<
   GroupFormInput,
   "visualCheck" | "sampleShrimpCount"
 > {
+  /** Durasi perjalanan dihitung dari jam berangkat; kosong pada baris lama. */
+  departedAt?: string;
   procuredAt: string;
   arrivedAt: string;
   coolerLab: string;
@@ -437,6 +461,7 @@ export function validateStepC(input: StepCInput): WizardErrors {
 
   const proc = parseWibInput(input.procuredAt);
   const arr = parseWibInput(input.arrivedAt);
+  const departed = parseWibInput(input.departedAt ?? "").date;
   if (arr.error) {
     e.arrivedAt = arr.error;
   } else if (arr.date && !isProcurementWindow(arr.date)) {
@@ -444,10 +469,7 @@ export function validateStepC(input: StepCInput): WizardErrors {
   } else if (arr.date && proc.date) {
     if (transportDurationMs(proc.date, arr.date) <= 0) {
       e.arrivedAt = "Tanggal dan jam tiba harus setelah tanggal dan jam beli.";
-    } else if (
-      !isColdChainCompliant(proc.date, arr.date) &&
-      !input.deviationAck
-    ) {
+    } else if (departed && !isColdChainCompliant(departed, arr.date) && !input.deviationAck) {
       e.arrivedAt = "Melebihi 3 jam — centang deviasi di bawah untuk lanjut.";
     }
   }

@@ -584,7 +584,7 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
               departedAt: `${day}T07:00`,
               procuredAt: `${day}T07:20`,
               arrivedAt: `${day}T07:55`,
-              marketSource: "Pasar Ciroyom",
+              marketSource: "Pasar Ciroyom", departureLocation: "Lab", buyerName: "Uji",
               shrimpType: "vaname",
               coolerDeparture: "1",
               coolerMarket: "2",

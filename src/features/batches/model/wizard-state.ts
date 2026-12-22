@@ -7,6 +7,9 @@ export /**
  */
 interface FormValues {
   departedAt: string;
+  departureLocation: string;
+  buyerName: string;
+  buyerEmail: string;
   coolerDeparture: string;
   procuredAt: string;
   arrivedAt: string;
@@ -24,11 +27,16 @@ interface FormValues {
   sampleShrimpCountCold: string;
   shrimpTemperatures: string[];
   shrimpLengths: string[];
+  /** Temuan visual per ekor; baris kosong memakai `visualCheck`. */
+  shrimpVisuals: string[];
 }
 export const defaults = (): FormValues => ({
   departedAt: wibDateTimeLocal(new Date()),
   procuredAt: wibDateTimeLocal(new Date()),
   arrivedAt: wibDateTimeLocal(new Date()),
+  departureLocation: "",
+  buyerName: "",
+  buyerEmail: "",
   coolerDeparture: "",
   marketSource: "",
   sourceType: "market",
@@ -44,6 +52,7 @@ export const defaults = (): FormValues => ({
   sampleShrimpCountCold: "4",
   shrimpTemperatures: [],
   shrimpLengths: [],
+  shrimpVisuals: [],
 });
 export /** Ambil hanya string dari payload draf (isian draf tidak dipercaya mentah). */
 const stringArray = (value: unknown): string[] =>
@@ -65,9 +74,13 @@ function valuesToPayload(
   values: FormValues,
   batchCaptions: string[],
   groupingCaptions: string[],
+  departureCaptions: string[] = [],
 ): DraftPayload {
   return {
     departedAt: values.departedAt,
+    departureLocation: values.departureLocation,
+    buyerName: values.buyerName,
+    buyerEmail: values.buyerEmail,
     coolerDeparture: values.coolerDeparture,
     procuredAt: values.procuredAt,
     arrivedAt: values.arrivedAt,
@@ -84,6 +97,8 @@ function valuesToPayload(
     sampleShrimpCountCold: values.sampleShrimpCountCold,
     shrimpTemperatures: values.shrimpTemperatures,
     shrimpLengths: values.shrimpLengths,
+    shrimpVisuals: values.shrimpVisuals,
+    departureCaptions,
     deviationAck: values.deviationAck,
     batchCaptions,
     groupingCaptions,
@@ -97,7 +112,8 @@ function valuesFromPayload(payload: DraftPayload): FormValues {
     if (
       key === "deviationAck" ||
       key === "shrimpTemperatures" ||
-      key === "shrimpLengths"
+      key === "shrimpLengths" ||
+      key === "shrimpVisuals"
     )
       continue;
     if (typeof saved[key] === "string")
@@ -106,5 +122,11 @@ function valuesFromPayload(payload: DraftPayload): FormValues {
   base.deviationAck = saved.deviationAck === true;
   base.shrimpTemperatures = stringArray(saved.shrimpTemperatures);
   base.shrimpLengths = stringArray(saved.shrimpLengths);
+  base.shrimpVisuals = stringArray(saved.shrimpVisuals);
+  // Draf lama hanya punya satu temuan visual: berlaku untuk semua ekor.
+  if (!base.shrimpVisuals.length && typeof saved.visualCheck === "string") {
+    const count = Math.min(1000, Math.max(0, Math.trunc(Number(base.shrimpCount)) || 0));
+    base.shrimpVisuals = Array<string>(count).fill(base.visualCheck);
+  }
   return base;
 }

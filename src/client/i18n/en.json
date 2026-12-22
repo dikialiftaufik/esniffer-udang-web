@@ -275,5 +275,20 @@
   "batchList.noResults": "No matching batches",
   "batchList.reset": "Reset filters",
   "batchList.loading": "Loading batches…",
-  "batchList.error": "Could not load batches."
+  "batchList.error": "Could not load batches.",
+  "wizard.error.required": "Required.",
+  "wizard.error.number": "Must be a number.",
+  "wizard.error.capacity": "Number too large (maximum 999.99).",
+  "wizard.error.count": "Must be a whole number of at least 1.",
+  "wizard.error.window": "Must be between 05:00 and 12:00 WIB.",
+  "wizard.error.maxText": "At most 100 characters.",
+  "wizard.error.select": "Please choose one.",
+  "wizard.error.purchaseOrder": "Purchase time must be after departure time.",
+  "wizard.error.species": "Choose Vaname or Windu.",
+  "wizard.error.rowLimit": "At most 1000 shrimp for per-shrimp recording.",
+  "wizard.error.weight": "Must be above 0 and up to 2000 grams.",
+  "wizard.error.arrivalOrder": "Arrival time must be after purchase time.",
+  "wizard.error.duration": "The trip is longer than 3 hours. Tick the deviation box to continue.",
+  "wizard.error.email": "Not a valid email address.",
+  "wizard.error.date": "Invalid date format."
 }

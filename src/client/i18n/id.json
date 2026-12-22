@@ -275,5 +275,20 @@
   "batchList.noResults": "Tidak ada kelompok yang cocok",
   "batchList.reset": "Reset filter",
   "batchList.loading": "Memuat kelompok…",
-  "batchList.error": "Daftar kelompok gagal dimuat."
+  "batchList.error": "Daftar kelompok gagal dimuat.",
+  "wizard.error.required": "Wajib diisi.",
+  "wizard.error.number": "Harus berupa angka.",
+  "wizard.error.capacity": "Angka terlalu besar (maksimal 999,99).",
+  "wizard.error.count": "Harus bilangan bulat minimal 1 ekor.",
+  "wizard.error.window": "Harus antara 05.00–12.00 WIB.",
+  "wizard.error.maxText": "Maksimal 100 karakter.",
+  "wizard.error.select": "Wajib dipilih.",
+  "wizard.error.purchaseOrder": "Waktu beli harus setelah waktu berangkat.",
+  "wizard.error.species": "Pilih Vaname atau Windu.",
+  "wizard.error.rowLimit": "Maksimal 1000 ekor untuk pencatatan per ekor.",
+  "wizard.error.weight": "Harus lebih dari 0 sampai 2000 gram.",
+  "wizard.error.arrivalOrder": "Waktu tiba harus setelah waktu beli.",
+  "wizard.error.duration": "Perjalanan lebih dari 3 jam. Centang deviasi untuk lanjut.",
+  "wizard.error.email": "Bukan alamat email yang sah.",
+  "wizard.error.date": "Format tanggal tidak valid."
 }
