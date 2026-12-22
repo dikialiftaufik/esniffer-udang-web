@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { DB_TO_CONDITION, DB_TO_SOURCE, DB_TO_STORAGE, DB_TO_VISUAL } from "../../server/dataset.ts";
+import { serializeShrimpRows } from "../../server/shrimp-measurements.ts";
 import { loadQualityDataset } from "../../server/quality.ts";
 import { CSV_UTF8_BOM, DATASET_CSV_HEADERS, DATASET_METADATA_CSV_HEADERS, buildCsvRow, getMaxExportRows, toWibIso, toWibParts } from "../../../../server/export/csv.ts";
 import { notFound, payloadTooLarge, validationError } from "../../../../server/http/errors.ts";
@@ -53,6 +54,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
     const full = await prisma.collectionBatch.findUniqueOrThrow({
       where: { batchId },
       include: {
+        shrimpMeasurements: { orderBy: { shrimpNo: "asc" } },
         sampleGroups: {
           orderBy: { groupId: "asc" },
           include: { sessions: { orderBy: { elapsedHours: "asc" } } },
@@ -94,6 +96,14 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
       photoCount,
       dt(full.lockedAt),
     ];
+    const shrimp = serializeShrimpRows(full.shrimpMeasurements);
+    const v2Block = [
+      full.departureLocation ?? "",
+      full.buyerName ?? "",
+      shrimp.map((r) => r.tempC ?? "").join(";"),
+      shrimp.map((r) => r.lengthCm ?? "").join(";"),
+      shrimp.map((r) => r.visualCheck).join(";"),
+    ];
     const rows: unknown[][] = [];
     const noSessionBlock = [
       ...Array(5).fill(""),
@@ -108,6 +118,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
         full.shrimpType?.toLowerCase() ?? "",
         "",
         "",
+        ...v2Block,
       ]);
     }
     for (const g of full.sampleGroups) {
@@ -130,6 +141,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
           full.shrimpType?.toLowerCase() ?? "",
           "",
           "",
+          ...v2Block,
         ]);
       } else {
         for (const s of g.sessions) {
@@ -150,6 +162,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
             full.shrimpType?.toLowerCase() ?? "",
             num(s.shrimpTempC),
             num(s.shrimpWeightG),
+            ...v2Block,
           ]);
         }
       }

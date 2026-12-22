@@ -22,7 +22,7 @@ export type WizardErrors = Record<string, string>;
 
 /** Pesan tunggal untuk ketiga titik waktu yang wajib di jendela pengadaan. */
 const WINDOW_MESSAGE =
-  "Harus di antara 05:00–08:00 WIB (Anda mengisi jam di luar jendela).";
+  "Harus di antara 05:00–12:00 WIB (Anda mengisi jam di luar jendela).";
 
 /** Nilai `sourceType` yang diakui kontrak API (lowercase). */
 export const SOURCE_TYPE_VALUES = ["market", "supermarket", "farm"] as const;
@@ -275,7 +275,7 @@ function validateFreeCount(
 }
 
 /**
- * Langkah 1 — keberangkatan & sumber: jam berangkat (05:00–08:00 WIB), suhu
+ * Langkah 1 — keberangkatan & sumber: jam berangkat (05:00–12:00 WIB), suhu
  * cool box saat berangkat, sumber (teks bebas), dan jenis sumber (dropdown).
  * Urutan berangkat → beli baru bisa diperiksa di langkah 2 karena jam beli
  * diisi di sana.
@@ -307,7 +307,7 @@ export function validateStepA(input: StepAInput): WizardErrors {
 }
 
 /**
- * Langkah 2 — pembelian & kondisi udang: jam beli (05:00–08:00 WIB), urutan
+ * Langkah 2 — pembelian & kondisi udang: jam beli (05:00–12:00 WIB), urutan
  * berangkat < beli, jenis udang, temuan visual, lalu jumlah/berat udang dan
  * suhu cool box di pasar.
  *

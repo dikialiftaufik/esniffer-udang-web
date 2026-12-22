@@ -35,6 +35,8 @@ const payload = {
   departedAtUtc: "2099-11-05T00:00:00Z",
   procuredAtUtc: "2099-11-05T00:15:00Z",
   arrivedAtUtc: "2099-11-05T00:45:00Z",
+  departureLocation: "Lab uji",
+  buyerName: "Pembeli uji",
   marketSource: "Pasar kualitas",
   sourceType: "market",
   shrimpType: "vaname",

@@ -27,8 +27,8 @@ import {
 import { seedCalibration } from "../../helpers/calibration.ts";
 
 const DAY = "2099-02-02";
-const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–08:00
-const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–08:00
+const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–12:00
+const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–12:00
 
 function postHeaders(cookie: string): Record<string, string> {
   return {
@@ -43,6 +43,8 @@ function batchBody(overrides: Record<string, unknown> = {}) {
   return {
     departedAtUtc: DEPARTED,
     procuredAtUtc: PROCURED,
+    departureLocation: "Lab uji",
+    buyerName: "Pembeli uji",
     marketSource: "Pasar Bebas Ketik Manual",
     sourceType: "market",
     shrimpType: "vaname",
@@ -473,7 +475,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   });
 
   it("4. POST /batches menolak cold-chain >3 jam tanpa deviasi (422) dan menerima dengan deviasi", async () => {
-    // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–08:00.
+    // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–12:00.
     const late = batchBody({ arrivedAtUtc: "2099-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
     const refused = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
@@ -494,14 +496,14 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     assert.strictEqual(accepted.status, 201);
   });
 
-  it("5. POST /batches menolak di luar jendela 05:00–08:00 WIB dan field hilang (422)", async () => {
+  it("5. POST /batches menolak di luar jendela 05:00–12:00 WIB dan field hilang (422)", async () => {
     const outside = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",
         headers: postHeaders(adminCookie),
         body: JSON.stringify(
-          batchBody({ procuredAtUtc: `${DAY}T02:00:00.000Z` }),
-        ), // 09:00 WIB
+          batchBody({ procuredAtUtc: `${DAY}T06:00:00.000Z` }),
+        ), // 13:00 WIB
       }),
     );
     assert.strictEqual(outside.status, 422);
@@ -522,8 +524,8 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
         method: "POST",
         headers: postHeaders(adminCookie),
         body: JSON.stringify(
-          batchBody({ arrivedAtUtc: `${DAY}T02:30:00.000Z` }),
-        ), // 09:30 WIB
+          batchBody({ arrivedAtUtc: `${DAY}T06:30:00.000Z` }),
+        ), // 13:30 WIB
       }),
     );
     assert.strictEqual(lateArrival.status, 422);

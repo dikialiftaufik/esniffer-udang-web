@@ -221,6 +221,12 @@ export const DATASET_METADATA_CSV_HEADERS = [
   "shrimp_type",
   "shrimp_temp_c",
   "shrimp_weight_g",
+  // Kolom v2: selalu ditambahkan di akhir. Email pembeli sengaja tidak diekspor.
+  "departure_location",
+  "buyer_name",
+  "shrimp_temps_c",
+  "shrimp_lengths_cm",
+  "shrimp_visual_checks",
 ];
 
 /**

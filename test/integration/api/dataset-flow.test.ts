@@ -150,6 +150,8 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
       post(adminCookie, "http://localhost:3000/api/v1/batches", {
         departedAtUtc: `${DAY}T00:00:00.000Z`, // 07:00 WIB
         procuredAtUtc: `${DAY}T00:30:00.000Z`,
+        departureLocation: "Lab uji",
+        buyerName: "Pembeli uji",
         marketSource: "Pasar Flow",
         sourceType: "market",
         shrimpType: "vaname",
@@ -158,7 +160,7 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
         totalWeightG: 485.5,
         initialCondition: "dead",
         initialTempC: 2.5,
-        // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–08:00.
+        // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–12:00.
         arrivedAtUtc: "2099-07-08T01:00:00.000Z", // 08:00 WIB besok
         coolerTempDepartureC: 1.0,
         coolerTempMarketC: 1.2,
@@ -173,6 +175,8 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
       post(adminCookie, "http://localhost:3000/api/v1/batches", {
         departedAtUtc: `${DAY}T00:00:00.000Z`, // 07:00 WIB
         procuredAtUtc: `${DAY}T00:30:00.000Z`,
+        departureLocation: "Lab uji",
+        buyerName: "Pembeli uji",
         marketSource: "Pasar Flow",
         sourceType: "market",
         shrimpType: "vaname",

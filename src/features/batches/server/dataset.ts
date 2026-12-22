@@ -158,6 +158,9 @@ const iso = (d: Date | null | undefined): string | null =>
   d ? d.toISOString() : null;
 
 type DbBatch = {
+  departureLocation?: string | null;
+  buyerName?: string | null;
+  buyerEmail?: string | null;
   id: string;
   batchId: string;
   departedAtUtc: Date | null;
@@ -183,8 +186,12 @@ type DbBatch = {
   operatorLabel?: string | null;
 };
 
-export function serializeBatch(b: DbBatch) {
+export function serializeBatch(b: DbBatch, options?: { includeEmail?: boolean }) {
   return {
+    departureLocation: b.departureLocation ?? null,
+    buyerName: b.buyerName ?? null,
+    // Data pribadi: hanya untuk ADMIN.
+    buyerEmail: options?.includeEmail === true ? (b.buyerEmail ?? null) : null,
     id: b.id,
     batchId: b.batchId,
     departedAtUtc: iso(b.departedAtUtc),
@@ -331,19 +338,19 @@ export function serializeSession(s: DbSession) {
 }
 
 /**
- * GATE B: urutan waktu berangkat → beli → tiba di lab. Ketiga titik waktu
- * dicatat; durasi tiba dikurangi beli >3 jam tetap butuh pengakuan deviasi
- * eksplisit (jangkar cold-chain tidak berubah).
+ * GATE B: urutan waktu berangkat → beli → tiba di lab. Durasi perjalanan
+ * dihitung tiba dikurangi berangkat; >3 jam butuh pengakuan deviasi eksplisit.
+ * `departedAtUtc` null hanya pada baris lama: durasinya tidak bisa dihitung.
  */
 export function assertTransportGates(
-  departedAtUtc: Date,
+  departedAtUtc: Date | null,
   procuredAtUtc: Date,
   arrivedAtUtc: Date,
   deviationAcknowledged: unknown,
 ): void {
   // `<= 0` (bukan `< 0`) karena cek DB menuntut urutan ketat, jadi waktu yang
   // sama persis pun harus ditolak di lapisan aplikasi.
-  if (transportDurationMs(departedAtUtc, procuredAtUtc) <= 0) {
+  if (departedAtUtc && transportDurationMs(departedAtUtc, procuredAtUtc) <= 0) {
     throw validationError(
       "Tanggal dan jam berangkat harus sebelum tanggal dan jam beli",
     );
@@ -354,7 +361,8 @@ export function assertTransportGates(
     );
   }
   if (
-    !isColdChainCompliant(procuredAtUtc, arrivedAtUtc) &&
+    departedAtUtc &&
+    !isColdChainCompliant(departedAtUtc, arrivedAtUtc) &&
     deviationAcknowledged !== true
   ) {
     throw validationError(
@@ -363,11 +371,11 @@ export function assertTransportGates(
   }
 }
 
-/** GATE A: jendela pengadaan 05:00–08:00 WIB untuk berangkat, beli, dan tiba. */
+/** GATE A: jendela pengadaan 05:00–12:00 WIB untuk berangkat, beli, dan tiba. */
 export function assertProcurementWindow(label: string, atUtc: Date): void {
   if (!isProcurementWindow(atUtc)) {
     throw validationError(
-      `Field "${label}" harus di antara 05:00–08:00 WIB sesuai protokol`,
+      `Field "${label}" harus di antara 05:00–12:00 WIB sesuai protokol`,
     );
   }
 }
@@ -378,6 +386,9 @@ export function assertProcurementWindow(label: string, atUtc: Date): void {
  * atas dasar satu sumber kebenaran, jadi aturan gerbang tidak bisa berbeda
  * antara "buat baru" dan "koreksi data".
  *
+ * `stored` diisi saat koreksi: field yang memang kosong pada baris lama boleh
+ * tetap kosong, dan gerbang waktu hanya berlaku bila salah satu waktu berubah.
+ *
  * `body` boleh berisi field di luar daftar ini (id, sizeGrade, aliash lama
  * coolerTempMinC/MaxC, dsb.) — dibaca hanya field yang relevan; sizeGrade
  * selalu dihitung ulang dari jumlah ÷ berat agar kontra uyar selalu serasi.
@@ -385,8 +396,15 @@ export function assertProcurementWindow(label: string, atUtc: Date): void {
 export function parseBatchFields(
   body: Record<string, unknown> | undefined,
   requireShrimpType = true,
+  stored?: {
+    departedAtUtc: Date | null;
+    procuredAtUtc: Date;
+    arrivedAtUtc: Date;
+    coolerTempDepartureC: unknown;
+    shrimpLengthCm: unknown;
+  },
 ): {
-  departedAtUtc: Date;
+  departedAtUtc: Date | null;
   procuredAtUtc: Date;
   arrivedAtUtc: Date;
   marketSource: string;
@@ -394,11 +412,11 @@ export function parseBatchFields(
   shrimpType: "VANAME" | "WINDU" | null;
   shrimpCount: number;
   sizeGrade: number;
-  shrimpLengthCm: number;
+  shrimpLengthCm: number | null;
   totalWeightG: number;
   initialCondition: "DEAD" | "ALIVE";
   initialTempC: number;
-  coolerTempDepartureC: number;
+  coolerTempDepartureC: number | null;
   coolerTempMarketC: number;
   coolerTempLabC: number;
   iceToShrimpRatio: string;
@@ -408,11 +426,11 @@ export function parseBatchFields(
   // Helper menerima body JSON apa pun; field tanggal dibaca sebagai string.
   const asStr = (v: unknown): string | null =>
     typeof v === "string" ? v : null;
-  const departedAtUtc = parseIsoDate(
-    asStr(b?.departedAtUtc),
-    "departedAtUtc",
-    true,
-  )!;
+  const keepsNull = (value: unknown, old: unknown) =>
+    stored !== undefined && old === null && (value === undefined || value === null);
+  const departedAtUtc = keepsNull(b.departedAtUtc, stored?.departedAtUtc)
+    ? null
+    : parseIsoDate(asStr(b?.departedAtUtc), "departedAtUtc", true)!;
   const procuredAtUtc = parseIsoDate(
     asStr(b?.procuredAtUtc),
     "procuredAtUtc",
@@ -450,10 +468,9 @@ export function parseBatchFields(
   const sizeGrade = parseIntMinimum(derivedSizeGrade, "sizeGrade", 1);
   // Panjang & suhu udang bebas rentang (desimal diterima); yang dijaga hanya
   // kapasitas kolom DECIMAL(5,2) dan presisi 2 desimal.
-  const shrimpLengthCm = parseDecimalNumber(
-    b?.shrimpLengthCm,
-    "shrimpLengthCm",
-  );
+  const shrimpLengthCm = keepsNull(b.shrimpLengthCm, stored?.shrimpLengthCm)
+    ? null
+    : parseDecimalNumber(b?.shrimpLengthCm, "shrimpLengthCm");
   const initialCondition = parseInitialCondition(b?.initialCondition);
   const initialTempC = parseDecimalNumber(b?.initialTempC, "initialTempC");
   const arrivedAtUtc = parseIsoDate(
@@ -464,10 +481,9 @@ export function parseBatchFields(
   // Tiga titik pengukuran cool box (berangkat, pasar, lab) bebas rentang:
   // penyimpangan dari acuan 0–4 °C hanya peringatan di UI, data tetap disimpan.
   // Nama lama (min/max) tetap diterima sebagai alias deprecated.
-  const coolerTempDepartureC = parseDecimalNumber(
-    b?.coolerTempDepartureC,
-    "coolerTempDepartureC",
-  );
+  const coolerTempDepartureC = keepsNull(b.coolerTempDepartureC, stored?.coolerTempDepartureC)
+    ? null
+    : parseDecimalNumber(b?.coolerTempDepartureC, "coolerTempDepartureC");
   const coolerTempMarketC = parseDecimalNumber(
     b?.coolerTempMarketC ?? b?.coolerTempMinC,
     "coolerTempMarketC",
@@ -491,15 +507,16 @@ export function parseBatchFields(
     500,
   );
 
-  assertProcurementWindow("departedAtUtc", departedAtUtc);
-  assertProcurementWindow("procuredAtUtc", procuredAtUtc);
-  assertProcurementWindow("arrivedAtUtc", arrivedAtUtc);
-  assertTransportGates(
-    departedAtUtc,
-    procuredAtUtc,
-    arrivedAtUtc,
-    b?.deviationAcknowledged,
-  );
+  const times = [
+    ["departedAtUtc", departedAtUtc, stored?.departedAtUtc],
+    ["procuredAtUtc", procuredAtUtc, stored?.procuredAtUtc],
+    ["arrivedAtUtc", arrivedAtUtc, stored?.arrivedAtUtc],
+  ] as const;
+  const changed = times.filter(([, at, old]) => !stored || at?.getTime() !== old?.getTime());
+  if (changed.length) {
+    for (const [label, at] of changed) if (at) assertProcurementWindow(label, at);
+    assertTransportGates(departedAtUtc, procuredAtUtc, arrivedAtUtc, b?.deviationAcknowledged);
+  }
 
   return {
     departedAtUtc,

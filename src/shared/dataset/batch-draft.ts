@@ -20,6 +20,9 @@ export const DRAFT_MAX_OPEN_PER_OWNER = 20;
 /** Field teks tunggal yang boleh ada di draf (nilai form apa adanya). */
 export const DRAFT_STRING_KEYS = [
   "departedAt",
+  "departureLocation",
+  "buyerName",
+  "buyerEmail",
   "coolerDeparture",
   "procuredAt",
   "arrivedAt",
@@ -42,6 +45,8 @@ export const DRAFT_ARRAY_KEYS = [
   "shrimpLengths",
   "batchCaptions",
   "groupingCaptions",
+  "shrimpVisuals",
+  "departureCaptions",
 ] as const;
 
 /** Field boolean: pengakuan deviasi durasi transport. */

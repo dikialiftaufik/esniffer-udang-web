@@ -1,8 +1,10 @@
+import { parseBuyerFields, type BuyerFields } from "../../server/buyer-fields.ts";
 import { parseBatchFields, serializeBatch } from "../../server/dataset.ts";
+import { derivedFromRows, parseShrimpRows, toShrimpCreate } from "../../server/shrimp-measurements.ts";
 import { createBatchGroups, parseBatchGrouping } from "../../server/groups.ts";
 import { conflict, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
-import { parseLimit } from "../../../../server/http/validation.ts";
+import { parseIntMinimum, parseLimit } from "../../../../server/http/validation.ts";
 import { resolveAttribution } from "../../../../server/auth/attribution.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import { buildBatchId, wibDateStamp } from "../../../../shared/dataset/dataset.ts";
@@ -32,7 +34,7 @@ export async function listBatches({ request }: ServiceEnv<Record<string, never>>
     orderBy: { createdAt: "desc" },
   });
 
-  return jsonResponse(batches.map(serializeBatch), {
+  return jsonResponse(batches.map((b) => serializeBatch(b)), {
     count: batches.length,
     limit,
   });
@@ -46,11 +48,21 @@ export async function createBatch({ request, auth }: ServiceEnv<Record<string, n
   const body = await request.json();
   // Satu sumber kebenaran parsing/gerbang: dipakai juga oleh PATCH
   // /api/v1/batches/[batchId] (form edit semua bagian di halaman detail).
-  const fields = parseBatchFields(body);
+  const rows =
+    body?.shrimpMeasurements === undefined
+      ? null
+      : parseShrimpRows(body.shrimpMeasurements, parseIntMinimum(body.shrimpCount, "shrimpCount", 1));
+  const derived = rows ? derivedFromRows(rows) : null;
+  const fields = {
+    ...parseBatchFields({ ...body, ...derived?.fields }),
+    ...(parseBuyerFields(body ?? {}) as BuyerFields),
+  };
   const grouping =
     body?.grouping === undefined
       ? undefined
-      : parseBatchGrouping(body.grouping);
+      : parseBatchGrouping(
+          derived ? { ...body.grouping, visualCheck: derived.visualCheck } : body.grouping,
+        );
   // Foto selalu mulai kosong dan diisi lewat upload (tabel batch_photos).
 
   // Auto batch_id server-side; retry naik bila balapan request bersamaan.
@@ -75,6 +87,7 @@ export async function createBatch({ request, auth }: ServiceEnv<Record<string, n
             createdByDevice: attribution.deviceLabel,
           },
         });
+        if (rows) await tx.batchShrimpMeasurement.createMany({ data: toShrimpCreate(batchId, rows) });
         if (grouping) await createBatchGroups(tx, batchId, grouping);
         return created;
       });
@@ -94,7 +107,7 @@ export async function createBatch({ request, auth }: ServiceEnv<Record<string, n
     );
   }
 
-  return jsonResponse(serializeBatch(batch), undefined, 201);
+  return jsonResponse(serializeBatch(batch, { includeEmail: true }), undefined, 201);
 }
 
 export async function bulkDeleteBatches({ request }: ServiceEnv<Record<string, never>>): Promise<Response> {

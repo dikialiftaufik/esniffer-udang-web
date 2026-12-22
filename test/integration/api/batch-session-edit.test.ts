@@ -48,6 +48,8 @@ function batchBody(overrides: Record<string, unknown> = {}) {
   return {
     departedAtUtc: DEPARTED,
     procuredAtUtc: PROCURED,
+    departureLocation: "Lab uji",
+    buyerName: "Pembeli uji",
     marketSource: "Pasar Bebas Ketik Manual",
     sourceType: "market",
     shrimpType: "vaname",
@@ -475,6 +477,8 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
         headers: jsonHeaders(adminCookie),
         body: JSON.stringify(
           batchBody({
+            departureLocation: "Lab uji",
+            buyerName: "Pembeli uji",
             marketSource: "Supermarket Koreksi",
             sourceType: "supermarket",
             shrimpCount: 10,

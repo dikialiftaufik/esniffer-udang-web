@@ -336,11 +336,11 @@ export function formatWibLabel(dateUtc: Date): string {
 }
 
 /**
- * Jendela pengadaan 05:00–08:00 WIB (inklusif), dinilai dari Date UTC.
+ * Jendela pengadaan 05:00–12:00 WIB (inklusif), dinilai dari Date UTC.
  * Berlaku untuk ketiga titik waktu kunjungan: berangkat, beli, dan tiba di lab.
  */
 export const PROCUREMENT_WINDOW_START_MINUTES = 5 * 60;
-export const PROCUREMENT_WINDOW_END_MINUTES = 8 * 60;
+export const PROCUREMENT_WINDOW_END_MINUTES = 12 * 60;
 
 export function isProcurementWindow(dateUtc: Date): boolean {
   const wibHour = (dateUtc.getUTCHours() + WIB_OFFSET_MINUTES / 60) % 24;
