@@ -46,8 +46,8 @@ export default function ListToolbar({
   }, [text, state.q, onSet]);
 
   return (
-    <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end">
+    <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end">
         <label className="flex flex-col gap-2 text-sm font-semibold leading-5 text-[var(--tx)]">
           {t("batchList.searchLabel")}
           <span className="relative block">

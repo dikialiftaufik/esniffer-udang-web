@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { CONTROL_ICON } from "../../../../components/ui/controls";
@@ -16,7 +17,7 @@ import { CARD, ERROR, HINT, NOTE, SUBTITLE, TITLE } from "./styles.ts";
 
 /** Tahap 4/5: ruang deteksi → kalibrasi 1 → kalibrasi 2 → sesi dan hasil. */
 export default function TestStage({ testing, group }: { testing: WizardTesting; group: GroupItem }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const cold = group.storageCondition === "cold";
   const session = existingSession(group);
   const prep = testing.prepFor(group);
@@ -38,7 +39,7 @@ export default function TestStage({ testing, group }: { testing: WizardTesting; 
           <h2 className={TITLE}>{t(cold ? "wizard.stage.coldTest" : "wizard.stage.roomTest")}</h2>
           <p className={HINT}>{t("wizard.test.desc")}</p>
         </div>
-        {testing.error && <p role="alert" className={ERROR}>{testing.error}</p>}
+        {testing.error && <p role="alert" className={ERROR}>{errorText(locale, testing.error)}</p>}
         {session ? (
           <SessionSummary session={session} />
         ) : (

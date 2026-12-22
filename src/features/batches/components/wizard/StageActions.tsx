@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { BUTTON, BUTTON_ACTION, CONTROL_ICON } from "../../../../components/ui/controls";
@@ -24,7 +25,7 @@ export default function StageActions({
   reason?: string;
   onBack?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <div className={PANEL}>
       <button
@@ -46,7 +47,7 @@ export default function StageActions({
       )}
       {reason && (
         <p id="stage-reason" role="alert" className={ERROR}>
-          {reason}
+          {errorText(locale, reason)}
         </p>
       )}
       <p className={HINT}>{hint}</p>

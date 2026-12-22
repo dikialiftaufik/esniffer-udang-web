@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { BUTTON } from "../../../../components/ui/controls";
 import { draftAgeText } from "../../client/batch-draft.ts";
@@ -8,7 +9,7 @@ import { BOX, HINT, LABEL, WARNING } from "./styles.ts";
 
 /** Status simpan otomatis, konflik, dan daftar draf di server (mode buat saja). */
 export default function DraftPanel({ draft }: { draft: ReturnType<typeof useBatchDraft> }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { drafts, activeDraft, draftState, draftNote } = draft;
   return (
     <div className="flex flex-col gap-3">
@@ -16,12 +17,12 @@ export default function DraftPanel({ draft }: { draft: ReturnType<typeof useBatc
         {draftState === "saving"
           ? t("wizard.draft.saving")
           : draftState === "saved" && activeDraft
-            ? t("wizard.draft.saved", { age: draftAgeText(activeDraft.updatedAt) })
+            ? t("wizard.draft.saved", { age: errorText(locale, draftAgeText(activeDraft.updatedAt)) })
             : t("wizard.draft.auto")}
       </p>
       {draftNote && (
         <div role="alert" className={BOX}>
-          <p className={WARNING}>{draftNote}</p>
+          <p className={WARNING}>{errorText(locale, draftNote)}</p>
           <div className="flex flex-wrap gap-2">
             {draftState === "conflict" && (
               <button type="button" className={BUTTON} onClick={() => void draft.reloadDraft()}>
@@ -55,7 +56,7 @@ export default function DraftPanel({ draft }: { draft: ReturnType<typeof useBatc
                     {activeDraft?.id === row.id ? ` · ${t("wizard.draft.open")}` : ""}
                   </span>
                   <span className={HINT}>
-                    {row.ownerOperator} · {row.ownerDevice ?? "—"} · {draftAgeText(row.updatedAt)}
+                    {row.ownerOperator} · {row.ownerDevice ?? "—"} · {errorText(locale, draftAgeText(row.updatedAt))}
                   </span>
                 </span>
                 <span className="flex gap-2">

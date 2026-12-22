@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { BUTTON, BUTTON_PRIMARY } from "../../../../components/ui/controls";
 import type { ApiFetch } from "../../client/batch-draft.ts";
@@ -25,6 +26,7 @@ export default function SessionObservationEditor({
   baseRevisionId,
   onSaved,
   onConflict,
+  onDirty,
 }: {
   session: SessionItem;
   shrimpCount: number;
@@ -35,8 +37,9 @@ export default function SessionObservationEditor({
   baseRevisionId: string | null;
   onSaved: (saved: SavedSession) => void;
   onConflict: () => void;
+  onDirty?: (sessionId: string, dirty: boolean) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rows = observationRowCount(shrimpCount);
   const stored = session.shrimpTemps ?? [];
   const [baseline, setBaseline] = useState(() => ({
@@ -50,6 +53,13 @@ export default function SessionObservationEditor({
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const id = `session-${session.sessionId}`;
+  const changed = temps.join("|") !== baseline.temps.join("|") || weight !== baseline.weight;
+  const { sessionId } = session;
+
+  useEffect(() => {
+    onDirty?.(sessionId, changed);
+    return () => onDirty?.(sessionId, false);
+  }, [changed, sessionId, onDirty]);
 
   const save = async () => {
     const tempsChanged = temps.join("|") !== baseline.temps.join("|");
@@ -130,7 +140,7 @@ export default function SessionObservationEditor({
       )}
       {message && (
         <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? ERROR : HINT}>
-          {message.text}
+          {errorText(locale, message.text)}
         </p>
       )}
       {conflict && (

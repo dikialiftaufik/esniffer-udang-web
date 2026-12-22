@@ -1,3 +1,4 @@
+import { errorText } from "../../src/client/i18n/error-text.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
@@ -104,6 +105,7 @@ export function createReactHarness() {
     const exports = {};
     const require = (name: string) => {
       if (name === "react") return react;
+      if (name.endsWith("/client/i18n/error-text.ts")) return { errorText };
       assert.ok(name in modules, `Impor tak terduga di ${file}: ${name}`);
       return modules[name];
     };

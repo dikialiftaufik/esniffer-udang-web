@@ -122,15 +122,19 @@ export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batc
   /** Memilih ruang langsung disimpan; kalibrasi ruang sebelumnya tidak berlaku lagi. */
   const chooseChamber = async (group: GroupItem, chamberId: string) => {
     setError(null);
-    const res = await apiFetch(`/api/v1/groups/${encodeURIComponent(group.groupId)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chamberId: chamberId || null, coldStorageMode: "chamber" }),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) return setError(body.error?.message ?? `HTTP ${res.status}`);
-    if (calibration.calibRun[group.groupId]) await calibration.resetCalibration(group);
-    refresh();
+    try {
+      const res = await apiFetch(`/api/v1/groups/${encodeURIComponent(group.groupId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chamberId: chamberId || null, coldStorageMode: "chamber" }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(body.error?.message ?? `HTTP ${res.status}`);
+      if (calibration.calibRun[group.groupId]) await calibration.resetCalibration(group);
+      refresh();
+    } catch {
+      setError("Gagal menghubungi server. Periksa koneksi lalu coba lagi.");
+    }
   };
 
   const checkData = async (group: GroupItem) => {

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
 import PageHeader from "../../../components/shell/dashboard/PageHeader";
@@ -36,17 +37,35 @@ export default function EditBatchPage() {
 }
 
 function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetch }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const edit = useBatchEdit(apiFetch, batchId);
-  const { batch, values, errors, status, step, dirty } = edit;
+  const { batch, values, errors, status, step } = edit;
+  // Sesi yang isiannya belum disimpan ikut dihitung saat memperingatkan.
+  const [dirtySessions, setDirtySessions] = useState<string[]>([]);
+  const markSession = useCallback(
+    (id: string, value: boolean) =>
+      setDirtySessions((all) => (value ? [...all.filter((x) => x !== id), id] : all.filter((x) => x !== id))),
+    [],
+  );
+  const dirty = edit.dirty || dirtySessions.length > 0;
   const detail = `/batches/${encodeURIComponent(batchId)}`;
 
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    // Tautan di dalam aplikasi (termasuk navbar) tidak memicu beforeunload.
+    const guard = (event: MouseEvent) => {
+      if (!(event.target as Element).closest?.("a[href]") || window.confirm(t("wizard.edit.leave"))) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    document.addEventListener("click", guard, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", guard, true);
+    };
+  }, [dirty, t]);
 
   const group = (stage: number) =>
     batch?.sampleGroups.find((g) => g.storageCondition === (stage === 4 ? "cold" : "room_temp"));
@@ -65,23 +84,21 @@ function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetc
         title={t("wizard.edit.title")}
         subtitle={batchId}
         action={
-          <Link
-            href={detail}
-            className={BUTTON}
-            onClick={(e) => {
-              if (dirty && !window.confirm(t("wizard.edit.leave"))) e.preventDefault();
-            }}
-          >
+          <Link href={detail} className={BUTTON}>
             <Icon name="arrowLeft" size={CONTROL_ICON} />
             {t("wizard.edit.back")}
           </Link>
         }
       />
       {!batch ? (
-        <p role={edit.error ? "alert" : "status"} className={NOTE}>{edit.error || t("batchList.loading")}</p>
+        <p role={edit.error ? "alert" : "status"} className={NOTE}>{edit.error ? errorText(locale, edit.error) : t("batchList.loading")}</p>
       ) : (
         <>
-          <StageStepper statuses={statuses} current={step} locked={() => false} onSelect={edit.setStep} />
+          <StageStepper statuses={statuses} current={step} locked={() => false} onSelect={(next) => {
+              // Editor sesi dibongkar saat pindah tahap, jadi isiannya hilang.
+              if (next !== step && dirtySessions.length && !window.confirm(t("wizard.edit.leave"))) return;
+              edit.setStep(next);
+            }} />
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
             <div className="flex min-w-0 flex-col gap-3">
               {batch.lockedAt && <p className={NOTE}>{t("wizard.edit.locked")}</p>}
@@ -121,6 +138,7 @@ function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetc
                         locked={Boolean(batch.lockedAt) || session.status === "locked"}
                         apiFetch={apiFetch}
                         onSaved={edit.applySession}
+                        onDirty={markSession}
                       />
                     ))
                   ) : (
@@ -150,7 +168,7 @@ function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetc
                 {status === "needsReason" && <p role="alert" className={ERROR}>{t("wizard.edit.reasonRequired")}</p>}
                 {status === "nothing" && <p role="status" className={HINT}>{t("wizard.edit.nothing")}</p>}
                 {status === "saved" && <p role="status" className={HINT}>{t("wizard.edit.saved")}</p>}
-                {edit.error && <p role="alert" className={ERROR}>{edit.error}</p>}
+                {edit.error && <p role="alert" className={ERROR}>{errorText(locale, edit.error)}</p>}
                 {status === "conflict" && (
                   <div className="flex flex-col gap-2">
                     <p className={WARNING}>{t("wizard.edit.conflict")}</p>
@@ -160,14 +178,19 @@ function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetc
                   </div>
                 )}
                 {status === "confirmShrink" && (
-                  <div role="alertdialog" aria-labelledby="shrink-title" className="flex flex-col gap-2 rounded-lg border border-[var(--wbd)] bg-[var(--wbg)] p-3">
+                  <div
+                    role="alertdialog"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") edit.cancelShrink();
+                    }}
+                    aria-labelledby="shrink-title" className="flex flex-col gap-2 rounded-lg border border-[var(--wbd)] bg-[var(--wbg)] p-3">
                     <p id="shrink-title" className={WARNING}>
                       {t("wizard.edit.shrink", { from: batch.shrimpCount, to: values.shrimpCount })}
                     </p>
                     <button type="button" className={BUTTON_ACTION} onClick={() => void edit.save(true)}>
                       {t("wizard.edit.shrinkConfirm")}
                     </button>
-                    <button type="button" className={BUTTON} onClick={edit.cancelShrink}>
+                    <button type="button" autoFocus className={BUTTON} onClick={edit.cancelShrink}>
                       {t("wizard.chamber.keep")}
                     </button>
                   </div>

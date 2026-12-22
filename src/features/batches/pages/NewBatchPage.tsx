@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
 import PageHeader from "../../../components/shell/dashboard/PageHeader";
@@ -40,7 +41,7 @@ export default function NewBatchPage() {
 
 function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const resume = useSearchParams().get("batch");
   const wizard = useBatchWizard(
@@ -89,7 +90,7 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
         ) : (
           <>
             <div className="flex min-w-0 flex-col gap-3">
-              {wizard.error && <p role="alert" className={ERROR}>{wizard.error}</p>}
+              {wizard.error && <p role="alert" className={ERROR}>{errorText(locale, wizard.error)}</p>}
               {createdBatchId && (
                 <p role="status" className={NOTE}>
                   {t("wizard.savedRetry", { id: createdBatchId })}{" "}

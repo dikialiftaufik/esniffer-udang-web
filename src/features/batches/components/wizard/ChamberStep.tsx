@@ -59,7 +59,12 @@ export default function ChamberStep({
         </label>
       </div>
       {pending !== null && (
-        <div role="alertdialog" aria-labelledby="chamber-confirm" className="flex flex-col gap-2 rounded-lg border border-[var(--wbd)] bg-[var(--wbg)] p-3">
+        <div
+          role="alertdialog"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setPending(null);
+          }}
+          aria-labelledby="chamber-confirm" className="flex flex-col gap-2 rounded-lg border border-[var(--wbd)] bg-[var(--wbg)] p-3">
           <p id="chamber-confirm" className={WARNING}>{t("wizard.chamber.confirm")}</p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -72,7 +77,7 @@ export default function ChamberStep({
             >
               {t("wizard.chamber.change")}
             </button>
-            <button type="button" className={BUTTON} onClick={() => setPending(null)}>
+            <button type="button" autoFocus className={BUTTON} onClick={() => setPending(null)}>
               {t("wizard.chamber.keep")}
             </button>
           </div>

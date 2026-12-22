@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { formatMean, meanFormNumber, VISUAL_CHECK_VALUES, type WizardErrors } from "../model/batch-wizard.ts";
 import { errorKey } from "../model/wizard-view.ts";
@@ -30,10 +31,10 @@ export default function ShrimpMeasurementFields({
   errors: WizardErrors;
   onChangeRow: (index: number, patch: { temperature?: string; length?: string; visual?: string }) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const text = (message: string) => {
     const key = errorKey(message);
-    return key ? t(key) : message;
+    return key ? t(key) : errorText(locale, message);
   };
   const number = (kind: "temp" | "length", index: number) => {
     const key = `shrimp${kind === "temp" ? "Temp" : "Length"}-${index + 1}`;

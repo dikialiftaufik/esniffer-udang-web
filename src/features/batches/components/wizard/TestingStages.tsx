@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { BUTTON } from "../../../../components/ui/controls";
 import type { WizardTesting } from "../../hooks/useWizardTesting.ts";
@@ -23,7 +24,7 @@ export default function TestingStages({
   testing: WizardTesting;
   onStep: (step: number) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const [locked, setLocked] = useState<number | null>(null);
   const group = testing.groupFor(step === 4 ? "cold" : "room_temp");
@@ -51,7 +52,7 @@ export default function TestingStages({
       <div className="flex min-w-0 flex-col gap-3">
         {testing.loadError && (
           <div role="alert" className={`${NOTE} flex flex-wrap items-center gap-2`}>
-            <span className={ERROR}>{testing.loadError}</span>
+            <span className={ERROR}>{errorText(locale, testing.loadError)}</span>
             <button type="button" className={BUTTON} onClick={testing.reload}>
               {t("nav.retry")}
             </button>

@@ -559,7 +559,8 @@ export function useSessionModal({
       setResultModalSessionId(s.sessionId);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal complete sesi");
+      const reason = err instanceof Error ? err.message : "Gagal complete sesi";
+      setError(isAuto ? `Sesi ${s.timepointCode} belum bisa diselesaikan otomatis: ${reason}` : reason);
     } finally {
       setBusy(false);
       completingRef.current.delete(s.sessionId);

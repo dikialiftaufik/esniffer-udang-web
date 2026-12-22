@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { BUTTON } from "../../../../components/ui/controls";
-import { MAX_PHOTO_CAPTION_LENGTH, PHOTO_ACCEPT, isPhotoFile, isPhotoTooLarge } from "../../../../shared/dataset/dataset.ts";
+import { MAX_PHOTO_CAPTION_LENGTH, PHOTO_ACCEPT, PHOTO_MAX_BYTES, formatPhotoSize, isPhotoFile, isPhotoTooLarge } from "../../../../shared/dataset/dataset.ts";
 import { formatMean, meanFormNumber } from "../../model/batch-wizard.ts";
 import type { PhotoSlot, TestForm } from "../../model/wizard-testing.ts";
-import { HINT, INPUT, LABEL, NOTE, SUBTITLE } from "./styles.ts";
+import { HINT, INPUT, LABEL, NOTE, SUBTITLE, WARNING } from "./styles.ts";
 
 const ROW = "grid items-center gap-2 border-t border-[var(--bd)] py-3 md:grid-cols-[96px_160px_minmax(0,1fr)_minmax(0,1.4fr)] md:gap-4";
 
@@ -21,10 +22,15 @@ export default function MeasurementRows({
 }) {
   const { t } = useI18n();
   const count = form.temps.length;
+  const [rejected, setRejected] = useState<{ row: number; text: string } | null>(null);
   const setSlot = (index: number, patch: Partial<PhotoSlot>) =>
     onChange((f) => ({ slots: f.slots.map((s, i) => (i === index ? { ...s, ...patch } : s)) }));
   const pick = (index: number, file: File | undefined) => {
-    if (!file || !isPhotoFile(file) || isPhotoTooLarge(file.size)) return;
+    if (!file) return;
+    if (!isPhotoFile(file)) return setRejected({ row: index, text: t("wizard.photo.skipped") });
+    if (isPhotoTooLarge(file.size))
+      return setRejected({ row: index, text: t("wizard.photo.tooLarge", { size: formatPhotoSize(PHOTO_MAX_BYTES) }) });
+    setRejected(null);
     const previous = form.slots[index].preview;
     if (previous) URL.revokeObjectURL(previous);
     setSlot(index, { file, preview: URL.createObjectURL(file) });
@@ -47,7 +53,11 @@ export default function MeasurementRows({
             accept={PHOTO_ACCEPT}
             aria-label={t("wizard.measure.photoOf", { name })}
             className="sr-only"
-            onChange={(e) => pick(index, e.target.files?.[0])}
+            onChange={(e) => {
+              pick(index, e.target.files?.[0]);
+              // Berkas yang sama boleh dipilih lagi setelah ditolak.
+              e.target.value = "";
+            }}
           />
           <span className={BUTTON}>{t("wizard.measure.upload")}</span>
         </label>
@@ -59,6 +69,11 @@ export default function MeasurementRows({
           onChange={(e) => setSlot(index, { caption: e.target.value })}
           className={INPUT}
         />
+        {rejected?.row === index && (
+          <p role="alert" className={`${WARNING} md:col-span-full`}>
+            {rejected.text}
+          </p>
+        )}
       </>
     );
   };

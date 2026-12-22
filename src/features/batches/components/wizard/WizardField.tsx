@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import type { WizardErrors } from "../../model/batch-wizard.ts";
 import { errorKey } from "../../model/wizard-view.ts";
@@ -52,9 +53,9 @@ export default function WizardField({
   hint?: string;
   wide?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const key = error ? errorKey(error) : null;
-  const message = key ? t(key) : error;
+  const message = key ? t(key) : error && errorText(locale, error);
   const described = [message && `${id}-error`, warning && `${id}-warning`, hint && `${id}-hint`]
     .filter(Boolean)
     .join(" ");

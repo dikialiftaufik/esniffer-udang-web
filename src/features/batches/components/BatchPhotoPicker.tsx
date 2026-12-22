@@ -10,6 +10,7 @@ import {
   isPhotoOversize,
   isPhotoTooLarge,
 } from "../../../shared/dataset/dataset.ts";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
 import { BUTTON, BUTTON_ICON, CONTROL_ICON } from "../../../components/ui/controls";
@@ -53,7 +54,7 @@ export default function PhotosBlock({
   const [previews, setPreviews] = useState<string[]>([]);
   const [captions, setCaptions] = useState<string[]>(initialCaptions);
   const [note, setNote] = useState("");
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const select = (list: FileList | null, input: HTMLInputElement) => {
     const incoming = Array.from(list ?? []);
@@ -117,7 +118,7 @@ export default function PhotosBlock({
         <span className={HINT}>{t("wizard.photo.count", { count: files.length })}</span>
       </div>
       {note && !error && <p className={WARNING} role="status">{note}</p>}
-      {error && <p className={ERROR} role="alert">{error}</p>}
+      {error && <p className={ERROR} role="alert">{errorText(locale, error)}</p>}
       {previews.map((src, i) => (
         <div key={src} className={`${BOX} flex-row items-center bg-[var(--st)]`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
