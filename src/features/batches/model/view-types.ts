@@ -91,6 +91,8 @@ export type SessionModalState = {
   durationMinutes: number;
   shrimpTemps: string[];
   shrimpWeightG: string;
+  /** Nilai tersimpan saat modal edit dibuka. */
+  original?: { temp: string; weight: string; rows: number; revisionId: string | null };
   photos: File[];
   photoPreviews: string[];
   photoCaptions: string[];

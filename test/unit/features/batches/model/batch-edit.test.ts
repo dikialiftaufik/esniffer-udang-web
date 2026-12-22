@@ -53,3 +53,34 @@ test("menyunting satu baris per udang mewajibkan semua baris terisi", () => {
   assert.ok(errors["shrimpTemp-2"]);
   assert.ok(!errors.shrimpType, "jenis udang lama yang kosong tidak ikut dipersoalkan");
 });
+
+const stored = (extra: object = {}) => ({
+  batchId: "BT-L", departedAtUtc: null, procuredAtUtc: "2026-11-06T00:00:00.000Z", arrivedAtUtc: "2026-11-06T01:00:00.000Z",
+  marketSource: "Ciroyom", sourceType: "market", shrimpType: "vaname", shrimpCount: 10, totalWeightG: 480, initialCondition: "dead",
+  coolerTempDepartureC: null, coolerTempMarketC: 2, coolerTempLabC: 3, shrimpMeasurements: [], sampleGroups: [], ...extra,
+});
+
+test("kelompok lama: mengubah jam tiba tidak menuntut jam berangkat", () => {
+  const initial = edit.batchToFormValues(stored() as never);
+  assert.deepEqual(edit.editErrors(initial, { ...initial, arrivedAt: "2026-11-06T08:30" }), {});
+});
+
+test("kelompok lama: jumlah diketik ulang dengan baris kosong bukan perubahan data per udang", () => {
+  const initial = edit.batchToFormValues(stored() as never);
+  const empty = Array.from({ length: 11 }, () => "");
+  const values = { ...initial, shrimpCount: "11", shrimpTemperatures: empty, shrimpLengths: empty };
+  assert.deepEqual(edit.editErrors(initial, values), {});
+  assert.deepEqual(edit.buildPatch(initial, values), { shrimpCount: 11 });
+});
+
+test("temuan visual grup berbeda harus dipilih per baris, bukan disalin dari grup pertama", () => {
+  const groups = [
+    { storageCondition: "room_temp", visualCheck: "normal", sampleShrimpCount: 4, sessions: [] },
+    { storageCondition: "cold", visualCheck: "melanosis", sampleShrimpCount: 4, sessions: [] },
+  ];
+  const initial = edit.batchToFormValues(stored({ shrimpCount: 1, sampleGroups: groups }) as never);
+  assert.equal(initial.visualCheck, "");
+  assert.deepEqual(edit.editErrors(initial, { ...initial, marketSource: "Andir" }), {});
+  const filled = { ...initial, shrimpTemperatures: ["3"], shrimpLengths: ["10"] };
+  assert.ok(edit.editErrors(initial, filled)["shrimpVisual-1"]);
+});

@@ -55,5 +55,6 @@ export function toSessionForm(form: TestForm, group: GroupItem, chamberId: strin
 }
 
 export function existingSession(group: GroupItem): SessionItem | null {
-  return group.sessions.find((s) => s.status !== "incomplete") ?? null;
+  // Sesi tak lengkap tetap menempati H0: server menolak H0 kedua.
+  return group.sessions.find((s) => s.status !== "incomplete") ?? group.sessions[0] ?? null;
 }

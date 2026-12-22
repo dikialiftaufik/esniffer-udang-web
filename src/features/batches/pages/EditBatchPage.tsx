@@ -113,12 +113,14 @@ function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetc
                   {testing?.sessions.length ? (
                     testing.sessions.map((session) => (
                       <SessionObservationEditor
-                        key={session.sessionId}
+                        key={`${session.sessionId}-${edit.generation}`}
+                        baseRevisionId={batch.revisionId ?? null}
+                        onConflict={() => void edit.reload()}
                         session={session}
                         shrimpCount={testing.sampleShrimpCount}
                         locked={Boolean(batch.lockedAt) || session.status === "locked"}
                         apiFetch={apiFetch}
-                        onSaved={() => void edit.refresh()}
+                        onSaved={edit.applySession}
                       />
                     ))
                   ) : (

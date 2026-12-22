@@ -6,6 +6,7 @@ import { batchToFormValues, buildPatch, editErrors } from "../model/batch-edit.t
 import { shrimpRowCount, stepOfField, type WizardErrors } from "../model/batch-wizard.ts";
 import { defaults, type FormValues } from "../model/wizard-state.ts";
 import type { BatchDetail } from "../model/view-types.ts";
+import type { SavedSession } from "../components/wizard/SessionObservationEditor";
 import { useStageValues } from "./useStageValues.ts";
 
 export type EditStatus = "idle" | "saving" | "saved" | "nothing" | "needsReason" | "confirmShrink" | "conflict";
@@ -20,6 +21,8 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
   const [reason, setReason] = useState("");
   const [step, setStep] = useState(0);
   const [dirty, setDirty] = useState(false);
+  // Naik tiap data dimuat ulang supaya editor sesi memakai nilai server.
+  const [generation, setGeneration] = useState(0);
 
   const fetchBatch = useCallback(async (): Promise<BatchDetail> => {
     const res = await apiFetch(`/api/v1/batches/${encodeURIComponent(batchId)}`);
@@ -28,19 +31,18 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
     return body.data;
   }, [apiFetch, batchId]);
 
-  /** `replace` = isian diganti data server; tanpa itu isian yang sedang diketik utuh. */
   const load = useCallback(
-    (replace: boolean) =>
+    () =>
       fetchBatch().then(
         (data) => {
-          setBatch(data);
-          if (!replace) return;
           const next = batchToFormValues(data);
+          setBatch(data);
           setInitial(next);
           setValues(next);
           setErrors({});
           setError("");
           setDirty(false);
+          setGeneration((n) => n + 1);
         },
         (err: Error) => setError(err.message),
       ),
@@ -48,7 +50,7 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
   );
 
   useEffect(() => {
-    void load(true);
+    void load();
   }, [load]);
 
   const edits = useStageValues({
@@ -91,7 +93,7 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
         setStatus(res.status === 409 ? "conflict" : "idle");
         return;
       }
-      await load(true);
+      await load();
       setReason("");
       setStatus("saved");
     } catch (err) {
@@ -117,9 +119,23 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
     /** Muat ulang atas permintaan pengguna: isian diganti data terbaru. */
     reload: () => {
       setStatus("idle");
-      return load(true);
+      return load();
     },
-    /** Sesudah koreksi sesi: segarkan data tanpa menimpa isian tahap 1–3. */
-    refresh: () => load(false),
+    generation,
+    /**
+     * Sesi tersimpan setelah server memeriksa revisinya, jadi revisi boleh maju
+     * tanpa memuat ulang: isian tahap 1–3 tetap berpijak pada data yang sama.
+     */
+    applySession: ({ revisionId, sessionId, ...saved }: SavedSession) =>
+      setBatch((current) =>
+        current && {
+          ...current,
+          revisionId,
+          sampleGroups: current.sampleGroups.map((group) => ({
+            ...group,
+            sessions: group.sessions.map((s) => (s.sessionId === sessionId ? { ...s, ...saved } : s)),
+          })),
+        },
+      ),
   };
 }

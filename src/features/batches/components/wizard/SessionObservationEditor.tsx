@@ -2,11 +2,19 @@
 
 import { useState } from "react";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
-import { BUTTON_PRIMARY } from "../../../../components/ui/controls";
+import { BUTTON, BUTTON_PRIMARY } from "../../../../components/ui/controls";
 import type { ApiFetch } from "../../client/batch-draft.ts";
-import { observationRowCount } from "../../model/batch-wizard.ts";
+import { observationRowCount, observationTempMean } from "../../model/batch-wizard.ts";
 import type { SessionItem } from "../../model/view-types.ts";
 import { BOX, ERROR, HINT, INPUT, LABEL, SUBTITLE, WARNING } from "./styles.ts";
+
+export interface SavedSession {
+  revisionId: string | null;
+  sessionId: string;
+  shrimpTemps: number[];
+  shrimpTempC: number | null;
+  shrimpWeightG: number | null;
+}
 
 /** Koreksi suhu per udang dan berat satu sesi. Foto dikelola di detail kelompok. */
 export default function SessionObservationEditor({
@@ -14,30 +22,38 @@ export default function SessionObservationEditor({
   shrimpCount,
   locked,
   apiFetch,
+  baseRevisionId,
   onSaved,
+  onConflict,
 }: {
   session: SessionItem;
   shrimpCount: number;
   /** Kelompok atau sesi terkunci: koreksi wajib beralasan. */
   locked: boolean;
   apiFetch: ApiFetch;
-  onSaved: () => void;
+  /** Revisi kelompok saat data ini dimuat; server menolak bila sudah berubah. */
+  baseRevisionId: string | null;
+  onSaved: (saved: SavedSession) => void;
+  onConflict: () => void;
 }) {
   const { t } = useI18n();
   const rows = observationRowCount(shrimpCount);
   const stored = session.shrimpTemps ?? [];
-  const [initialTemps] = useState(() => Array.from({ length: rows }, (_, i) => (stored[i] === undefined ? "" : String(stored[i]))));
-  const [initialWeight] = useState(() => (session.shrimpWeightG === null ? "" : String(session.shrimpWeightG)));
-  const [temps, setTemps] = useState(initialTemps);
-  const [weight, setWeight] = useState(initialWeight);
+  const [baseline, setBaseline] = useState(() => ({
+    temps: Array.from({ length: rows }, (_, i) => (stored[i] === undefined ? "" : String(stored[i]))),
+    weight: session.shrimpWeightG === null ? "" : String(session.shrimpWeightG),
+  }));
+  const [conflict, setConflict] = useState(false);
+  const [temps, setTemps] = useState(baseline.temps);
+  const [weight, setWeight] = useState(baseline.weight);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const id = `session-${session.sessionId}`;
 
   const save = async () => {
-    const tempsChanged = temps.join("|") !== initialTemps.join("|");
-    const weightChanged = weight !== initialWeight;
+    const tempsChanged = temps.join("|") !== baseline.temps.join("|");
+    const weightChanged = weight !== baseline.weight;
     const fail = (text: string) => setMessage({ tone: "error", text });
     if (!tempsChanged && !weightChanged) return fail(t("wizard.edit.nothing"));
     if (tempsChanged && temps.some((v) => v.trim() === "")) return fail(t("wizard.edit.allTemps"));
@@ -52,12 +68,21 @@ export default function SessionObservationEditor({
           ...(tempsChanged ? { shrimpTemps: temps.map(Number) } : {}),
           ...(weightChanged ? { shrimpWeightG: weight.trim() === "" ? null : Number(weight) } : {}),
           ...(locked ? { correctionReason: reason.trim() } : {}),
+          baseRevisionId,
         }),
       });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 409) setConflict(true);
       if (!res.ok) return fail(body.error?.message ?? `HTTP ${res.status}`);
+      setBaseline({ temps, weight });
       setMessage({ tone: "ok", text: t("wizard.edit.saved") });
-      onSaved();
+      onSaved({
+        revisionId: body.data?.revisionId ?? null,
+        sessionId: session.sessionId,
+        shrimpTemps: tempsChanged ? temps.map(Number) : stored,
+        shrimpTempC: tempsChanged ? observationTempMean(temps, temps.length) : session.shrimpTempC,
+        shrimpWeightG: weight.trim() === "" ? null : Number(weight),
+      });
     } catch (err) {
       fail(err instanceof Error ? err.message : "Gagal menyimpan.");
     } finally {
@@ -107,6 +132,11 @@ export default function SessionObservationEditor({
         <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? ERROR : HINT}>
           {message.text}
         </p>
+      )}
+      {conflict && (
+        <button type="button" className={`${BUTTON} self-start`} onClick={onConflict}>
+          {t("wizard.draft.reload")}
+        </button>
       )}
       <button type="submit" disabled={busy} className={`${BUTTON_PRIMARY} self-start`}>
         {busy ? t("wizard.saving") : t("wizard.edit.saveSession", { code: session.timepointCode })}

@@ -107,6 +107,7 @@ export default function ShrimpMeasurementFields({
                       onChange={(e) => onChangeRow(i, { visual: e.target.value })}
                       className={INPUT}
                     >
+                      {!(visuals[i] || fallbackVisual) && <option value="" disabled>—</option>}
                       {VISUAL_CHECK_VALUES.map((value) => (
                         <option key={value} value={value}>
                           {t(`wizard.visual.${value}`)}

@@ -17,8 +17,8 @@ const UUID_REGEX =
 export async function updateSession({ request, context }: ServiceEnv<{ sessionId: string }>): Promise<Response> {
   const { sessionId } = await context.params;
   const body = await request.json().catch(() => ({}));
-  const updated = await applySessionCorrection(sessionId, body ?? {}, resolveAttribution(request));
-  return jsonResponse(serializeSession(updated));
+  const { session, revisionId } = await applySessionCorrection(sessionId, body ?? {}, resolveAttribution(request));
+  return jsonResponse({ ...serializeSession(session), revisionId });
 }
 
 export async function deleteSession({ context }: ServiceEnv<{ sessionId: string }>): Promise<Response> {

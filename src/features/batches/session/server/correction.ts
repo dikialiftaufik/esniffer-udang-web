@@ -10,7 +10,7 @@ import { prisma } from "../../../../server/db/client.ts";
 import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { parseDecimalNumber, parseOptionalString, parsePositiveNumber } from "../../../../server/http/validation.ts";
 import { dec } from "../../server/dataset.ts";
-import { recordRevision } from "../../server/revisions.ts";
+import { latestRevisionId, recordRevision } from "../../server/revisions.ts";
 import { mean, parseShrimpTemps, toSessionRows } from "../../server/shrimp-measurements.ts";
 
 export async function applySessionCorrection(
@@ -21,16 +21,19 @@ export async function applySessionCorrection(
   const reason = parseOptionalString(body.correctionReason, "correctionReason", 300);
 
   return prisma.$transaction(async (tx) => {
-    const session = await tx.measurementSession.findUnique({
+    const owner = await tx.measurementSession.findUnique({ where: { sessionId }, select: { batchId: true } });
+    if (!owner) throw notFound(`Session "${sessionId}" not found`);
+    const [batch] = await tx.$queryRaw<Array<{ locked_at: Date | null }>>`
+      SELECT locked_at FROM collection_batches WHERE batch_id = ${owner.batchId} FOR UPDATE`;
+    if ("baseRevisionId" in body && body.baseRevisionId !== (await latestRevisionId(tx, owner.batchId)))
+      throw conflict("Data kelompok sudah diubah pengguna lain; muat ulang halaman");
+    const session = await tx.measurementSession.findUniqueOrThrow({
       where: { sessionId },
       include: {
         group: { select: { sampleShrimpCount: true } },
         shrimpMeasurements: { orderBy: { shrimpNo: "asc" } },
       },
     });
-    if (!session) throw notFound(`Session "${sessionId}" not found`);
-    const [batch] = await tx.$queryRaw<Array<{ locked_at: Date | null }>>`
-      SELECT locked_at FROM collection_batches WHERE batch_id = ${session.batchId} FOR UPDATE`;
     if (!reason) {
       if (batch.locked_at)
         throw conflict(`Batch "${session.batchId}" sudah terkunci dan tidak bisa diubah`);
@@ -84,6 +87,7 @@ export async function applySessionCorrection(
         attribution,
       });
     }
-    return tx.measurementSession.update({ where: { sessionId }, data });
+    const updated = await tx.measurementSession.update({ where: { sessionId }, data });
+    return { session: updated, revisionId: await latestRevisionId(tx, session.batchId) };
   });
 }

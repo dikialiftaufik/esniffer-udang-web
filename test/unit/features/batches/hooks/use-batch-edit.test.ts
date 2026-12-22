@@ -82,3 +82,12 @@ test("jumlah udang berkurang meminta konfirmasi dulu", async () => {
   await h.save(true);
   assert.equal(h.patches[0].shrimpCount, 8);
 });
+
+test("sesudah koreksi sesi, simpan kelompok memakai revisi baru tanpa memuat ulang data orang lain", async () => {
+  const h = await setup();
+  h.ui.current.applySession({ revisionId: "r2", sessionId: "s1", shrimpTemps: [6], shrimpTempC: 6, shrimpWeightG: 40 });
+  h.ui.render();
+  h.change({ marketSource: "Andir" });
+  await h.save();
+  assert.equal(h.patches[0].baseRevisionId, "r2");
+});

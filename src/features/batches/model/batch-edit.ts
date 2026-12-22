@@ -11,6 +11,8 @@ const time = (iso: string | null): string => (iso ? wibDateTimeLocal(new Date(is
 export function batchToFormValues(batch: BatchDetail): FormValues {
   const group = (storage: string) => batch.sampleGroups.find((g) => g.storageCondition === storage);
   const rows = batch.shrimpMeasurements ?? [];
+  // Temuan grup yang berbeda tidak boleh disalin ke semua baris: minta dipilih.
+  const visuals = new Set(batch.sampleGroups.map((g) => g.visualCheck));
   return {
     departedAt: time(batch.departedAtUtc),
     procuredAt: time(batch.procuredAtUtc),
@@ -27,7 +29,7 @@ export function batchToFormValues(batch: BatchDetail): FormValues {
     shrimpCount: text(batch.shrimpCount),
     totalWeightG: text(batch.totalWeightG),
     initialCondition: batch.initialCondition,
-    visualCheck: batch.sampleGroups[0]?.visualCheck ?? "normal",
+    visualCheck: visuals.size > 1 && !rows.length ? "" : (batch.sampleGroups[0]?.visualCheck ?? "normal"),
     deviationAck: false,
     sampleShrimpCountRoomTemp: text(group("room_temp")?.sampleShrimpCount),
     sampleShrimpCountCold: text(group("cold")?.sampleShrimpCount),
@@ -46,10 +48,14 @@ const rowsOf = (v: FormValues) => {
   ]);
 };
 
+/** Baris kosong hasil mengetik jumlah udang tidak dianggap isian. */
+const rowContent = (v: FormValues) =>
+  [v.shrimpTemperatures, v.shrimpLengths, v.shrimpVisuals ?? []]
+    .map((list) => list.join("|").replace(/\|+$/, ""))
+    .join(";");
+
 const rowsChanged = (a: FormValues, b: FormValues) =>
-  [a.shrimpTemperatures, a.shrimpLengths, a.shrimpVisuals].join("|") !==
-    [b.shrimpTemperatures, b.shrimpLengths, b.shrimpVisuals].join("|") ||
-  (a.shrimpTemperatures.length > 0 && a.shrimpCount !== b.shrimpCount);
+  rowContent(a) !== rowContent(b) || (a.shrimpTemperatures.length > 0 && a.shrimpCount !== b.shrimpCount);
 
 const number = (value: string) => (value.trim() === "" ? null : Number(value));
 const trimmed = (value: string) => value.trim() || null;
@@ -94,16 +100,16 @@ export function buildPatch(initial: FormValues, values: FormValues): Record<stri
   return patch;
 }
 
-/** Hanya galat untuk yang diubah: baris lama boleh tetap kosong. */
+const allErrors = (v: FormValues): WizardErrors => ({ ...validateStepA(v), ...validateStepB(v), ...validateStepC(v) });
+
+/** Galat yang sudah ada sebelum diubah tidak menghalangi: data lama boleh tetap kosong. */
 export function editErrors(initial: FormValues, values: FormValues): WizardErrors {
-  const all = { ...validateStepA(values), ...validateStepB(values), ...validateStepC(values) };
+  const before = allErrors(initial);
   const rows = rowsChanged(initial, values);
-  const times = initial.arrivedAt !== values.arrivedAt || initial.departedAt !== values.departedAt || initial.procuredAt !== values.procuredAt;
   return Object.fromEntries(
-    Object.entries(all).filter(([key]) => {
+    Object.entries(allErrors(values)).filter(([key, message]) => {
       if (SHRIMP_ROW_FIELD_PATTERN.test(key)) return rows;
-      if (key === "arrivedAt" || key === "procuredAt" || key === "departedAt") return times;
-      return initial[key as keyof FormValues] !== values[key as keyof FormValues];
+      return initial[key as keyof FormValues] !== values[key as keyof FormValues] || before[key] !== message;
     }),
   );
 }

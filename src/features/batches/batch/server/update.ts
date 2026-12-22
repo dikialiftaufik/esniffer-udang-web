@@ -13,7 +13,7 @@ import { parseBuyerFields } from "../../server/buyer-fields.ts";
 import { parseBatchFields, serializeBatch } from "../../server/dataset.ts";
 import { parseGroupingPatch } from "../../server/groups.ts";
 import { latestRevisionId, recordRevision } from "../../server/revisions.ts";
-import { derivedFromRows, parseShrimpRows, serializeShrimpRows, toShrimpCreate } from "../../server/shrimp-measurements.ts";
+import { assertSampleCountCoversSessions, derivedFromRows, parseShrimpRows, serializeShrimpRows, toShrimpCreate } from "../../server/shrimp-measurements.ts";
 
 /** Bentuk JSON yang bisa dibandingkan untuk Date dan Decimal. */
 function plain(value: unknown): Prisma.InputJsonValue | null {
@@ -105,6 +105,8 @@ export async function applyBatchUpdate(
         sampleShrimpCount: grouping?.[group.storageCondition] ?? group.sampleShrimpCount,
       };
       if (next.visualCheck === group.visualCheck && next.sampleShrimpCount === group.sampleShrimpCount) continue;
+      if (next.sampleShrimpCount < group.sampleShrimpCount)
+        await assertSampleCountCoversSessions(tx, group.groupId, next.sampleShrimpCount);
       before[`group_${group.storageCondition}`] = {
         visualCheck: group.visualCheck,
         sampleShrimpCount: group.sampleShrimpCount,

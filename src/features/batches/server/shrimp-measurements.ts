@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { validationError } from "../../../server/http/errors.ts";
 import { parseDecimalNumber } from "../../../server/http/validation.ts";
 import { MAX_SHRIMP_ROWS, summarizeVisual, type ShrimpRow } from "../../../shared/dataset/shrimp.ts";
@@ -86,4 +87,21 @@ export function parseShrimpTemps(value: unknown, sampleShrimpCount: number): num
 
 export function toSessionRows(sessionId: string, temps: readonly number[]) {
   return temps.map((tempC, i) => ({ sessionId, shrimpNo: i + 1, tempC }));
+}
+
+/** Menurunkan jumlah udang per sesi tidak boleh meninggalkan suhu tersimpan di luar baris. */
+export async function assertSampleCountCoversSessions(
+  tx: Pick<Prisma.TransactionClient, "sessionShrimpMeasurement">,
+  groupId: string,
+  count: number,
+): Promise<void> {
+  const beyond = await tx.sessionShrimpMeasurement.findFirst({
+    where: { session: { groupId }, shrimpNo: { gt: count } },
+    orderBy: { shrimpNo: "desc" },
+    select: { shrimpNo: true },
+  });
+  if (beyond)
+    throw validationError(
+      `Jumlah udang per sesi tidak boleh kurang dari ${beyond.shrimpNo}: sesi sudah menyimpan suhu sebanyak itu`,
+    );
 }

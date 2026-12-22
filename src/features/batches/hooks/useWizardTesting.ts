@@ -161,7 +161,8 @@ export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batc
     const form = toSessionForm(formFor(group), group, group.chamberId);
     session.setSessionModal(form);
     setError(null);
-    return (await session.handleSessionModalSubmit(form)) ? "saved" : "failed";
+    // Foto gagal: tetap di tahap ini agar galatnya terbaca.
+    return (await session.handleSessionModalSubmit(form)) === true ? "saved" : "failed";
   };
 
   return {

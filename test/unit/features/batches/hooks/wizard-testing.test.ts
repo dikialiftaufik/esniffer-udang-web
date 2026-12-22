@@ -30,6 +30,6 @@ test("payload sesi: hanya foto terpilih yang dikirim, caption-nya ikut", () => {
 
 test("sesi tidak lengkap tidak dihitung sebagai sesi yang sudah ada", () => {
   const sessions = (status: string) => ({ ...group, sessions: [{ status }] }) as unknown as GroupItem;
-  assert.equal(model.existingSession(sessions("incomplete")), null);
+  assert.ok(model.existingSession(sessions("incomplete")), "H0 tak lengkap tetap ada: server menolak H0 kedua");
   assert.ok(model.existingSession(sessions("open")));
 });

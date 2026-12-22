@@ -3,6 +3,9 @@ import { after, before, describe, it } from "node:test";
 import { GET as getDetail } from "../../../src/app/api/v1/batches/[batchId]/route.ts";
 import { GET as exportCsv } from "../../../src/app/api/v1/batches/[batchId]/export/route.ts";
 import { POST as createBatch } from "../../../src/app/api/v1/batches/route.ts";
+import { PATCH as patchBatch } from "../../../src/app/api/v1/batches/[batchId]/route.ts";
+import { PUT as calibrate } from "../../../src/app/api/v1/groups/[groupId]/calibration/route.ts";
+import { PATCH as patchGroup } from "../../../src/app/api/v1/groups/[groupId]/route.ts";
 import { POST as createSessionRoute } from "../../../src/app/api/v1/groups/[groupId]/sessions/route.ts";
 import { PATCH as patchSession, DELETE as deleteSessionRoute } from "../../../src/app/api/v1/sessions/[sessionId]/route.ts";
 import { hashPassword } from "../../../src/server/auth/password.ts";
@@ -97,6 +100,39 @@ describe("HTTP API v1: suhu per udang pada sesi", () => {
     const [revision] = await prisma.batchRevision.findMany({ where: { batchId, entity: "session" } });
     assert.strictEqual(revision.entityId, sessionId);
     assert.deepStrictEqual(revision.before, { shrimpTemps: [4, 5], shrimpTempC: 4.5 });
+  });
+
+  it("koreksi sesi dengan revisi basi ditolak 409 dan mengembalikan revisi baru bila berhasil", async () => {
+    const detail = await call(getDetail as never, request("GET"), { batchId });
+    const base = detail.data.revisionId;
+    const first = await patch({ shrimpWeightG: 39, baseRevisionId: base });
+    assert.strictEqual(first.status, 200, JSON.stringify(first));
+    assert.ok(first.data.revisionId && first.data.revisionId !== base);
+    assert.strictEqual((await patch({ shrimpTemps: [1, 1], baseRevisionId: base })).status, 409);
+    assert.deepStrictEqual((await firstSession()).shrimpTemps, [6, 8]);
+  });
+
+  it("jumlah udang per sesi tidak boleh turun di bawah suhu yang sudah tersimpan", async () => {
+    const res = await call(patchBatch as never, request("PATCH", { grouping: { sampleShrimpCountRoomTemp: 1 } }), { batchId });
+    assert.strictEqual(res.status, 422, JSON.stringify(res));
+    const group = await call(patchGroup as never, request("PATCH", { sampleShrimpCount: 1 }), { groupId });
+    assert.strictEqual(group.status, 422, JSON.stringify(group));
+    assert.deepStrictEqual((await firstSession()).shrimpTemps, [6, 8]);
+  });
+
+  it("mengganti ruang deteksi menghapus kalibrasi ruang sebelumnya", async () => {
+    const other = await prisma.chamber.create({ data: { code: `SHR2-${tag}`, name: "Shrimp test 2" } });
+    try {
+      assert.strictEqual((await call(patchGroup as never, request("PATCH", { chamberId }), { groupId })).status, 200);
+      const started = await call(calibrate as never, request("PUT", { action: "start", durations: [1, 1] }), { groupId });
+      assert.strictEqual(started.status, 200, JSON.stringify(started));
+      const moved = await call(patchGroup as never, request("PATCH", { chamberId: other.id }), { groupId });
+      assert.strictEqual(moved.status, 200, JSON.stringify(moved));
+      assert.strictEqual(await prisma.groupCalibration.count({ where: { groupId } }), 0);
+    } finally {
+      await prisma.sampleGroup.update({ where: { groupId }, data: { chamberId } });
+      await prisma.chamber.delete({ where: { id: other.id } });
+    }
   });
 
   it("klien lama yang hanya mengirim rata-rata tetap bisa; baris usang dibuang", async () => {

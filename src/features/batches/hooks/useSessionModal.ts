@@ -247,6 +247,12 @@ export function useSessionModal({
         : DEFAULT_DURATION_MINS,
       shrimpTemps: [s.shrimpTempC === null ? "" : String(s.shrimpTempC)],
       shrimpWeightG: s.shrimpWeightG === null ? "" : String(s.shrimpWeightG),
+      original: {
+        temp: s.shrimpTempC === null ? "" : String(s.shrimpTempC),
+        weight: s.shrimpWeightG === null ? "" : String(s.shrimpWeightG),
+        rows: s.shrimpTemps?.length ?? 0,
+        revisionId: batch?.revisionId ?? null,
+      },
       photos: [],
       photoPreviews: [],
       photoCaptions: [],
@@ -266,8 +272,8 @@ export function useSessionModal({
 
   // Handler submit modal tahap: simpan suhu/berat (+foto) lalu buat/tandai sesi.
   // `form` boleh diberikan pemanggil yang menyimpan isiannya sendiri (wizard).
-  // Hasil `true` = data sesi tersimpan, sekalipun unggah fotonya gagal.
-  const handleSessionModalSubmit = async (form = sessionModal): Promise<boolean> => {
+  // Hasil `"photos"` = sesi tercipta tetapi unggah fotonya gagal.
+  const handleSessionModalSubmit = async (form = sessionModal): Promise<boolean | "photos"> => {
     if (!form) return false;
     const {
       mode,
@@ -379,24 +385,38 @@ export function useSessionModal({
       let linkedCount: number | undefined;
 
       if (mode === "edit") {
-        const res = await apiFetch(
-          `/api/v1/sessions/${encodeURIComponent(sessionId ?? "")}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              shrimpTempC: measuredTempC,
-              shrimpWeightG:
-                shrimpWeightG.trim() === "" ? null : Number(shrimpWeightG),
-            }),
-          },
-        );
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok)
-          throw new Error(
-            body.error?.message ||
-              `Gagal menyimpan data tahap (kode ${res.status}).`,
+        // Hanya field yang diubah: rata-rata lama yang ikut terkirim akan
+        // membuang suhu per udang hasil koreksi orang lain.
+        const original = form.original;
+        const changes: Record<string, unknown> = {};
+        if (!original || (shrimpTemps[0] ?? "").trim() !== original.temp) changes.shrimpTempC = measuredTempC;
+        if (!original || shrimpWeightG.trim() !== original.weight)
+          changes.shrimpWeightG = shrimpWeightG.trim() === "" ? null : Number(shrimpWeightG);
+        if (
+          "shrimpTempC" in changes &&
+          original?.rows &&
+          !window.confirm("Mengubah suhu rata-rata akan menghapus suhu per udang sesi ini. Lanjutkan?")
+        )
+          return fail("Perubahan suhu dibatalkan. Koreksi per udang tersedia di Edit data.");
+        if (Object.keys(changes).length) {
+          const res = await apiFetch(
+            `/api/v1/sessions/${encodeURIComponent(sessionId ?? "")}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                ...(original ? { baseRevisionId: original.revisionId } : {}),
+                ...changes,
+              }),
+            },
           );
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok)
+            throw new Error(
+              body.error?.message ||
+                `Gagal menyimpan data tahap (kode ${res.status}).`,
+            );
+        }
       } else {
         const chosenChamberId =
           form.chamberId ||
@@ -496,7 +516,7 @@ export function useSessionModal({
         setError(err instanceof Error ? err.message : "Gagal menyimpan");
         if (captureMode !== "time_range") await resetCalibration(groupId);
         refresh();
-        return true;
+        return "photos";
       }
       setSessionModal((m) =>
         m

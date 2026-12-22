@@ -6,7 +6,7 @@ import * as wizard from "../../../../../src/features/batches/model/batch-wizard.
 import * as wibInput from "../../../../../src/shared/time/wib-input.ts";
 import { createReactHarness } from "../../../../helpers/react-harness.ts";
 
-type Submit = (form: Record<string, unknown>) => Promise<boolean>;
+type Submit = (form: Record<string, unknown>) => Promise<boolean | "photos">;
 
 function setup(options: { photoFails?: boolean } = {}) {
   const harness = createReactHarness();
@@ -22,10 +22,11 @@ function setup(options: { photoFails?: boolean } = {}) {
   );
   const posted: Array<Record<string, unknown>> = [];
   const log: string[] = [];
+  const patches: Array<Record<string, unknown>> = [];
   const done = { mins: [1, 1], starts: [0, 60_000] };
   const hook = harness.mount(() =>
     useSessionModal({
-      batch: null,
+      batch: { revisionId: "r1", sampleGroups: [] },
       batchId: "BT-1",
       nowMs: 10_000_000,
       calibRun: { g1: done },
@@ -40,8 +41,8 @@ function setup(options: { photoFails?: boolean } = {}) {
         posted.push(payload);
         return { sessionId: "s1" };
       },
-      apiFetch: async () =>
-        options.photoFails
+      apiFetch: async (_url: string, init?: RequestInit) =>
+        (init?.method === "PATCH" && patches.push(JSON.parse(String(init.body))), options.photoFails)
           ? Response.json({ error: { message: "foto gagal" } }, { status: 500 })
           : Response.json({ data: {} }),
     }),
@@ -52,7 +53,7 @@ function setup(options: { photoFails?: boolean } = {}) {
     photos: [new File(["x"], "a.jpg", { type: "image/jpeg" })], photoPreviews: [], photoCaptions: ["suhu-udang1-tahap1-sr"],
     err: null, busy: false,
   };
-  return { hook, posted, log, form };
+  return { hook, posted, patches, log, form };
 }
 
 test("sesi baru mengirim suhu tiap udang dan melaporkan berhasil", async () => {
@@ -68,11 +69,29 @@ test("isian tidak sah tidak mengirim dan melaporkan gagal", async () => {
   assert.equal(h.posted.length, 0);
 });
 
-test("foto gagal setelah sesi tercipta: tetap berhasil, dimuat ulang, galat ditampilkan", async () => {
+test("foto gagal setelah sesi tercipta: dilaporkan terpisah, dimuat ulang, galat ditampilkan", async () => {
   const h = setup({ photoFails: true });
-  assert.equal(await h.hook.current.handleSessionModalSubmit(h.form), true);
+  assert.equal(await h.hook.current.handleSessionModalSubmit(h.form), "photos");
   assert.equal(h.posted.length, 1);
   assert.ok(h.log.includes("error:foto gagal"));
   assert.ok(h.log.includes("refresh"));
   assert.ok(h.log.includes("reset"));
+});
+
+test("koreksi dari detail hanya mengirim field yang diubah beserta revisi dasarnya", async () => {
+  const h = setup();
+  const current = () => h.hook.current as unknown as {
+    openSessionEdit: (g: object, s: object) => void;
+    setSessionModal: (fn: (m: object) => object) => void;
+    handleSessionModalSubmit: () => Promise<unknown>;
+  };
+  current().openSessionEdit(
+    { groupId: "g1" },
+    { sessionId: "s1", timepointCode: "H0", durationSeconds: 900, shrimpTempC: 5, shrimpTemps: [4, 6], shrimpWeightG: 40 },
+  );
+  h.hook.render();
+  current().setSessionModal((m) => ({ ...m, shrimpWeightG: "41" }));
+  h.hook.render();
+  await current().handleSessionModalSubmit();
+  assert.deepEqual(h.patches, [{ baseRevisionId: "r1", shrimpWeightG: 41 }]);
 });
