@@ -24,14 +24,11 @@ export type WizardErrors = Record<string, string>;
 /** Pesan tunggal untuk ketiga titik waktu yang wajib di jendela pengadaan. */
 const WINDOW_MESSAGE =
   "Harus di antara 05:00–12:00 WIB (Anda mengisi jam di luar jendela).";
-<<<<<<< HEAD
 
 const FUTURE_MESSAGE = "Tidak boleh di masa depan.";
 const DECIMALS_MESSAGE = "Maksimal 2 angka desimal.";
 
 const hasExtraDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) > 1e-7;
-=======
->>>>>>> upstream/main
 
 /** Nilai `sourceType` yang diakui kontrak API (lowercase). */
 export const SOURCE_TYPE_VALUES = ["market", "supermarket", "farm"] as const;

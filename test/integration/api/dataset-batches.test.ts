@@ -26,11 +26,7 @@ import {
 } from "../../../src/server/db/client.ts";
 import { seedCalibration } from "../../helpers/calibration.ts";
 
-<<<<<<< HEAD
 const DAY = "2020-02-02";
-=======
-const DAY = "2099-02-02";
->>>>>>> upstream/main
 const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–12:00
 const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–12:00
 
@@ -479,13 +475,8 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   });
 
   it("4. POST /batches menolak cold-chain >3 jam tanpa deviasi (422) dan menerima dengan deviasi", async () => {
-<<<<<<< HEAD
-    // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–12:00.
-    const late = batchBody({ arrivedAtUtc: "2020-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
-=======
     // Lintas hari: >3 jam dari beli (07:30 WIB) dan tetap di jendela 05:00–12:00.
-    const late = batchBody({ arrivedAtUtc: "2099-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
->>>>>>> upstream/main
+    const late = batchBody({ arrivedAtUtc: "2020-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
     const refused = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",

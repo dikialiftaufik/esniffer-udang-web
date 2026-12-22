@@ -142,17 +142,11 @@ test("Waktu: input WIB tersimpan sebagai UTC + label ganda", () => {
 test("Jendela pengadaan: 05:00–12:00 WIB inklusif", () => {
   assert.ok(isProcurementWindow(new Date("2026-10-02T00:00:00.000Z"))); // 07:00 WIB
   assert.ok(isProcurementWindow(new Date("2026-10-01T22:00:00.000Z"))); // 05:00 WIB
-<<<<<<< HEAD
-  assert.ok(isProcurementWindow(new Date("2026-10-02T05:00:00.000Z"))); // 12:00 WIB
-  assert.ok(!isProcurementWindow(new Date("2026-10-01T21:59:00.000Z"))); // 04:59 WIB
-  assert.ok(!isProcurementWindow(new Date("2026-10-02T05:01:00.000Z"))); // 12:01 WIB
-=======
   assert.ok(isProcurementWindow(new Date("2026-10-02T02:00:00.000Z"))); // 09:00 WIB
   assert.ok(isProcurementWindow(new Date("2026-10-02T05:00:00.000Z"))); // 12:00 WIB
   assert.ok(!isProcurementWindow(new Date("2026-10-01T21:59:00.000Z"))); // 04:59 WIB
   assert.ok(!isProcurementWindow(new Date("2026-10-02T05:01:00.000Z"))); // 12:01 WIB
   assert.ok(!isProcurementWindow(new Date("2026-10-02T06:00:00.000Z"))); // 13:00 WIB
->>>>>>> upstream/main
 });
 
 test("Foto: 5 MB hanya peringatan; hard limit 50 MB dan hanya JPG/JPEG/PNG", async () => {

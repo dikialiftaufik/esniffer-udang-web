@@ -906,11 +906,7 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 - Aksi utama memakai label tujuan langkah, misalnya “Lanjut ke Kondisi Udang”.
 - Tombol bawah wizard berada dalam action bar sticky dengan latar `slate-900/85`, blur, border, dan radius 16px.
 
-<<<<<<< HEAD
 Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Durasi perjalanan dihitung dari jam berangkat sampai jam tiba. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
-=======
-Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
->>>>>>> upstream/main
 
 Draf disimpan otomatis di server; foto tidak ikut tersimpan dan dipilih ulang. Judul di daftar draf harus bisa membedakan draf (`draftTitle`): lokasi pembelian, lalu lokasi awal, keduanya diikuti tanggal dan jam berangkat; tanpa lokasi "Draf {tanggal, jam}". Judul yang masih sama diberi nomor urut dan judul tidak dipotong. Catatan yang berlaku untuk semua draf diletakkan di atas daftar, bukan di bawah item terakhir. Foto dan captionnya tersimpan bersama draf, jadi **Lanjutkan** memulihkan keduanya (tombol menampilkan "Memuat foto…").
 
@@ -1374,18 +1370,15 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
 | 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
 | 1.10  | 16 Desember 2026 | Daftar Kelompok: kolom Nama lokasi diawali jenis sumber (Pasar/Supermarket/Tambak), pencarian dan urutan mengikuti teks yang tampil (§11.5.1) |
-<<<<<<< HEAD
-| 1.11  | 22 Desember 2026 | Kelompok baru dan Edit kelompok pindah ke v2 dengan lima tahap, urutan ruang deteksi → kalibrasi → sesi, temuan visual per udang, dan jendela 05:00–12:00 WIB (§4.3, §12.4, §15) |
-| 1.12  | 22 Desember 2026 | Kelompok baru: tautan kembali di atas judul (`PageHeader` prop `back`, `LINK_BACK`), status draf menyatu dengan subjudul, tombol draf berikon dan `BUTTON_DANGER`; daftar Kelompok mendapat tautan "Kembali ke dashboard" (§11.4.5); pemilih tanggal dan jam wizard memakai `DateTimePicker` (§11.4.5) |
-| 1.13  | 22 Desember 2026 | Kontrol form kustom (§11.4.7): `SelectField`, `TimeColumns` di kanan kalender, lembar bawah ponsel, `PhotoViewer`, `ConfirmModal`; tombol pemilih "Simpan"; aturan tetap dari tinjauan pemilik (§19.5) |
-| 1.14  | 22 Desember 2026 | Umpan balik berhasil: `ConfirmModal` berubah menjadi centang animasi, `SuccessModal`, toast `SuccessNotice` bertoken v2; `ConfirmDialog` lama dihapus (§11.6, §16) |
-| 1.15  | 22 Desember 2026 | Foto ikut tersimpan di draf wizard dan bisa diseret ke pemilih foto (`useFileDrop`, §12.3) |
-| 1.16  | 22 Desember 2026 | Checkbox dan radio bersama (`ui-checkbox`, `ui-radio`) menggantikan tampilan bawaan browser (§11.4.7) |
-| 1.17  | 22 Desember 2026 | Penampil foto tidak lagi menutup layar, kartu foto ponsel dipadatkan, `PhotoThumb` untuk pratinjau di detail kelompok (§11.4.7) |
-| 1.18  | 22 Desember 2026 | Label terlihat di ponsel dan placeholder contoh pada kolom angka (§11.4.7) |
-=======
 | 1.11  | 17 Desember 2026 | Form batch baru: peringatan suhu cool box hanya untuk 4 °C atau lebih (suhu minus tidak diperingatkan; semua nilai tetap tersimpan) dan jendela jam berangkat/beli/tiba menjadi 05:00–12:00 WIB (§ wizard batch) |
 | 1.12  | 17 Desember 2026 | Grafik sensor: deret per sensor tanpa lubang semu, sumbu Y dengan rentang minimum, zoom dan geser, tooltip ringkas + panel baca lima sensor (§13.1). Mobile: tombol kartu `BUTTON` dengan label pendek di kartu sempit, segmen mode dan tampilan satu kolom di bawah 480 px (§11.3, §11.4). Bendera Inggris di pemilih bahasa digambar ulang sebagai Union Jack dengan konstruksi resmi (SVG 3:2); hanya biru yang sedikit lebih terang dari biru resmi agar terbaca dari jauh (`theme.css`) |
 | 1.13  | 17 Desember 2026 | Zoom dengan gulir biasa (tanpa Ctrl), render per frame dan hover di luar state React, ruang kosong kanan di semua jendela. Grafik mengikuti pola grafik pasar (referensi TradingView): pemilih jenis grafik (garis, penanda, tahap, area, dasar rata-rata, kolom, rentang min–maks), zoom/geser tanpa tombol dengan kursor zoom, ruang kosong di kanan saat Terkini (§13.1). Tombol Perbesar, Perkecil, Sesuaikan, dan Setel ulang dihapus |
 | 1.14  | 17 Desember 2026 | Kartu sensor tanpa badge kesegaran dan tanpa bar zona hijau-kuning-merah; hanya keadaan data (§13.4 ditulis ulang, token `--fresh/edible/spoiled/zone-*` dihapus). Ringkasan status 30 detik tidak lagi diminta dashboard; kontrak API dan penilaian sesi/ekspor tidak berubah |
->>>>>>> upstream/main
+| 1.15  | 22 Desember 2026 | Kelompok baru dan Edit kelompok pindah ke v2 dengan lima tahap, urutan ruang deteksi → kalibrasi → sesi, temuan visual per udang, dan jendela 05:00–12:00 WIB (§4.3, §12.4, §15) |
+| 1.16  | 22 Desember 2026 | Kelompok baru: tautan kembali di atas judul (`PageHeader` prop `back`, `LINK_BACK`), status draf menyatu dengan subjudul, tombol draf berikon dan `BUTTON_DANGER`; daftar Kelompok mendapat tautan "Kembali ke dashboard" (§11.4.5); pemilih tanggal dan jam wizard memakai `DateTimePicker` (§11.4.5) |
+| 1.17  | 22 Desember 2026 | Kontrol form kustom (§11.4.7): `SelectField`, `TimeColumns` di kanan kalender, lembar bawah ponsel, `PhotoViewer`, `ConfirmModal`; tombol pemilih "Simpan"; aturan tetap dari tinjauan pemilik (§19.5) |
+| 1.18  | 22 Desember 2026 | Umpan balik berhasil: `ConfirmModal` berubah menjadi centang animasi, `SuccessModal`, toast `SuccessNotice` bertoken v2; `ConfirmDialog` lama dihapus (§11.6, §16) |
+| 1.19  | 22 Desember 2026 | Foto ikut tersimpan di draf wizard dan bisa diseret ke pemilih foto (`useFileDrop`, §12.3) |
+| 1.20  | 22 Desember 2026 | Checkbox dan radio bersama (`ui-checkbox`, `ui-radio`) menggantikan tampilan bawaan browser (§11.4.7) |
+| 1.21  | 22 Desember 2026 | Penampil foto tidak lagi menutup layar, kartu foto ponsel dipadatkan, `PhotoThumb` untuk pratinjau di detail kelompok (§11.4.7) |
+| 1.22  | 22 Desember 2026 | Label terlihat di ponsel dan placeholder contoh pada kolom angka (§11.4.7) |

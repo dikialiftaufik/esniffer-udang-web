@@ -371,7 +371,7 @@
   "wizard.source.farm": "Tambak",
   "wizard.condition.dead": "Mati saat dibeli",
   "wizard.condition.alive": "Hidup saat dibeli",
-  "wizard.warn.cooler": "Di luar acuan 0–4 °C. Data tetap bisa disimpan.",
+  "wizard.warn.cooler": "Suhu 4 °C atau lebih, di atas acuan cold-chain. Data tetap bisa disimpan.",
   "wizard.warn.count": "Di luar acuan 1–10 ekor. Data tetap bisa disimpan.",
   "wizard.duration": "{hours} jam {minutes} menit",
   "wizard.duration.hint": "Dihitung dari waktu berangkat di tahap 1. Maksimal 3 jam.",

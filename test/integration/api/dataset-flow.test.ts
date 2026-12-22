@@ -161,11 +161,7 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
         initialCondition: "dead",
         initialTempC: 2.5,
         // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–12:00.
-<<<<<<< HEAD
         arrivedAtUtc: "2020-07-08T01:00:00.000Z", // 08:00 WIB besok
-=======
-        arrivedAtUtc: "2099-07-08T01:00:00.000Z", // 08:00 WIB besok
->>>>>>> upstream/main
         coolerTempDepartureC: 1.0,
         coolerTempMarketC: 1.2,
         coolerTempLabC: 3.8,

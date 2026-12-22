@@ -371,7 +371,7 @@
   "wizard.source.farm": "Farm",
   "wizard.condition.dead": "Dead when bought",
   "wizard.condition.alive": "Alive when bought",
-  "wizard.warn.cooler": "Outside the 0–4 °C guide. The data can still be saved.",
+  "wizard.warn.cooler": "4 °C or higher, above the cold-chain guide. The data can still be saved.",
   "wizard.warn.count": "Outside the 1–10 guide. The data can still be saved.",
   "wizard.duration": "{hours} h {minutes} min",
   "wizard.duration.hint": "Calculated from the departure time in stage 1. Maximum 3 hours.",
