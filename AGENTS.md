@@ -17,7 +17,7 @@ Next.js di repo ini (v16) bisa berbeda dari data latih: periksa `node_modules/ne
 ## Aturan UI dashboard v2 (`/chamber/[chamberId]`, `/batches`, `/batches/new`, `/batches/[batchId]/edit`)
 
 1. **Cari dulu, jangan buat baru.**
-   - Tombol, select, chip, segmen → `src/components/ui/controls.ts` (`BUTTON`, `BUTTON_PRIMARY`, `BUTTON_ACTION`, `BUTTON_ICON`, `SELECT`, `CHIP`, `SEGMENT_*`, `CONTROL_ICON`). Tambah variasi di belakang konstanta (`${BUTTON} w-full sm:w-auto`), jangan salin kelasnya.
+   - Tombol, select, chip, segmen → `src/components/ui/controls.ts` (`BUTTON`, `BUTTON_PRIMARY`, `BUTTON_ACTION`, `BUTTON_ICON`, `BUTTON_DANGER`, `LINK_BACK`, `CHIP`, `SEGMENT_*`, `CONTROL_ICON`). Tambah variasi di belakang konstanta (`${BUTTON} w-full sm:w-auto`), jangan salin kelasnya.
    - Tombol ikon/panel navbar → `src/components/shell/dashboard/styles.ts` (`iconButton`, `panel`, `panelSheet`).
    - Warna → token di `src/app/(dashboard)/theme.css` lewat `var(--…)`; warna sensor lewat kelas `.c-*` (`--c`, `--t`, `--tx2`, `--ic`). Tidak ada HEX atau warna Tailwind mentah di komponen.
    - Urutan sensor → `CARD_ORDER` di `src/features/chambers/client/sensor-cards.ts` (MQ-137, MQ-136, MQ-4, Suhu, Kelembapan). Kartu, kolom tabel, dan CSV mengikutinya.
@@ -30,11 +30,39 @@ Next.js di repo ini (v16) bisa berbeda dari data latih: periksa `node_modules/ne
 7. **Logika di model murni.** Aturan tampilan (badge, urutan, rentang, format) ditaruh di `src/features/chambers/client/*.ts` dan diuji di `test/unit/features/chambers/client/`. Komponen hanya merangkai.
 8. **Tata letak halaman.** Setiap halaman v2 memakai lebar penuh shell (tanpa `max-w-*`/`mx-auto`), pembungkus `flex flex-col gap-3`, dan `PageHeader` (`src/components/shell/dashboard/PageHeader.tsx`): judul tepat di bawah logo, subjudul di baris bawahnya, satu aksi di kanan. Jangan menulis kepala halaman sendiri.
 
+## Aturan tetap (jangan menunggu diminta)
+
+Keputusan pemilik proyek yang berlaku untuk setiap perubahan UI, termasuk bila prompt tidak menyebutnya. Rincian: [handbook/design-system.md §19.5](handbook/design-system.md).
+
+1. **Gambar contoh hanya acuan susunan.** Warna, radius, ukuran, dan gaya tombol diambil dari design system, bukan disalin dari gambar.
+2. **Tanpa kontrol bawaan browser.** Checkbox dan radio memakai kelas `ui-checkbox` / `ui-radio` (`globals.css`), bukan tampilan bawaan. Tidak ada `<select>`, `type="date|time|datetime-local"`, `window.confirm`, atau `window.alert`. Pakai `SelectField`, `DateTimePicker` / `DateRangePicker`, dan `ConfirmModal` di `src/components/ui/`.
+3. **Pemilih waktu.** Jam dan menit berupa kolom gulir (`TimeColumns`) di kanan kalender, bukan dropdown; preset (Hari ini, Kemarin, …) tetap di kiri; tombol simpan berlabel "Simpan". Di bawah 768 px: lembar bawah dengan saklar Tanggal/Jam, tidak memenuhi layar.
+4. **Tombol tidak polos.** Aksi berikon. Hapus = `BUTTON_DANGER` + ikon `trash` (bukan ikon silang, bukan merah penuh), katanya selalu "Hapus" / "Delete" (bukan "Buang" / "Discard") dan selalu dikonfirmasi lewat `ConfirmModal`. Silang hanya untuk menutup.
+5. **Kembali = tautan** di atas judul (`PageHeader` prop `back`, `LINK_BACK`), bukan tombol berkotak.
+6. **Kolom isian harus tampak bisa diisi.** Latar abu-abu hanya untuk `[readonly]`/`disabled`; jangan pakai `read-only:` (cocok juga dengan `<select>`). Setiap kolom punya label yang **terlihat di semua lebar**: bila judul kolom tabel/grid disembunyikan di ponsel, tampilkan label per kolom (`md:hidden`). Kolom angka juga diberi placeholder contoh ("Contoh: 27.5"); placeholder tidak menggantikan label.
+7. **Foto** tampil dengan miniatur besar yang bisa diperbesar (`PhotoViewer`, atau `PhotoThumb` untuk miniatur siap pakai); berkas yang ditolak selalu diberi pesan. Berlaku di semua kolom unggah berpratinjau. **Di ponsel tidak ada dialog yang menutup seluruh layar**: penampil mengikuti ukuran foto (maks. 80% tinggi layar), latar tetap terlihat dan mengetuknya menutup. **Kartu foto tanpa ruang kosong**: di bawah 768 px miniatur dan aksi sebaris, caption selebar kartu.
+8. **Redesain tampilan tidak mengubah backend** dan tidak boleh menghilangkan data, kecuali diminta.
+9. **Aksi berhasil selalu terlihat.** Aksi berdialog: `ConfirmModal` berganti centang animasi (`successMessage`); tanpa dialog: toast `SuccessNotice`. Satu aksi satu umpan balik, dan gagal tidak boleh tampil sebagai berhasil (handbook §11.6).
+
+10. **Validasi dua lapis dan lintas tahap.** Setiap aturan isian ditulis di form dan di server. Periksa juga hubungan antar tahap (mis. total per kelompok ≤ jumlah dibeli), bukan hanya tiap kolom sendiri (handbook/architecture.md §6).
+
+## Rencana tahap berikutnya (belum dikerjakan)
+
+**Caption foto otomatis pada halaman ambil data di detail kelompok** (`/batches/[batchId]`). Keputusan pemilik: saat halaman itu dikembangkan, caption terisi sendiri dan pengguna hanya memeriksa.
+
+- Format: `<kegiatan>-udang<no>-tahap<no>-<sr|sd>`, mis. `suhu-udang1-tahap2-sd`.
+- `kegiatan` = `suhu` atau `berat`; `udang<no>` mengikuti baris udang.
+- `tahap<no>` naik mengikuti urutan sesi pengamatan pada grup: pengamatan pertama `tahap1`, berikutnya `tahap2`, dan seterusnya.
+- `sr` untuk grup suhu ruang, `sd` untuk suhu dingin (`storageCondition`).
+- Caption tetap bisa disunting; hasil suntingan tidak boleh ditimpa lagi oleh isian otomatis.
+- Perluas `defaultCaption` di `src/features/batches/model/wizard-view.ts` (sekarang `tahap1` tetap, dipakai wizard tahap 4–5); jangan buat fungsi kedua.
+
 ## Verifikasi sebelum selesai
 
 1. Buka halaman di browser pada 375, 768, 1280, dan 1536 px. Pastikan `document.documentElement.scrollWidth <= clientWidth`, lalu coba pilih tiap sensor serta tampilan Grafik/Tabel dan Live/Riwayat.
 2. Jalankan `npx tsc --noEmit`, `npm run lint`, `npm run test:unit`, dan `npm run check:docs` bila dokumen berubah.
 3. Laporkan apa yang diperiksa dan apa yang belum.
+4. Bila pemilik meminta tes/lint ditunda, jangan jalankan dan jangan commit; tulis perintah nomor 2 di laporan supaya bisa dijalankan sendiri.
 
 ## Dokumentasi
 

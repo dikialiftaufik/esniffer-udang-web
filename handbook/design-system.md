@@ -121,7 +121,7 @@ esniffer-udang-web/
 │   ├── (dashboard v2 → src/features/chambers/components/dashboard/, §11.3)
 │   ├── chambers/CreateChamberModal.tsx
 │   └── ui/
-│       ├── ConfirmDialog.tsx
+│       ├── ConfirmModal.tsx
 │       ├── SuccessNotice.tsx
 │       └── icons.tsx
 ├── hooks/                         # Pengambilan latest dan stream chamber
@@ -185,7 +185,7 @@ Nilai tersebut adalah deklarasi yang sudah ada. Namun, tampilan aplikasi terutam
 | --------- | -------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Primitive | Menggunakan token bawaan Tailwind dan beberapa nilai literal   | `cyan-500`, `white`, `#1e3a8a`, spacing `4`, radius `xl`              |
 | Semantic  | Sebagian kecil tersedia; mayoritas masih berupa pola pemakaian | `--color-background`; cyan untuk monitoring; emerald untuk pencatatan |
-| Component | Belum menjadi token CSS terpusat                               | Kelas `cardCls` di masing-masing halaman; warna `ConfirmDialog`       |
+| Component | Belum menjadi token CSS terpusat                               | Kelas `cardCls` di masing-masing halaman; warna modal halaman lama       |
 
 Nama seperti _surface utama_, _teks sekunder_, dan _aksi pencatatan_ di bagian berikut adalah pemetaan dokumentasi. Jangan menganggap ada variabel seperti `--color-primary` atau `--button-bg` di implementasi sekarang.
 
@@ -633,6 +633,8 @@ Menu profil mendukung fokus item pertama, Arrow Up/Down, Home/End, Escape, penut
 
 ### 11.2 Button dan link aksi
 
+Untuk dashboard v2 gunakan konstanta `controls.ts` (§11.4.4); aksi hapus memakai `BUTTON_DANGER` + ikon `trash`. Tabel di bawah hanya menggambarkan halaman lama yang belum pindah ke v2.
+
 Belum ada satu komponen `Button` bersama. Varian berikut merangkum pola yang telah digunakan.
 
 | Varian/konteks        | Default                                                    | Hover                   | Focus / disabled                                       |
@@ -694,11 +696,11 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 
 **Sumber:** `src/components/ui/DateRangePicker.tsx`, logika murni `src/client/date-range.ts` (diuji `test/unit/client/date-range.test.ts`).
 
-- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa pilihan jam, preset dihitung sebagai hari penuh ("7 hari terakhir" = 7 hari termasuk hari ini), tanpa batas 366 hari; dua kolom "Tanggal mulai" dan "Tanggal selesai" (`DayRangeFields`) di atas kalender, pemicu menampilkan "Tanggal mulai – Tanggal selesai" bila kosong, panel dirata-kanankan mulai 768 px, dan "Hapus filter" menggantikan baris jam.
-- Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), jam + menit awal/akhir, Batal/Terapkan. Rentang baru diterapkan hanya saat Terapkan.
+- Mode `dateOnly` (filter daftar Kelompok): hanya tanggal, tanpa pilihan jam, preset dihitung sebagai hari penuh ("7 hari terakhir" = 7 hari termasuk hari ini), tanpa batas 366 hari; dua kolom "Tanggal mulai" dan "Tanggal selesai" (`DayRangeFields`) di atas kalender, pemicu menampilkan "Tanggal mulai – Tanggal selesai" bila kosong, panel dirata-kanankan mulai 768 px, dan "Hapus filter" ada di kaki panel.
+- Pemicu: ikon kalender + `{awal} – {akhir}` + "WIB". Panel dialog: preset (Hari ini, Kemarin, Minggu ini, 7 hari terakhir, 28 hari terakhir, Bulan ini, Bulan lalu, Tahun ini), kalender 6 × 7 (minggu mulai Senin untuk `id`, Minggu untuk `en`), di kanan kalender saklar Mulai/Selesai dengan kolom gulir jam + menit (`TimeColumns`), Batal/Simpan. Rentang baru diterapkan hanya saat Simpan.
 - Semua perhitungan dalam WIB (UTC+7 tetap). Jam 24 jam ("08", "13") untuk bahasa Indonesia; AM/PM hanya untuk bahasa Inggris.
 - Validasi (`checkRange`): belum lengkap, awal di masa depan, akhir ≤ awal, > 366 hari; akhir di masa depan dipotong ke sekarang. Galat `role="alert"`.
-- Ponsel: pemicu selebar penuh dan boleh dua baris; panel menjadi lembar bawah, preset menjadi chip yang digeser, tombol hari 40 px, Batal/Terapkan grid 2 kolom.
+- Ponsel: pemicu selebar penuh dan boleh dua baris; di bawah 768 px kedua pemilih menjadi lembar bawah (paling tinggi 85% layar, latar gelap, judul + tombol tutup) dengan saklar Tanggal/Jam, preset menjadi chip yang digeser, tombol hari 40 px, Batal/Simpan grid 2 kolom.
 
 ### 11.4.4 Kontrol bersama (controls.ts)
 
@@ -707,12 +709,14 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 | Konstanta | Pemakaian |
 | --- | --- |
 | `BUTTON` | Tombol sekunder bergaris (border `--ctl`): Refresh, "Semua ruang deteksi", "Lihat detail", Batal, Coba lagi, tombol halaman |
-| `BUTTON_PRIMARY` | Aksi utama berwarna "aktif" (`--navon`): Terapkan, Kembali ke terkini |
+| `BUTTON_PRIMARY` | Aksi utama berwarna "aktif" (`--navon`): Simpan pada pemilih, Kembali ke terkini |
 | `BUTTON_ACTION` | Aksi isi penuh (`--navontx`), mis. Unduh CSV — sengaja berbeda dari warna segmen terpilih agar aksi tidak terbaca sebagai pilihan aktif |
 | `BUTTON_ON_TONE` | Tombol di atas banner berwarna (mewarisi warna teks banner) |
 | `BUTTON_ICON` | Tombol ikon 40 × 40 |
 | `BUTTON_CURRENT` | Halaman aktif di paginasi |
-| `SELECT`, `CHIP`, `SEGMENT_GROUP`, `SEGMENT_BUTTON`, `CONTROL_LABEL`, `CONTROL_ICON` | Select, chip status, wadah + tombol segmen (`aria-pressed`), label kontrol, ukuran ikon 16 |
+| `BUTTON_DANGER` | Hapus: garis, latar, dan teks warna bahaya, dengan ikon `trash` |
+| `LINK_BACK` | Tautan kembali di atas judul halaman |
+| `SELECT`, `CHIP`, `SEGMENT_GROUP`, `SEGMENT_BUTTON`, `CONTROL_LABEL`, `CONTROL_ICON` | `SELECT` hanya untuk halaman lama (pilihan baru memakai `SelectField`, §11.4.7), chip status, wadah + tombol segmen (`aria-pressed`), label kontrol, ukuran ikon 16 |
 
 Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-auto`), bukan dengan menyalin kelasnya. Kontrol navbar memakai `iconButton`/`panel`/`panelSheet` di `src/components/shell/dashboard/styles.ts` dengan ukuran yang sama (40 px, `rounded-lg`).
 
@@ -724,6 +728,7 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 - Judul `text-2xl` tepat di bawah logo; subjudul selalu di **baris bawahnya** (`gap-1`), tidak sebaris dengan judul.
 - Satu aksi di kanan, sejajar tengah dengan blok judul; di layar sempit turun ke baris berikutnya dan tidak dilebarkan penuh.
 - Halaman v2 baru memakai `PageHeader`, tidak menulis kepala sendiri.
+- Tautan kembali diberikan lewat prop `back` (kelas `LINK_BACK`, ikon `arrowLeft`) dan tampil di atas judul, bukan sebagai tombol di slot aksi. Tombol hapus memakai `BUTTON_DANGER` dengan ikon `trash`.
 
 **Sumber dashboard:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
 
@@ -734,6 +739,25 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 ### 11.4.6 Teks sensor
 
 Subjudul kartu dan judul grafik DHT22: "DHT22 · Suhu udara" / "DHT22 · Kelembapan" dan "Suhu udara · DHT22" / "Kelembapan · DHT22" (tanpa kata "relatif"); judul sumbu Y kelembapan "Kelembapan (% RH)". Satuan tetap `% RH`.
+
+### 11.4.7 Kontrol form kustom (v2)
+
+Pengganti kontrol bawaan browser. Semuanya di `src/components/ui/`.
+
+- Kolom tanggal+jam memakai `components/ui/DateTimePicker.tsx` (bukan `datetime-local`): kalender `calendarMonth.tsx` yang sama dengan pemilih rentang, jam dan menit sebagai kolom gulir (`TimeColumns`, bukan dropdown) di samping kalender mulai `md`, nilai `YYYY-MM-DDTHH:mm` WIB, hari sesudah hari ini tidak bisa dipilih; di ponsel tampil sebagai lembar bawah.
+- Pilihan tunggal di form wizard memakai `components/ui/SelectField.tsx` (bukan `<select>` bawaan): daftar `role="listbox"` berposisi `fixed` agar tidak terpotong tabel, pilihan aktif bertanda centang.
+- Pratinjau foto wizard: miniatur 80/96 px yang membuka `PhotoViewer` (zoom 100–400%, geser saat diperbesar), tombol perbesar dan `trash` netral di baris label. Menghapus foto dan draf selalu lewat `ConfirmModal` (`components/ui/ConfirmModal.tsx`), dialog konfirmasi bersama untuk aksi merusak (§11.6): ikon `alert` dalam lingkaran bahaya, judul "Apakah Anda yakin?", pesan akibat, tombol `BUTTON_DANGER` berikon (bawaan `trash`) di atas tombol Batal.
+- Kalender ada di `calendarMonth.tsx` (bersama lembar bawah ponsel: latar, judul, saklar Tanggal/Jam); kolom jam dan menit di `TimeColumns.tsx`.
+
+**Checkbox dan radio.** Radio memakai `ui-radio`: ukuran dan cincin fokus sama, bulat, titik `--navontx` saat dipilih. Checkbox selalu `<input type="checkbox" className="ui-checkbox">` (`src/app/globals.css`): 20 px, radius 4 px (pengecualian dari radius 8/12/16 agar tidak menyerupai radio), terisi `--navontx` dengan centang saat dipilih, cincin fokus 2 px. Elemennya tetap input asli; jangan membuat tiruan dari `div`.
+
+**Kartu dan penampil foto.** Berlaku di semua kolom unggah berpratinjau (wizard tahap 1–5, detail kelompok, form pengamatan).
+
+- Miniatur selalu bisa diperbesar: `PhotoThumb`, atau `PhotoViewer` bila kartu punya tombol perbesar sendiri.
+- Penampil **tidak menutup seluruh layar**, termasuk di ponsel: lebar `100vw − 32px`, tinggi mengikuti foto (foto maks. 60% tinggi layar, dialog maks. 80%), latar tetap terlihat, tutup lewat ×, Esc, atau ketuk latar. Jangan memakai `h-[100dvh]` atau `h-[calc(100dvh-…)]` untuk dialog.
+- Kartu foto di bawah 768 px: miniatur dan aksi sebaris, caption selebar kartu; jangan menaruh miniatur sendirian pada satu baris.
+
+**Label dan contoh isian.** Setiap kolom punya label yang terlihat di semua lebar. Baris berbentuk tabel (mis. foto udang tahap 4–5) menyembunyikan judul kolom di bawah 768 px, jadi tiap kolom membawa label sendiri (`md:hidden`) — `aria-label` saja tidak cukup karena tidak terlihat. Kolom angka memakai placeholder contoh lewat `t("wizard.measure.example")` dengan titik desimal; placeholder hilang saat diketik, sehingga tidak pernah menjadi satu-satunya petunjuk.
 
 ### 11.5 Pasangan data detail batch
 
@@ -753,23 +777,22 @@ Subjudul kartu dan judul grafik DHT22: "DHT22 · Suhu udara" / "DHT22 · Kelemba
 - State: memuat, kosong, tidak ada yang cocok + "Reset filter", galat + "Coba lagi". Data lama diredupkan selama halaman baru dimuat.
 - Tabel bergulir horizontal di dalam region-nya (lebar minimum 960 px).
 
-### 11.6 ConfirmDialog
+### 11.6 Konfirmasi dan umpan balik berhasil
 
-**Sumber:** `src/components/ui/ConfirmDialog.tsx`.
+**Sumber:** `src/components/ui/ConfirmModal.tsx`, `SuccessModal.tsx`, `ModalShell.tsx`, `SuccessCheck.tsx`, `SuccessNotice.tsx`; keyframes `success-*` di `src/app/globals.css`.
 
-Dialog konfirmasi memakai overlay hitam 60%, panel gradasi biru, radius 16px, padding 20px, dan maksimum lebar 384px.
+| Keadaan aksi | Komponen |
+| --- | --- |
+| Merusak atau tidak bisa dibatalkan (hapus, kunci) | `ConfirmModal`: peringatan → "Memproses…" → centang di dialog yang sama |
+| Berhasil setelah dialog lain sudah tertutup (akhiri pengujian) | `SuccessModal` |
+| Berhasil tanpa dialog (simpan, unggah, mulai sesi) | Toast `SuccessNotice` (hilang sesudah 5 detik) |
+| Berhasil di sebelah tombol simpan (mode koreksi) | `SuccessCheck size="sm"` + teks `role="status"` |
 
-Props: `open`, `title`, `message`, `confirmLabel`, `cancelLabel`, `tone`, `busy`, `error`, `onConfirm`, `onCancel`.
-
-- `tone="danger"`: tombol konfirmasi rose.
-- `tone="primary"`: tombol konfirmasi emerald.
-- Fokus awal menuju tombol Batal.
-- Escape dan klik backdrop memanggil pembatalan.
-- `busy` menonaktifkan kedua tombol dan mengganti label konfirmasi menjadi “Memproses…”.
-- Error ditampilkan dalam panel rose di dalam dialog.
-- Menggunakan `role="alertdialog"`, `aria-modal`, `aria-labelledby`, dan `aria-describedby`.
-
-Fokus terperangkap di dalam modal dan pemulihan fokus ke trigger belum diimplementasikan secara lengkap pada komponen ini.
+- `ConfirmModal`: `onConfirm` mengembalikan `false` atau melempar galat bila gagal; dialog tetap terbuka dan menampilkan `error`. Jangan menutupnya dari `onConfirm`; `onCancel` dipakai untuk batal maupun selesai.
+- Induknya harus tetap terpasang sesudah item hilang, supaya centang tidak ikut lenyap.
+- Dialog dan toast membawa cakupan token sendiri (`v2 contents`), jadi sama di halaman v2 maupun halaman lama.
+- Tampilan berhasil menutup sendiri sesudah 1,8 detik, juga lewat "Tutup", Esc, atau klik latar. Selama diproses dialog tidak bisa ditutup.
+- Satu aksi satu umpan balik: aksi berdialog tidak menambah toast.
 
 ### 11.7 CreateChamberModal
 
@@ -849,6 +872,8 @@ Login (tema terang) memakai input tinggi 44px, teks 16px agar Safari iOS tidak m
 
 ### 12.2 Jenis kontrol
 
+Dashboard v2 memakai kontrol kustom (§11.4.7). Baris Datetime-local dan Select di tabel ini menggambarkan halaman lama.
+
 | Kontrol                 | Pola yang ada                                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------------- |
 | Text / email / password | Surface gelap; toggle tampil/sembunyi password pada login dan perangkat                         |
@@ -883,7 +908,9 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 
 Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Durasi perjalanan dihitung dari jam berangkat sampai jam tiba. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
 
-Draf disimpan otomatis di server; foto tidak ikut tersimpan dan dipilih ulang.
+Draf disimpan otomatis di server; foto tidak ikut tersimpan dan dipilih ulang. Judul di daftar draf harus bisa membedakan draf (`draftTitle`): lokasi pembelian, lalu lokasi awal, keduanya diikuti tanggal dan jam berangkat; tanpa lokasi "Draf {tanggal, jam}". Judul yang masih sama diberi nomor urut dan judul tidak dipotong. Catatan yang berlaku untuk semua draf diletakkan di atas daftar, bukan di bawah item terakhir. Foto dan captionnya tersimpan bersama draf, jadi **Lanjutkan** memulihkan keduanya (tombol menampilkan "Memuat foto…").
+
+Pemilih foto dokumentasi tahap 1–3 (bukan baris foto udang tahap 4–5) menerima **seret-lepas** (`useFileDrop` di `src/components/ui/`) di samping tombol pilih berkas: area menyorot saat berkas melintas, aturan penolakan sama dengan pemilihan biasa, dan berkas yang meleset tidak dibuka browser. Petunjuk "seret ke sini" hanya tampil mulai 768 px.
 
 ### 12.4 Wizard kelompok v2
 
@@ -1032,6 +1059,8 @@ Visibilitas tombol merupakan bagian presentasi. Aturan otorisasi sebenarnya teta
 
 ## 16. Motion dan microinteraction
 
+**Centang berhasil** (`SuccessCheck`): lingkaran `scale`/`opacity` 200 ms, lalu garis centang digambar 300 ms (tertunda 150 ms). Ini satu-satunya pengecualian dari aturan "hanya `transform`/`opacity`" (`stroke-dashoffset` pada SVG 24 px). Dengan `prefers-reduced-motion` centang langsung tampil utuh. Tanpa library animasi.
+
 | Efek           | Implementasi                       | Fungsi                                  |
 | -------------- | ---------------------------------- | --------------------------------------- |
 | Transisi warna | `transition-colors`                | Tombol, item menu, pilihan              |
@@ -1096,7 +1125,7 @@ Istilah teknis yang tetap terlihat meliputi Chamber, ADC, open, complete, incomp
 
 | Jenis pesan    | Pola yang digunakan/diikuti                                            |
 | -------------- | ---------------------------------------------------------------------- |
-| Aksi           | Kata kerja + objek: “Unduh CSV”, “Tambah Chamber”, “Buang draf”        |
+| Aksi           | Kata kerja + objek: “Unduh CSV”, “Tambah Chamber”, “Hapus draf”        |
 | Proses         | Kata kerja proses: “Memverifikasi…”, “Mengunduh…”, “Memuat…”           |
 | Error          | Jelaskan hal yang gagal dan berikan aksi bila tersedia                 |
 | Validasi       | Sebut syarat spesifik: wajib, rentang nilai, format, atau urutan waktu |
@@ -1143,6 +1172,10 @@ Untuk pengembangan berikutnya, pilih satu kamus istilah, format waktu, dan atura
 - Menganggap “Live” berarti perangkat ONLINE.
 - Menganggap semua modal sudah memiliki focus trap hanya karena memakai `aria-modal`.
 
+- Menyalin warna atau gaya tombol dari gambar contoh, bukan dari token dan `controls.ts`.
+- Memakai dropdown, pemilih tanggal/jam, atau dialog konfirmasi bawaan browser.
+- Membuat panel pemilih yang memenuhi layar ponsel.
+
 ### 19.3 Checklist review perubahan UI
 
 - [ ] Warna, radius, padding, dan ukuran teks mengikuti pola konteks yang sudah ada.
@@ -1173,6 +1206,28 @@ Bagian ini adalah ringkasan yang wajib diikuti agen AI maupun manusia saat mengu
 8. **Verifikasi.** Periksa di browser pada 375, 768, 1280, 1536 px (overflow, susunan semua sensor), lalu `npx tsc --noEmit`, `npm run lint`, `npm run test:unit`. Model murni di `client/` diberi tes di `test/unit/features/chambers/client/`.
 9. **Dokumentasi.** Pola bersama yang berubah dicatat di sini (§11, §21.2, §21.3).
 10. **Tata letak halaman.** Lebar penuh dan `PageHeader` (§11.4.5): subjudul di baris bawah judul, aksi di kanan.
+
+### 19.5 Aturan tetap dari tinjauan pemilik
+
+Berlaku tanpa perlu diminta ulang. Versi singkat: [AGENTS.md](../AGENTS.md).
+
+| Hal | Lakukan | Jangan |
+| --- | --- | --- |
+| Gambar contoh desain | Ikuti susunannya; warna, radius, ukuran, dan gaya tombol dari design system | Menyalin warna atau tombol merah penuh dari gambar |
+| Pilihan tunggal | `SelectField` | `<select>` bawaan |
+| Tanggal dan jam | `DateTimePicker`, `DateRangePicker`; jam/menit kolom gulir di kanan kalender; preset di kiri; "Simpan" | `type="date\|time\|datetime-local"`, dropdown jam, label "Terapkan" |
+| Pemilih di ponsel | Lembar bawah paling tinggi 85%, latar gelap, saklar Tanggal/Jam, tombol tutup | Panel memenuhi layar atau menumpuk kalender dan jam |
+| Saklar Mulai/Selesai | Dua kartu sama lebar: label di atas, jam di bawah | Label dan jam berdesakan sebaris |
+| Hapus | `BUTTON_DANGER` + `trash`, konfirmasi `ConfirmModal` ("Apakah Anda yakin?", ikon peringatan) | Ikon silang, tanpa konfirmasi, `window.confirm` |
+| Kata aksi hapus | "Hapus" + objek ("Hapus draf", "Hapus foto"); Inggris "Delete" | "Buang" / "Discard" untuk aksi yang sama |
+| Tombol aksi | Berikon (`play`, `refresh`, `plus`, …) | Tombol teks polos |
+| Kembali | Tautan `LINK_BACK` di atas judul ("Semua kelompok", "Kembali ke dashboard") | Tombol berkotak di slot aksi |
+| Subjudul dan status | Digabung dalam satu paragraf, satu baris di desktop | Status sebagai baris terpisah |
+| Kolom isian | Latar `--inp`; abu-abu hanya `[readonly]`/`disabled` | Varian `read-only:` yang membuat dropdown tampak mati |
+| Foto | Miniatur 80/96 px, `PhotoViewer` dengan zoom halus; pesan bila berkas ditolak; teks "JPG atau PNG" | Miniatur 64 px, berkas diabaikan diam-diam, teks batas ukuran atau webp |
+| Redesain | Frontend saja; data yang sudah ada tetap utuh | Mengubah backend tanpa diminta |
+
+**Belum mengikuti aturan ini** (jangan dicontoh; ganti saat bagiannya diubah): `<select>` di `ListToolbar`, `ReadingTable`, `CreateChamberModal`, `BatchGroupsSection`, `SessionEditorModal`; `datetime-local` di `SessionEditorModal`; `window.confirm` di `EditBatchPage`; tombol silang tanpa konfirmasi untuk foto yang belum diunggah di `BatchPhotoSection`.
 
 ## 20. Temuan dan rekomendasi standardisasi
 
@@ -1262,13 +1317,18 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [ChartGapsInfo.tsx](../src/features/chambers/components/dashboard/ChartGapsInfo.tsx)                  | Ikon info cara membaca grafik                        |
 | [ProfilePage.tsx](../src/features/auth/pages/ProfilePage.tsx)                                         | Halaman Edit profil (sementara kosong)               |
 | [DateRangePicker.tsx](../src/components/ui/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
+| [DateTimePicker.tsx](../src/components/ui/DateTimePicker.tsx)                 | Pemilih satu tanggal + jam untuk kolom isian         |
+| [calendarMonth.tsx](../src/components/ui/calendarMonth.tsx)                  | Grid kalender bersama kedua pemilih                  |
+| [TimeColumns.tsx](../src/components/ui/TimeColumns.tsx)                      | Kolom jam dan menit pada pemilih tanggal + jam       |
+| [SelectField.tsx](../src/components/ui/SelectField.tsx)                      | Pilihan tunggal pengganti select bawaan              |
+| [PhotoViewer.tsx](../src/components/ui/PhotoViewer.tsx)                      | Pratinjau foto dengan zoom dan geser                 |
+| [ConfirmModal.tsx](../src/components/ui/ConfirmModal.tsx)                    | Konfirmasi aksi merusak bergaya v2                   |
 | [date-range.ts](../src/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
 | [BatchContextStrip.tsx](../src/features/chambers/components/dashboard/BatchContextStrip.tsx)          | Strip konteks batch / tidak ada pengujian            |
 | [MobileNav.tsx](../src/components/shell/dashboard/MobileNav.tsx)                                      | Menu hamburger (laci `<dialog>`)                     |
 | [styles.ts](../src/components/shell/dashboard/styles.ts)                                              | `iconButton`, `panel`, `panelSheet` navbar           |
 | [chamber-name.ts](../src/client/i18n/chamber-name.ts)                                                 | Nama tampil chamber per bahasa                       |
 | [freshness-reference.ts](../src/shared/dataset/freshness-reference.ts)                                | Tabel ambang dan klasifikasi MQ-137                  |
-| [ConfirmDialog.tsx](../src/components/ui/ConfirmDialog.tsx)                                           | Konfirmasi danger/primary dan fokus awal             |
 | [SuccessNotice.tsx](../src/components/ui/SuccessNotice.tsx)                                           | Toast, live region, timer 5 detik                    |
 | [icons.tsx](../src/components/ui/icons.tsx)                                                           | Ikon pensil, ulangi, kamera                          |
 | [src/features/batches/model/batch-wizard.ts](../src/features/batches/model/batch-wizard.ts)           | Aturan validasi wizard                               |
@@ -1299,3 +1359,10 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
 | 1.10  | 16 Desember 2026 | Daftar Kelompok: kolom Nama lokasi diawali jenis sumber (Pasar/Supermarket/Tambak), pencarian dan urutan mengikuti teks yang tampil (§11.5.1) |
 | 1.11  | 22 Desember 2026 | Kelompok baru dan Edit kelompok pindah ke v2 dengan lima tahap, urutan ruang deteksi → kalibrasi → sesi, temuan visual per udang, dan jendela 05:00–12:00 WIB (§4.3, §12.4, §15) |
+| 1.12  | 22 Desember 2026 | Kelompok baru: tautan kembali di atas judul (`PageHeader` prop `back`, `LINK_BACK`), status draf menyatu dengan subjudul, tombol draf berikon dan `BUTTON_DANGER`; daftar Kelompok mendapat tautan "Kembali ke dashboard" (§11.4.5); pemilih tanggal dan jam wizard memakai `DateTimePicker` (§11.4.5) |
+| 1.13  | 22 Desember 2026 | Kontrol form kustom (§11.4.7): `SelectField`, `TimeColumns` di kanan kalender, lembar bawah ponsel, `PhotoViewer`, `ConfirmModal`; tombol pemilih "Simpan"; aturan tetap dari tinjauan pemilik (§19.5) |
+| 1.14  | 22 Desember 2026 | Umpan balik berhasil: `ConfirmModal` berubah menjadi centang animasi, `SuccessModal`, toast `SuccessNotice` bertoken v2; `ConfirmDialog` lama dihapus (§11.6, §16) |
+| 1.15  | 22 Desember 2026 | Foto ikut tersimpan di draf wizard dan bisa diseret ke pemilih foto (`useFileDrop`, §12.3) |
+| 1.16  | 22 Desember 2026 | Checkbox dan radio bersama (`ui-checkbox`, `ui-radio`) menggantikan tampilan bawaan browser (§11.4.7) |
+| 1.17  | 22 Desember 2026 | Penampil foto tidak lagi menutup layar, kartu foto ponsel dipadatkan, `PhotoThumb` untuk pratinjau di detail kelompok (§11.4.7) |
+| 1.18  | 22 Desember 2026 | Label terlihat di ponsel dan placeholder contoh pada kolom angka (§11.4.7) |
