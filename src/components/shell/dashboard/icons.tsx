@@ -43,6 +43,13 @@ const PATHS = {
   download: "M12 3v12m0 0-5-5m5 5 5-5M4 21h16",
   menu: "M4 6h16M4 12h16M4 18h16",
   calendar: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4",
+  typeLine: "M3 17l6-7 4 4 8-9",
+  typeLineMarkers: "M4 18l5-7 4 4 7-9M5.5 17a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0M10.5 11a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0M14.5 15a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0",
+  typeStep: "M3 18h4v-6h4v4h4V7h6",
+  typeArea: "M3 20V14l5-5 4 3 8-7v15zM3 14l5-5 4 3 8-7",
+  typeBaseline: "M3 12h2M8 12h2M13 12h2M18 12h3M3 17l4-5 3 3 4-8 3 4 4-4",
+  typeColumns: "M5 20v-7M10 20V6M15 20v-9M20 20V4",
+  typeRange: "M6 4v8M12 9v10M18 3v13M4 4h4M4 12h4M10 9h4M10 19h4M16 3h4M16 16h4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

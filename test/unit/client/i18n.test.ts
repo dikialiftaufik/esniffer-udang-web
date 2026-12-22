@@ -105,7 +105,7 @@ test("bahasa bawaan id; pilihan disimpan dan dipasang di <html lang>", () => {
   rendered().setLocale("en");
   // Provider harus dirender ulang sendiri setelah setLocale.
   assert.equal(rendered().locale, "en");
-  assert.equal(rendered().t("status.fresh"), "Fresh");
+  assert.equal(rendered().t("status.noData"), "No data");
   assert.equal(storage.data.get("esniffer.locale"), "en");
   assert.equal(document.documentElement.lang, "en");
 });

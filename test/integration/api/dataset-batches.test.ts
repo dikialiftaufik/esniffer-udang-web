@@ -26,7 +26,11 @@ import {
 } from "../../../src/server/db/client.ts";
 import { seedCalibration } from "../../helpers/calibration.ts";
 
+<<<<<<< HEAD
 const DAY = "2020-02-02";
+=======
+const DAY = "2099-02-02";
+>>>>>>> upstream/main
 const DEPARTED = `${DAY}T00:00:00.000Z`; // 07:00 WIB — dalam jendela 05:00–12:00
 const PROCURED = `${DAY}T00:30:00.000Z`; // 07:30 WIB — dalam jendela 05:00–12:00
 
@@ -276,14 +280,14 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     }
   });
 
-  it("2a. POST /batches menerima suhu cool box di luar 0–4 °C (warning hanya di UI)", async () => {
+  it("2a. POST /batches menerima suhu cool box minus maupun ≥ 4 °C (warning hanya di UI)", async () => {
     const extreme = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",
         headers: postHeaders(adminCookie),
         body: JSON.stringify(
           batchBody({
-            coolerTempDepartureC: -3.5,
+            coolerTempDepartureC: -45,
             coolerTempMarketC: 12.75,
             coolerTempLabC: 0.25,
           }),
@@ -292,7 +296,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     );
     assert.strictEqual(extreme.status, 201);
     const body = await extreme.json();
-    assert.strictEqual(body.data.coolerTempDepartureC, -3.5);
+    assert.strictEqual(body.data.coolerTempDepartureC, -45);
     assert.strictEqual(body.data.coolerTempMarketC, 12.75);
     assert.strictEqual(body.data.coolerTempLabC, 0.25);
     await prisma.collectionBatch.delete({
@@ -475,8 +479,13 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   });
 
   it("4. POST /batches menolak cold-chain >3 jam tanpa deviasi (422) dan menerima dengan deviasi", async () => {
+<<<<<<< HEAD
     // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–12:00.
     const late = batchBody({ arrivedAtUtc: "2020-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
+=======
+    // Lintas hari: >3 jam dari beli (07:30 WIB) dan tetap di jendela 05:00–12:00.
+    const late = batchBody({ arrivedAtUtc: "2099-02-03T01:00:00.000Z" }); // tiba 08:00 WIB besok
+>>>>>>> upstream/main
     const refused = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {
         method: "POST",
@@ -507,6 +516,25 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
       }),
     );
     assert.strictEqual(outside.status, 422);
+
+    // Batas akhir 12:00 WIB inklusif: berangkat 11:00, beli 11:30, tiba 12:00.
+    const atEdge = await createBatch(
+      new Request("http://localhost:3000/api/v1/batches", {
+        method: "POST",
+        headers: postHeaders(adminCookie),
+        body: JSON.stringify(
+          batchBody({
+            departedAtUtc: `${DAY}T04:00:00.000Z`,
+            procuredAtUtc: `${DAY}T04:30:00.000Z`,
+            arrivedAtUtc: `${DAY}T05:00:00.000Z`,
+          }),
+        ),
+      }),
+    );
+    assert.strictEqual(atEdge.status, 201);
+    await prisma.collectionBatch.delete({
+      where: { batchId: (await atEdge.json()).data.batchId },
+    });
 
     const earlyDeparture = await createBatch(
       new Request("http://localhost:3000/api/v1/batches", {

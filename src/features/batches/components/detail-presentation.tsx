@@ -53,7 +53,7 @@ export const num = (v: number | null | undefined, unit = "", locale: Lang = "id"
 
 export /**
  * Nilai angka dengan penanda amber bila menyimpang dari acuan protokol
- * (suhu cool box 0–4 °C, jumlah udang 1–10 ekor). Data yang tersimpan tidak
+ * (suhu cool box ≥ 4 °C, jumlah udang 1–10 ekor). Data yang tersimpan tidak
  * diubah — penanda ini murni informasi saat membaca/mengoreksi batch.
  */
 const numWithWarning = (

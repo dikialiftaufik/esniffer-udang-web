@@ -488,7 +488,7 @@ export function parseBatchFields(
     true,
   )!;
   // Tiga titik pengukuran cool box (berangkat, pasar, lab) bebas rentang:
-  // penyimpangan dari acuan 0–4 °C hanya peringatan di UI, data tetap disimpan.
+  // suhu ≥ 4 °C hanya peringatan di UI, data tetap disimpan.
   // Nama lama (min/max) tetap diterima sebagai alias deprecated.
   const coolerTempDepartureC = keepsNull(b.coolerTempDepartureC, stored?.coolerTempDepartureC)
     ? null

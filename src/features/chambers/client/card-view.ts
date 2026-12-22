@@ -1,24 +1,16 @@
 /**
  * Model tampilan kartu sensor dari statistik rentang. Murni tanpa React.
  *
- * Aturan yang dijaga di sini: data kosong tetap null (bukan nol), dan status
- * kesegaran hanya saat ada sesi pengukuran di chamber, dari median MQ-137 30
- * detik terakhir (bukan nilai terakhir yang berkedip). Status itu milik sampel,
- * jadi semua kartu menampilkan status yang sama; gauge hanya pada MQ-137.
+ * Kartu hanya menyajikan pengukuran: nilai, perubahan, dan keadaan data
+ * (sensor error, tidak ada data). Kartu tidak menilai kesegaran (Segar,
+ * Dapat dikonsumsi, Busuk) dan tidak menggambar rentang status; penilaian itu
+ * milik sesi pengujian di halaman Batch. Data kosong tetap null (bukan nol).
  */
 
-import {
-  MQ137_GAUGE_MAX,
-  classifyMq137,
-  type FreshnessStatus,
-  type MetricKey,
-} from "../../../shared/dataset/freshness-reference.ts";
-import type { ChamberContext } from "../../../shared/telemetry/context.ts";
 import { changeOf, type MetricSummary } from "../../../shared/telemetry/summary.ts";
 
 export type CardBadge =
-  | FreshnessStatus
-  /** Tanpa sesi pengukuran: tidak ada sampel yang dinilai, badge tidak tampil. */
+  /** Data normal: tidak ada badge. */
   | "none"
   | "sensorError"
   | "noData";
@@ -33,26 +25,12 @@ export interface CardView {
   isLastValid: boolean;
   lastValidAt: string | null;
   badge: CardBadge;
-  /** Posisi penanda gauge (persen); hanya MQ-137 yang punya status. */
-  gaugePercent: number | null;
 }
 
-const GAUGE_MIN_PERCENT = 2;
-const GAUGE_MAX_PERCENT = 98;
-
 interface CardViewInput {
-  metric: MetricKey;
   summary: MetricSummary;
   /** Kualitas pembacaan terbaru; null = belum ada pembacaan. */
   quality: string | null;
-  /** Null = belum termuat, dibaca sama dengan tanpa sesi. */
-  context: ChamberContext | null;
-  mq137Median30s: number | null;
-  /**
-   * Akhir jendela halaman (epoch ms). Sesi harus masih berjalan sesudahnya:
-   * status tidak boleh bertahan melewati akhir sesi saat /context basi/gagal.
-   */
-  windowEndMs: number;
 }
 
 function directionOf(change: number | null): CardView["direction"] {
@@ -62,29 +40,10 @@ function directionOf(change: number | null): CardView["direction"] {
   return "flat";
 }
 
-/**
- * Prioritas badge: kualitas terbaru ≠ OK → sensorError; rentang tanpa nilai →
- * noData; tanpa sesi yang masih berjalan di akhir jendela → none (tidak ada
- * sampel yang dinilai); selain itu status sampel dari `classifyMq137(median)`.
- * Tanpa median yang terbatas tidak ada status (MQ-137 noData, kartu lain none),
- * karena NaN akan terbaca "busuk".
- */
-function badgeOf(input: CardViewInput): Pick<CardView, "badge" | "gaugePercent"> {
-  const { metric, summary, quality, context, mq137Median30s, windowEndMs } = input;
-  if (quality !== null && quality !== "OK")
-    return { badge: "sensorError", gaugePercent: null };
-  if (summary.count === 0) return { badge: "noData", gaugePercent: null };
-  const session = context?.activeSession;
-  if (!session || !(Date.parse(session.endsAtUtc) > windowEndMs))
-    return { badge: "none", gaugePercent: null };
-  if (mq137Median30s === null || !Number.isFinite(mq137Median30s))
-    return { badge: metric === "mq137" ? "noData" : "none", gaugePercent: null };
-  if (metric !== "mq137") return { badge: classifyMq137(mq137Median30s), gaugePercent: null };
-  const percent = (mq137Median30s / MQ137_GAUGE_MAX) * 100;
-  return {
-    badge: classifyMq137(mq137Median30s),
-    gaugePercent: Math.min(GAUGE_MAX_PERCENT, Math.max(GAUGE_MIN_PERCENT, percent)),
-  };
+/** Prioritas badge: kualitas terbaru ≠ OK → sensorError; rentang tanpa nilai → noData; selain itu tidak ada. */
+function badgeOf({ summary, quality }: CardViewInput): CardBadge {
+  if (quality !== null && quality !== "OK") return "sensorError";
+  return summary.count === 0 ? "noData" : "none";
 }
 
 export function cardView(input: CardViewInput): CardView {
@@ -98,6 +57,6 @@ export function cardView(input: CardViewInput): CardView {
     direction: directionOf(change),
     isLastValid,
     lastValidAt: isLastValid ? (summary.last?.at ?? null) : null,
-    ...badgeOf(input),
+    badge: badgeOf(input),
   };
 }

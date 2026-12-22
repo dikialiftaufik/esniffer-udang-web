@@ -4,10 +4,10 @@ import Image from "next/image";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { formatDateTime, formatNumber } from "../../../../client/i18n/format";
 import { Icon } from "../../../../components/shell/dashboard/icons";
+import { BUTTON, CONTROL_ICON } from "../../../../components/ui/controls";
 import {
   badgeView,
   changeView,
-  gaugeZones,
   type BadgeTone,
   type SensorCardMeta,
   type SensorCardView,
@@ -28,14 +28,11 @@ export interface SensorCardProps {
 }
 
 const TONE: Record<BadgeTone, string> = {
-  fresh: "bg-[var(--fresh-bg)] text-[var(--fresh-tx)]",
-  edible: "bg-[var(--edible-bg)] text-[var(--edible-tx)]",
-  spoiled: "bg-[var(--spoiled-bg)] text-[var(--spoiled-tx)]",
   error: "bg-[var(--dangerbg)] text-[var(--danger)]",
   neutral: "border border-[var(--bd)] bg-[var(--nav)] text-[var(--lab)]",
 };
 
-/** Satu kartu sensor: nilai pada jendela terpilih, perubahan, badge, dan tombol pilih grafik. */
+/** Satu kartu sensor: nilai pada jendela terpilih, perubahan, keadaan data, dan tombol pilih grafik. */
 export default function SensorCard({
   meta,
   view,
@@ -48,7 +45,6 @@ export default function SensorCard({
   const name = typeof meta.name === "string" ? meta.name : t(meta.name.key);
   const badge = view.badge === "none" ? null : badgeView(view.badge);
   const change = changeView(view.change, meta.decimals);
-  const zones = gaugeZones();
   // Rentang tanpa nilai valid: pakai nilai valid terakhir (redup + waktunya).
   const fallback = view.value === null ? lastValid : null;
   const value = fallback ? fallback.value : view.value;
@@ -62,6 +58,7 @@ export default function SensorCard({
       })
     : "—";
   const pickLabel = selected ? t("card.onChart") : t("card.showChart");
+  const shortLabel = selected ? t("card.onChartShort") : t("card.showChartShort");
 
   return (
     <li
@@ -129,24 +126,6 @@ export default function SensorCard({
         <span>{changeText}</span>
       </p>
 
-      {view.gaugePercent !== null && (
-        <div aria-hidden="true" className="relative mt-3 flex h-2 w-full gap-0.5">
-          <i
-            className="block h-full rounded-l bg-[var(--zone-fresh)]"
-            style={{ width: `${zones.fresh}%` }}
-          />
-          <i className="block h-full bg-[var(--zone-edible)]" style={{ width: `${zones.edible}%` }} />
-          <i
-            className="block h-full rounded-r bg-[var(--zone-spoiled)]"
-            style={{ width: `${zones.spoiled}%` }}
-          />
-          <u
-            className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--t)] bg-[var(--tx)] shadow-[0_0_0_1px_var(--tx)]"
-            style={{ left: `${view.gaugePercent}%` }}
-          />
-        </div>
-      )}
-
       {/* Seluruh kartu bisa diklik (area sentuh = kartu): ::after tombol menutupi kartu. */}
       <div className="mt-auto pt-4">
         <button
@@ -154,12 +133,16 @@ export default function SensorCard({
           onClick={onSelect}
           aria-pressed={selected}
           aria-label={`${pickLabel} · ${name}`}
-          className={`flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-[color:var(--c)] px-3 text-left text-sm font-semibold after:absolute after:inset-0 after:rounded-2xl after:content-[''] ${
-            selected ? "bg-[var(--c)] text-[var(--ic)]" : "bg-transparent text-[var(--tx2)]"
+          className={`${BUTTON} w-full !border-[color:var(--c)] px-2 after:absolute after:inset-0 after:rounded-2xl after:content-[''] ${
+            selected
+              ? "!bg-[var(--c)] !text-[var(--ic)]"
+              : "!bg-transparent !text-[var(--tx2)]"
           }`}
         >
-          <Icon name="chart" size={16} />
-          <span>{pickLabel}</span>
+          <Icon name="chart" size={CONTROL_ICON} />
+          {/* Kartu sempit (< 184 px, 2 kolom di ponsel): label pendek agar satu baris. */}
+          <span className="@max-[183px]:hidden">{pickLabel}</span>
+          <span className="hidden @max-[183px]:inline">{shortLabel}</span>
         </button>
       </div>
     </li>

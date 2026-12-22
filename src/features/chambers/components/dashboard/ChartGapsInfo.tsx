@@ -44,6 +44,7 @@ export default function ChartGapsInfo() {
           className={`${panel} right-0 w-72 p-4`}
         >
           <p className="m-0 text-sm leading-5 text-[var(--tx)]">{t("chart.gapsNote")}</p>
+          <p className="m-0 mt-2 text-sm leading-5 text-[var(--tx)]">{t("chart.zoomHint")}</p>
         </div>
       )}
     </div>

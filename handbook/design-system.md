@@ -202,7 +202,7 @@ Dashboard chamber (`/chamber/[chamberId]`), daftar Kelompok (`/batches`), Kelomp
 | Info | `--infobg/--infobd/--infotx` (terang `#ccfbf1`/`#0f766e`, gelap `#12302c`/`#2c7d72`/`#5fd9c6`) | Banner mode riwayat; aksi utamanya `BUTTON_ACTION` agar tidak menyatu dengan latar teal |
 | Peringatan dan bahaya | `--wbg/--wtx/--wbd`, `--danger/--dangerbg` | Banner server/ingest/DHT, galat, badge Sensor error; banner alat offline tetap `--off*` (merah) |
 | Status kelompok | `--actbg/--actbd/--acttx` (biru, "Aktif"); "Selesai" memakai `--on*` | Pil status daftar Kelompok (§11.5.1) |
-| Status kesegaran | `--fresh-*`, `--edible-*`, `--spoiled-*`, `--zone-*` | Badge dan bar tiga zona MQ-137 (§13.4) |
+| Status kesegaran | (tidak ada token di dashboard) | Kartu sensor tanpa badge dan bar zona; token `--fresh/edible/spoiled/zone-*` dihapus (§13.4) |
 | Sensor | `--c`, `--t`, `--tx2`, `--ic` per kelas `.c-mq137`, `.c-mq136`, `.c-mq4`, `.c-temp`, `.c-hum` | Garis grafik, latar kartu, teks satuan, ikon di atas warna sensor (§5.5) |
 
 **Tema.** Terang adalah bawaan; gelap aktif lewat atribut `<html data-v2-theme="dark">`. Skrip pra-paint tetap (`src/components/shell/dashboard/theme-boot.ts`, dipasang di `<head>` layout root) membaca `localStorage` kunci `esniffer.theme` sebelum lukisan pertama, sehingga pengguna tema gelap tidak melihat kilatan terang. `setTheme` menulis atribut yang sama. Bahasa (`id`/`en`) disimpan di kunci `esniffer.locale`; semua teks dashboard lewat `t()` dari `src/client/i18n/{id,en}.json`.
@@ -661,7 +661,7 @@ State `pressed/active` saat tombol ditekan belum mempunyai resep global. State _
 | Anatomi (atas → bawah) | Foto 40 px (disembunyikan bila kartu < 240 px) + nama (`text-base`) + gas/subjudul (`text-xs`, boleh dua baris pada kartu sempit), tanpa tombol info; nilai `text-[28px]` + satuan + badge; "Terakhir valid …" bila memakai nilai cadangan; perubahan `↑/↓/— {nilai} / {rentang}`; bar tiga zona (MQ-137 saja); tombol "Lihat grafik"/"Di grafik" 32 px di dasar kartu |
 | Angka | Dari ringkasan rentang yang sama dengan tile panel; pemisah desimal mengikuti bahasa; tanpa data `—`, bukan `0` |
 | Nilai cadangan | Jendela live tanpa nilai valid memakai nilai valid terakhir dari `/latest` (≤ 24 jam): angka redup + "Terakhir valid: … WIB" |
-| Badge | Hanya Segar / Dapat dikonsumsi / Busuk (§13.4), Sensor error, Tidak ada data, Memuat, Tidak tersedia. Tanpa sesi uji badge **tidak ditampilkan** (bukan "Tanpa sampel"/"Pendukung") |
+| Badge | Hanya keadaan data: Sensor error, Tidak ada data, Memuat, Tidak tersedia. Data normal tanpa badge; kartu tidak menilai kesegaran dan tidak punya bar rentang hijau-kuning-merah (§13.4) |
 | Pilih | Seluruh kartu dapat diklik (`::after` tombol pilih menutupi kartu); `aria-pressed` menandai sensor di grafik; kartu terpilih border + cincin 2 px `--c`, tombol isi `--c` dengan teks `--ic` |
 | State | Memuat, tidak tersedia, galat + "Coba lagi" (`BUTTON`), sensor error |
 
@@ -889,7 +889,7 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 
 - **Kondisi awal udang** memakai radio chip native (dua pilihan: mati/hidup), bukan select. Fieldset-nya ber-`tabIndex={-1}` agar fokus programatik dari pesan error mendarat di grup pilihan.
 - **Jumlah total udang (ekor)** (minimal 1, acuan 1–10; di luar acuan hanya peringatan amber) memunculkan daftar **pengukuran per ekor** di area bergulir `max-h-80`: setiap baris “Udang N” punya input suhu (°C) dan panjang (cm) **tanpa rentang** dan menerima desimal (maks 2 angka desimal). Baris 1-based sehingga pesan error memakai kode `shrimpTemp-N` / `shrimpLength-N`. Baris di luar viewport memakai `content-visibility: auto` agar jumlah besar tetap ringan.
-- **Suhu cool box** (berangkat, di pasar, di lab) menerima angka desimal apa pun; nilai di luar acuan **0–4 °C** hanya memunculkan peringatan `role="status"` di bawah input (bukan galat) sehingga data tetap bisa disimpan.
+- **Suhu cool box** (berangkat, di pasar, di lab) menerima angka desimal apa pun; nilai **4 °C atau lebih** memunculkan peringatan `role="status"` di bawah input (bukan galat); suhu di bawah 4, termasuk minus berapa pun, tidak diperingatkan. Semua nilai tetap bisa disimpan.
 - **Suhu awal udang saat pembelian (°C)** dan **Panjang udang (cm)** di bawah daftar bersifat **disabled** dan terisi otomatis dari rata-rata baris tersebut (pembulatan 2 desimal), dengan helper text yang menyebut asal angkanya.
 - **Berat total udang saat pembelian (g)** tetap satu kolom karena berat ditimbang sekaligus untuk semua udang.
 - Langkah **Pengelompokan** memuat waktu tiba, suhu cool box di lab, dan **dua** kolom jumlah udang per sesi: **suhu ruang (SR)** dan **suhu dingin (SD)**.
@@ -906,7 +906,11 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 - Aksi utama memakai label tujuan langkah, misalnya “Lanjut ke Kondisi Udang”.
 - Tombol bawah wizard berada dalam action bar sticky dengan latar `slate-900/85`, blur, border, dan radius 16px.
 
+<<<<<<< HEAD
 Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Durasi perjalanan dihitung dari jam berangkat sampai jam tiba. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
+=======
+Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
+>>>>>>> upstream/main
 
 Draf disimpan otomatis di server; foto tidak ikut tersimpan dan dipilih ulang. Judul di daftar draf harus bisa membedakan draf (`draftTitle`): lokasi pembelian, lalu lokasi awal, keduanya diikuti tanggal dan jam berangkat; tanpa lokasi "Draf {tanggal, jam}". Judul yang masih sama diberi nomor urut dan judul tidak dipotong. Catatan yang berlaku untuk semua draf diletakkan di atas daftar, bukan di bawah item terakhir. Foto dan captionnya tersimpan bersama draf, jadi **Lanjutkan** memulihkan keduanya (tombol menampilkan "Memuat foto…").
 
@@ -936,8 +940,13 @@ Pemilih foto dokumentasi tahap 1–3 (bukan baris foto udang tahap 4–5) meneri
 | Resolusi | Bucket 0,5 dtk (≤ 1 hari), 5 dtk (≤ 7 hari), 30 dtk (≤ 30 hari), 1 menit (≤ 92 hari), 5 menit; judul sumbu X menulis langkah dan jumlah titik |
 | Sumbu X | Tick sejajar jam WIB (`axisStepMs`, 5–9 tick), baris tanggal di bawah jam bila rentang > 1 hari |
 | Penanda | Garis rata-rata putus-putus, label Maks/Min/Terakhir dengan titik |
-| Celah | `connectNulls={false}`; jarak > 4 × langkah bucket jadi celah; catatan di bawah grafik menjelaskan garis putus |
-| Tooltip | Tanggal lengkap + jam WIB, nilai + satuan; muncul saat hover dan fokus keyboard |
+| Deret | Hanya titik nyata sensor terpilih (`sensor-series.ts`, `toSensorPoints`); sensor yang lebih lambat dari bucket (DHT22) tetap satu garis, tidak jadi titik-titik tersebar |
+| Celah | `connectNulls={false}`; garis putus bila selisih dua titik nyata > 3 × irama (median selisih), tidak kurang dari 4 × langkah bucket dan tidak lebih dari 60 dtk (`gapThresholdMs`); catatan di bawah grafik menjelaskan garis putus |
+| Sumbu Y | Rentang minimum per sensor (`MIN_Y_SPAN`: 50 ADC, 4 °C, 10 % RH) agar derau kecil tampak datar; melebar mengikuti data bila lebih besar; kelembapan dijepit 0–100 (`Y_CLAMP`). Di ponsel (< 480 px) sumbu Y 64 px dan margin kanan 16 px (`chartInsets`) |
+| Zoom dan geser | Tanpa tombol, seperti grafik pasar: gulir roda atau cubit memperbesar di titik kursor, seret atau Shift + gulir menggeser, ketuk dua kali menyetel ulang, keyboard `+ − ← → 0 F Home End`. Perubahan gestur dikumpulkan per frame (`requestAnimationFrame`), dan hover disimpan di `chart-hover.ts` di luar state React supaya grafik tidak dirender ulang tiap gerakan mouse. Kursor: crosshair (diam), kaca pembesar + atau − saat zoom, tangan saat menyeret. Geser vertikal satu jari tetap menggulir halaman (`touch-action: pan-y`). Model murni `chart-viewport.ts`, gestur di `useChartViewport`. Saat Terkini, tampilan yang menempel di ujung kanan ikut bergeser; menggeser menjauh membekukannya dan memunculkan "Kembali ke terkini". Zoom minimum 8 titik, minimal 5 dtk. Maks/Min saat di-zoom dihitung dari titik yang tampak |
+| Jenis grafik | Pemilih satu tombol (`ChartToolbar`, menu `useMenu` dengan `role=listbox`), dikelompokkan: Garis, Garis dengan penanda, Garis tahap · Area, Dasar rata-rata · Kolom, Rentang min–maks. Bawaan Area; pilihan diingat di perangkat (`useChartType`). Kolom selalu berawal dari nol; Dasar rata-rata mewarnai area di atas dan bawah rata-rata jendela (titik potong disisipkan); Rentang menampilkan min–maks per kolom waktu. Jenis khas pasar saham (lilin, Heikin Ashi, Renko) sengaja tidak ada: data berupa rata-rata per bucket, bukan buka/tutup (`chart-type.ts`) |
+| Ruang kosong kanan | Sumbu X memanjang sekitar 10 % rentang (minimal 8 langkah bucket) melewati ujung jendela, diarsir dan diberi garis putus di batas data (`futureHeadroomMs`). Pada Terkini ruang itu terisi seiring nilai baru masuk; pada data terakhir dan Riwayat tetap kosong sebagai tanda data berakhir |
+| Tooltip | Ringkas: tanggal lengkap + jam WIB dan nilai sensor terpilih; tidak berisi daftar sensor. Kelima sensor ada di `ChartReadout` di bawah grafik (tidak menutupi plot, tinggi tetap), diisi oleh hover, ketuk, atau seret |
 | Animasi | Mati (`isAnimationActive={false}`); animasi lain mati pada `prefers-reduced-motion` |
 | Data kosong | Pesan state (`chartNotice`): belum ada data, rentang kosong + "Tampilkan data terakhir", semua sensor error, galat + "Coba lagi" |
 
@@ -970,19 +979,18 @@ Data yang tidak ada tidak boleh diganti angka nol. Nilai raw ADC tidak boleh dil
 
 ### 13.4 Status kesegaran (aturan P1–P5)
 
-**Sumber:** `src/shared/dataset/freshness-reference.ts` (tabel ambang dan klasifikasi MQ-137), `src/features/chambers/client/sensor-cards.ts` (badge).
+**Sumber:** `src/shared/dataset/freshness-reference.ts` (tabel ambang dan klasifikasi MQ-137, dipakai penilaian sesi dan ekspor), `src/features/chambers/client/card-view.ts` dan `sensor-cards.ts` (kartu).
 
-Status adalah **indikasi berbasis ambang** dari dua batch uji, bukan hasil model ML dan bukan uji laboratorium.
+Sejak 1.14 **kartu sensor tidak menampilkan penilaian kesegaran**: tidak ada badge Segar / Dapat dikonsumsi / Busuk dan tidak ada bar tiga zona. Kartu hanya menyajikan pengukuran, sehingga tidak ada kesan hasil uji pada data mentah. Penilaian berbasis ambang tetap ada di sisi data (sesi pengujian, ekspor CSV) dan bukan hasil model ML maupun uji laboratorium.
 
 | Aturan | Isi |
 | --- | --- |
-| P1 | Status sampel dihitung dari MQ-137 (penentu). Semua kartu menampilkan badge Segar / Dapat dikonsumsi / Busuk yang sama selama ada sesi; bar tiga zona hanya di kartu MQ-137. Kartu tidak memuat tombol info rentang status (suhu ruang maupun suhu dingin); tabel ambang hanya dipakai klasifikasi. |
-| P2 | Status hanya muncul bila ada sesi pengukuran di chamber itu pada akhir jendela. Di luar sesi badge tidak ditampilkan (model: `none`), dan strip konteks menyatakan tidak ada pengujian. |
-| P3 | Tabel ambang suhu ruang atau suhu dingin dipilih dari `storageCondition` grup sesi aktif. |
-| P4 | Nilai yang dinilai adalah median MQ-137 30 detik terakhir jendela, agar badge tidak berkedip di sekitar 500/600. |
-| P5 | Status tetap indikasi dari ambang 2 batch uji, bukan hasil uji laboratorium; sejak popover info dihapus (v1.3) kalimat ini tidak lagi tampil di kartu. |
+| P1 | Kartu menampilkan nilai, perubahan rentang, dan keadaan data saja. Keadaan data: Sensor error (kualitas terbaru ≠ OK, nilai valid terakhir tampil redup bersama waktunya), Tidak ada data (rentang termuat tetapi kosong), Memuat, Tidak tersedia. Data normal tanpa badge. |
+| P2 | Data kosong tetap `—`, tidak pernah nol, dan tidak ada data yang dibuang: nilai, perubahan, Min/Maks/Rata-rata, dan nilai valid terakhir tidak berubah. |
+| P3 | Ringkasan server tetap memuat `mq137Median30s` (kontrak API tidak berubah); dashboard tidak lagi mengambil ringkasan 30 detik terpisah, sehingga satu permintaan ringkasan lebih sedikit tiap 2 detik. |
+| P4 | Status strip konteks (grup sesi SR/SD, "tidak ada pengujian") tidak berubah. |
 
-Badge selalu ikon + teks (tidak hanya warna). Ambang MQ-137: ≤ 500 Segar, 501–600 Dapat dikonsumsi, > 600 Busuk (kedua kondisi simpan).
+Badge keadaan data selalu ikon + teks (tidak hanya warna).
 
 ## 14. Status, feedback, dan notifikasi
 
@@ -997,7 +1005,7 @@ Badge selalu ikon + teks (tidak hanya warna). Ambang MQ-137: ≤ 500 Segar, 501�
 | Pengambilan data terganggu                | Peringatan         | Banner “Koneksi ke server bermasalah …”, data terakhir dipertahankan |
 | Grafik Live                               | Titik hijau `--onbd` berdenyut (mati pada reduced motion) | Segmen “Terkini” aktif           |
 | Grafik Riwayat                            | `--info*`          | Banner Info teal + segmen “Riwayat” aktif                    |
-| Status kesegaran MQ-137                   | `--fresh/edible/spoiled-*` | Ikon + “Segar”/“Dapat dikonsumsi”/“Busuk” (§13.4)    |
+| Keadaan data pada kartu                   | `--danger` / netral | Ikon + teks: “Sensor error”, “Tidak ada data”, “Memuat”, “Tidak tersedia” (§13.4) |
 | Sensor error pada kartu                   | `--danger`         | Badge “Sensor error”; nilai valid terakhir redup + waktunya  |
 | Batch terbuka                             | Emerald            | “Terbuka”                                                    |
 | Batch terkunci                            | Netral             | “Terkunci”                                                   |
@@ -1315,6 +1323,14 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [PanelHeader.tsx](../src/features/chambers/components/dashboard/PanelHeader.tsx)                      | Kepala panel, container query                        |
 | [panel-view.ts](../src/features/chambers/client/panel-view.ts)                                        | Rentang Terkini (`liveSpan`), chip koneksi           |
 | [ChartGapsInfo.tsx](../src/features/chambers/components/dashboard/ChartGapsInfo.tsx)                  | Ikon info cara membaca grafik                        |
+| [sensor-series.ts](../src/features/chambers/client/sensor-series.ts)                                  | Deret per sensor, ambang celah, titik terdekat       |
+| [chart-viewport.ts](../src/features/chambers/client/chart-viewport.ts)                                | Model zoom dan geser grafik                          |
+| [useChartViewport.ts](../src/features/chambers/hooks/useChartViewport.ts)                             | Gestur zoom/geser, mode ikut live                    |
+| [ChartToolbar.tsx](../src/features/chambers/components/dashboard/ChartToolbar.tsx)                    | Pemilih jenis grafik, Kembali ke terkini             |
+| [chart-type.ts](../src/features/chambers/client/chart-type.ts)                                        | Jenis grafik, baseline, kolom rentang, ruang kosong  |
+| [chart-hover.ts](../src/features/chambers/client/chart-hover.ts)                                      | Store hover di luar state React                      |
+| [useChartType.ts](../src/features/chambers/hooks/useChartType.ts)                                     | Jenis grafik pilihan, disimpan di perangkat          |
+| [ChartReadout.tsx](../src/features/chambers/components/dashboard/ChartReadout.tsx)                    | Panel baca lima sensor di bawah grafik               |
 | [ProfilePage.tsx](../src/features/auth/pages/ProfilePage.tsx)                                         | Halaman Edit profil (sementara kosong)               |
 | [DateRangePicker.tsx](../src/components/ui/DateRangePicker.tsx)              | Pemilih rentang tanggal + jam                        |
 | [DateTimePicker.tsx](../src/components/ui/DateTimePicker.tsx)                 | Pemilih satu tanggal + jam untuk kolom isian         |
@@ -1358,6 +1374,7 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
 | 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
 | 1.10  | 16 Desember 2026 | Daftar Kelompok: kolom Nama lokasi diawali jenis sumber (Pasar/Supermarket/Tambak), pencarian dan urutan mengikuti teks yang tampil (§11.5.1) |
+<<<<<<< HEAD
 | 1.11  | 22 Desember 2026 | Kelompok baru dan Edit kelompok pindah ke v2 dengan lima tahap, urutan ruang deteksi → kalibrasi → sesi, temuan visual per udang, dan jendela 05:00–12:00 WIB (§4.3, §12.4, §15) |
 | 1.12  | 22 Desember 2026 | Kelompok baru: tautan kembali di atas judul (`PageHeader` prop `back`, `LINK_BACK`), status draf menyatu dengan subjudul, tombol draf berikon dan `BUTTON_DANGER`; daftar Kelompok mendapat tautan "Kembali ke dashboard" (§11.4.5); pemilih tanggal dan jam wizard memakai `DateTimePicker` (§11.4.5) |
 | 1.13  | 22 Desember 2026 | Kontrol form kustom (§11.4.7): `SelectField`, `TimeColumns` di kanan kalender, lembar bawah ponsel, `PhotoViewer`, `ConfirmModal`; tombol pemilih "Simpan"; aturan tetap dari tinjauan pemilik (§19.5) |
@@ -1366,3 +1383,9 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.16  | 22 Desember 2026 | Checkbox dan radio bersama (`ui-checkbox`, `ui-radio`) menggantikan tampilan bawaan browser (§11.4.7) |
 | 1.17  | 22 Desember 2026 | Penampil foto tidak lagi menutup layar, kartu foto ponsel dipadatkan, `PhotoThumb` untuk pratinjau di detail kelompok (§11.4.7) |
 | 1.18  | 22 Desember 2026 | Label terlihat di ponsel dan placeholder contoh pada kolom angka (§11.4.7) |
+=======
+| 1.11  | 17 Desember 2026 | Form batch baru: peringatan suhu cool box hanya untuk 4 °C atau lebih (suhu minus tidak diperingatkan; semua nilai tetap tersimpan) dan jendela jam berangkat/beli/tiba menjadi 05:00–12:00 WIB (§ wizard batch) |
+| 1.12  | 17 Desember 2026 | Grafik sensor: deret per sensor tanpa lubang semu, sumbu Y dengan rentang minimum, zoom dan geser, tooltip ringkas + panel baca lima sensor (§13.1). Mobile: tombol kartu `BUTTON` dengan label pendek di kartu sempit, segmen mode dan tampilan satu kolom di bawah 480 px (§11.3, §11.4). Bendera Inggris di pemilih bahasa digambar ulang sebagai Union Jack dengan konstruksi resmi (SVG 3:2); hanya biru yang sedikit lebih terang dari biru resmi agar terbaca dari jauh (`theme.css`) |
+| 1.13  | 17 Desember 2026 | Zoom dengan gulir biasa (tanpa Ctrl), render per frame dan hover di luar state React, ruang kosong kanan di semua jendela. Grafik mengikuti pola grafik pasar (referensi TradingView): pemilih jenis grafik (garis, penanda, tahap, area, dasar rata-rata, kolom, rentang min–maks), zoom/geser tanpa tombol dengan kursor zoom, ruang kosong di kanan saat Terkini (§13.1). Tombol Perbesar, Perkecil, Sesuaikan, dan Setel ulang dihapus |
+| 1.14  | 17 Desember 2026 | Kartu sensor tanpa badge kesegaran dan tanpa bar zona hijau-kuning-merah; hanya keadaan data (§13.4 ditulis ulang, token `--fresh/edible/spoiled/zone-*` dihapus). Ringkasan status 30 detik tidak lagi diminta dashboard; kontrak API dan penilaian sesi/ekspor tidak berubah |
+>>>>>>> upstream/main

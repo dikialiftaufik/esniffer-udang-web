@@ -87,9 +87,9 @@ export function formatPhotoSize(bytes: number): string {
 // tersisa hanya acuan protokol di bawah ini; penyimpangan darinya ditampilkan
 // sebagai peringatan di UI (bukan galat), sehingga data lapangan tetap tercatat.
 //
-// Acuan suhu cool box 0–4 °C: nilai di luar acuan tetap tersimpan.
-export const COOLER_TEMP_TARGET_MIN_C = 0;
-export const COOLER_TEMP_TARGET_MAX_C = 4;
+// Suhu cool box ≥ 4 °C diberi peringatan; di bawahnya (termasuk suhu minus
+// berapa pun) tidak. Semua nilai tetap tersimpan.
+export const COOLER_TEMP_WARN_FROM_C = 4;
 
 // Setiap batch dibagi ke kelompok suhu ruang dan suhu dingin, masing-masing
 // minimal satu ekor, jadi pembelian paling sedikit dua ekor.

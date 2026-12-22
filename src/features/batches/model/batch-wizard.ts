@@ -7,8 +7,7 @@ import { isShrimpType } from "../../../shared/dataset/shrimp.ts";
  * suite unit dan tidak ikut mati bersama state React.
  */
 import {
-  COOLER_TEMP_TARGET_MAX_C,
-  COOLER_TEMP_TARGET_MIN_C,
+  COOLER_TEMP_WARN_FROM_C,
   DECIMAL_5_2_MAX_ABS,
   MIN_BATCH_SHRIMP,
   SHRIMP_COUNT_GUIDE_MAX,
@@ -25,11 +24,14 @@ export type WizardErrors = Record<string, string>;
 /** Pesan tunggal untuk ketiga titik waktu yang wajib di jendela pengadaan. */
 const WINDOW_MESSAGE =
   "Harus di antara 05:00–12:00 WIB (Anda mengisi jam di luar jendela).";
+<<<<<<< HEAD
 
 const FUTURE_MESSAGE = "Tidak boleh di masa depan.";
 const DECIMALS_MESSAGE = "Maksimal 2 angka desimal.";
 
 const hasExtraDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) > 1e-7;
+=======
+>>>>>>> upstream/main
 
 /** Nilai `sourceType` yang diakui kontrak API (lowercase). */
 export const SOURCE_TYPE_VALUES = ["market", "supermarket", "farm"] as const;
@@ -86,10 +88,10 @@ export function formatMean(value: number | null): string {
 }
 
 /**
- * Peringatan (bukan galat) untuk suhu cool box di luar acuan protokol
- * 0–4 °C. Protokol menjaga cold-chain di rentang itu, tetapi angka lapangan
- * yang menyimpang tetap harus bisa disimpan — jadi pesan ini tidak pernah
- * masuk objek galat dan tidak memblokir navigasi/submit.
+ * Peringatan (bukan galat) untuk suhu cool box 4 °C atau lebih. Suhu di
+ * bawah 4 (termasuk minus berapa pun) tidak diperingatkan. Angka apa pun
+ * tetap harus bisa disimpan — jadi pesan ini tidak pernah masuk objek galat
+ * dan tidak memblokir navigasi/submit.
  *
  * `null` berarti tidak ada peringatan: isian masih kosong atau bukan angka
  * (kasus itu ditangani validator sebagai galat "wajib diisi"/"harus angka").
@@ -99,9 +101,8 @@ export function coolerTempWarning(
 ): string | null {
   const temp = warningNumber(value);
   if (temp === null) return null;
-  if (temp >= COOLER_TEMP_TARGET_MIN_C && temp <= COOLER_TEMP_TARGET_MAX_C)
-    return null;
-  return `Di luar acuan ${COOLER_TEMP_TARGET_MIN_C}–${COOLER_TEMP_TARGET_MAX_C} °C — data tetap bisa disimpan.`;
+  if (temp < COOLER_TEMP_WARN_FROM_C) return null;
+  return `Suhu ${COOLER_TEMP_WARN_FROM_C} °C atau lebih — di atas acuan cold-chain, data tetap bisa disimpan.`;
 }
 
 /**
