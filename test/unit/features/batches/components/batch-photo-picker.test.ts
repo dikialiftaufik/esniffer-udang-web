@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as controls from "../../../../../src/components/ui/controls.ts";
 import * as dataset from "../../../../../src/shared/dataset/dataset.ts";
+import { i18nStub } from "../../../../helpers/i18n.ts";
 import {
   createReactHarness,
   elements,
@@ -15,13 +17,10 @@ function setup(initialCaptions?: string[]) {
     "src/features/batches/components/BatchPhotoPicker.tsx",
     {
       "../../../shared/dataset/dataset.ts": dataset,
-      "./PhotoUploadControls": {
-        CAPTION_PLACEHOLDER: "",
-        CaptionGuide: () => null,
-        PhotoSourcePicker: function PhotoSourcePicker() {
-          return null;
-        },
-      },
+      "../../../client/i18n/I18nProvider": i18nStub,
+      "../../../components/shell/dashboard/icons": { Icon: () => null },
+      "../../../components/ui/controls": controls,
+      "./wizard/styles.ts": createReactHarness().load("src/features/batches/components/wizard/styles.ts", {}),
     },
     { URL: { createObjectURL: () => `blob:${Math.random()}`, revokeObjectURL() {} } },
   ).default;
@@ -35,22 +34,15 @@ function setup(initialCaptions?: string[]) {
       onChange: (group: Group) => reports.push(group),
     }),
   );
+  const picker_ = () => elements(ui.current).find((e) => e.type === "input" && e.props.type === "file")!;
   const choose = (...names: string[]) => {
-    const source = elements(ui.current).find(
-      (e) =>
-        typeof e.type === "function" && e.type.name === "PhotoSourcePicker",
-    )!;
-    const files = names.map(
-      (name) => new File(["x"], name, { type: "image/jpeg" }),
-    );
-    (source.props.onFiles as (f: unknown, i: unknown) => void)(files, {
-      value: "",
-    });
+    const files = names.map((name) => new File(["x"], name, { type: "image/jpeg" }));
+    (picker_().props.onChange as (e: unknown) => void)({ target: { files, value: "" } });
     ui.render();
   };
   const captionInputs = () =>
     elements(ui.current)
-      .filter((e) => e.type === "input")
+      .filter((e) => e.type === "input" && e.props.type === "text")
       .map((e) => e.props.value);
   const click = (label: string) => {
     const button = elements(ui.current).find(
@@ -59,7 +51,7 @@ function setup(initialCaptions?: string[]) {
     (button.props.onClick as () => void)();
     ui.render();
   };
-  return { ui, reports, choose, captionInputs, click };
+  return { ui, reports, choose, captionInputs, click, input: picker_ };
 }
 
 test("caption draf yang dipulihkan tampil sebelum foto dipilih ulang", () => {
@@ -99,4 +91,11 @@ test("tanpa draf, foto baru mulai dengan caption kosong", () => {
   h.choose("a.jpg");
   assert.deepEqual(h.captionInputs(), [""]);
   assert.deepEqual(h.reports.at(-1)!.captions, [""]);
+});
+
+test("hanya JPG/PNG, tanpa teks batas ukuran atau webp", () => {
+  const h = setup();
+  assert.equal(h.input().props.accept, dataset.PHOTO_ACCEPT);
+  assert.doesNotMatch(textOf(h.ui.current), /webp|2 ?MB|maksimal/i);
+  assert.equal(i18nStub.useI18n().t("wizard.photo.format"), "JPG atau PNG.");
 });
