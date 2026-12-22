@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
@@ -16,9 +16,11 @@ import PurchaseStage from "../components/wizard/PurchaseStage";
 import StageActions from "../components/wizard/StageActions";
 import StageLegend from "../components/wizard/StageLegend";
 import StageStepper, { STAGE_KEYS } from "../components/wizard/StageStepper";
+import TestingStages from "../components/wizard/TestingStages";
 import { CARD, ERROR, NOTE } from "../components/wizard/styles.ts";
 import { PHOTO_KEYS, useBatchWizard } from "../hooks/useBatchWizard.ts";
-import { formStageStatus } from "../model/wizard-view.ts";
+import { useWizardTesting } from "../hooks/useWizardTesting.ts";
+import { formStageStatus, testStageStatus } from "../model/wizard-view.ts";
 import { stepOfField } from "../model/batch-wizard.ts";
 
 const STAGES = [DepartureStage, PurchaseStage, ArrivalStage];
@@ -39,19 +41,26 @@ export default function NewBatchPage() {
 function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
   const router = useRouter();
   const { t } = useI18n();
-  const wizard = useBatchWizard(apiFetch, (batchId) =>
-    router.replace(`/batches/new?batch=${encodeURIComponent(batchId)}`),
+  const { user } = useAuth();
+  const resume = useSearchParams().get("batch");
+  const wizard = useBatchWizard(
+    apiFetch,
+    (batchId) => router.replace(`/batches/new?batch=${encodeURIComponent(batchId)}`),
+    resume,
   );
   const { step, errors, createdBatchId, submitting } = wizard;
   const saved = step >= 3;
+  const testing = useWizardTesting(apiFetch, user, saved ? createdBatchId : null);
   const failed = Object.keys(errors).map(stepOfField);
   const statuses = STAGE_KEYS.map((_, i) =>
-    formStageStatus({
-      touched: false,
-      errors: failed.filter((s) => s === i).length,
-      current: step === i,
-      passed: i < step,
-    }),
+    i < 3
+      ? formStageStatus({
+          touched: false,
+          errors: failed.filter((s) => s === i).length,
+          current: step === i,
+          passed: i < step,
+        })
+      : testStageStatus(testing.groupFor(i === 3 ? "room_temp" : "cold")?.sessions ?? [], step === i),
   );
   const Stage = STAGES[Math.min(step, 2)];
 
@@ -71,56 +80,58 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
       <StageStepper
         statuses={statuses}
         current={step}
-        locked={(i) => submitting || Boolean(createdBatchId) || i > 2}
-        onSelect={wizard.goTo}
+        locked={(i) => submitting || (saved ? i < 3 : Boolean(createdBatchId) || i > 2)}
+        onSelect={saved ? wizard.setStep : wizard.goTo}
       />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
-        <div className="flex min-w-0 flex-col gap-3">
-          {wizard.error && <p role="alert" className={ERROR}>{wizard.error}</p>}
-          {createdBatchId && (
-            <p role="status" className={NOTE}>
-              {t(saved ? "wizard.saved" : "wizard.savedRetry", { id: createdBatchId })}{" "}
-              <Link href={`/batches/${encodeURIComponent(createdBatchId)}`} className="font-semibold underline">
-                {t("wizard.openDetail")}
-              </Link>
-            </p>
-          )}
-          {!saved && (
-            <form
-              id={FORM_ID}
-              noValidate
-              onSubmit={(e) => {
-                e.preventDefault();
-                void wizard.submitStage();
-              }}
-            >
-              <fieldset disabled={submitting || Boolean(createdBatchId)} className={`${CARD} m-0 min-w-0`}>
-                <legend className="sr-only">{t(STAGE_KEYS[step])}</legend>
-                <Stage
-                  values={wizard.values}
-                  errors={errors}
-                  change={wizard.change}
-                  setCount={wizard.setCount}
-                  setRow={wizard.setRow}
-                  mode="create"
-                  photos={wizard.photos(PHOTO_KEYS[step])}
-                />
-              </fieldset>
-            </form>
-          )}
-        </div>
-        <aside className="flex flex-col gap-4">
-          {!saved && (
-            <StageActions
-              primaryLabel={t("wizard.next")}
-              formId={FORM_ID}
-              busy={submitting}
-              hint={t("wizard.remaining", { count: 5 - step })}
-              onBack={step > 0 && !createdBatchId ? () => wizard.goTo(step - 1) : undefined}
-            />
-          )}
-          <StageLegend />
-        </aside>
+        {saved && createdBatchId ? (
+          <TestingStages batchId={createdBatchId} step={step} testing={testing} onStep={wizard.setStep} />
+        ) : (
+          <>
+            <div className="flex min-w-0 flex-col gap-3">
+              {wizard.error && <p role="alert" className={ERROR}>{wizard.error}</p>}
+              {createdBatchId && (
+                <p role="status" className={NOTE}>
+                  {t("wizard.savedRetry", { id: createdBatchId })}{" "}
+                  <Link href={`/batches/${encodeURIComponent(createdBatchId)}`} className="font-semibold underline">
+                    {t("wizard.openDetail")}
+                  </Link>
+                </p>
+              )}
+              <form
+                id={FORM_ID}
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void wizard.submitStage();
+                }}
+              >
+                <fieldset disabled={submitting || Boolean(createdBatchId)} className={`${CARD} m-0 min-w-0`}>
+                  <legend className="sr-only">{t(STAGE_KEYS[step])}</legend>
+                  <Stage
+                    values={wizard.values}
+                    errors={errors}
+                    change={wizard.change}
+                    setCount={wizard.setCount}
+                    setRow={wizard.setRow}
+                    mode="create"
+                    photos={wizard.photos(PHOTO_KEYS[step])}
+                  />
+                </fieldset>
+              </form>
+            </div>
+            <aside className="flex flex-col gap-4">
+              <StageActions
+                primaryLabel={t("wizard.next")}
+                formId={FORM_ID}
+                busy={submitting}
+                hint={t("wizard.remaining", { count: 5 - step })}
+                onBack={step > 0 && !createdBatchId ? () => wizard.goTo(step - 1) : undefined}
+              />
+              <StageLegend />
+            </aside>
+          </>
+        )}
       </div>
     </div>
   );

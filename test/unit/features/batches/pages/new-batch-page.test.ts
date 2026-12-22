@@ -18,7 +18,7 @@ import {
 
 type Group = { files: File[]; captions: string[] };
 
-function setup(options: { failUploads?: number } = {}) {
+function setup(options: { failUploads?: number; query?: string } = {}) {
   const harness = createReactHarness();
   let draftOptions: Record<string, (value: unknown) => void> = {};
   let failures = options.failUploads ?? 0;
@@ -49,7 +49,10 @@ function setup(options: { failUploads?: number } = {}) {
     "src/features/batches/pages/NewBatchPage.tsx",
     {
       "next/link": stubComponent("Link"),
-      "next/navigation": { useRouter: () => ({ push() {}, replace: (url: string) => replaced.push(url) }) },
+      "next/navigation": {
+        useRouter: () => ({ push() {}, replace: (url: string) => replaced.push(url) }),
+        useSearchParams: () => new URLSearchParams(options.query ?? ""),
+      },
       "../../../client/i18n/I18nProvider": i18nStub,
       "../../../components/shell/dashboard/icons": { Icon: () => null },
       "../../../components/shell/dashboard/PageHeader": stubComponent("PageHeader"),
@@ -64,6 +67,8 @@ function setup(options: { failUploads?: number } = {}) {
       [`${DIR}/StageStepper`]: stubComponent("StageStepper", { STAGE_KEYS: ["wizard.stage.departure", "wizard.stage.purchase", "wizard.stage.arrival", "wizard.stage.roomTest", "wizard.stage.coldTest"] }),
       [`${DIR}/styles.ts`]: { CARD: "", ERROR: "", NOTE: "" },
       "../hooks/useBatchWizard.ts": hook,
+      "../hooks/useWizardTesting.ts": { useWizardTesting: () => ({ groupFor: () => null }) },
+      [`${DIR}/TestingStages`]: stubComponent("TestingStages"),
       "../model/wizard-view.ts": view,
       "../model/batch-wizard.ts": wizard,
     },
@@ -206,4 +211,12 @@ test("unggah gagal lalu dicoba lagi tidak membuat batch kedua", async () => {
   assert.equal(h.requests.filter((r) => r.url === "/api/v1/batches").length, 1);
   assert.equal(h.requests.filter((r) => r.url.endsWith("/photos")).length, 2);
   assert.deepEqual(h.replaced, ["/batches/new?batch=BT-1"]);
+});
+
+test("?batch= membuka tahap 4 dan mengunci tahap 1-3", () => {
+  const h = setup({ query: "batch=BT-9" });
+  assert.equal(findByType(h.ui.current, "TestingStages")!.props.step, 3);
+  assert.ok(!findByType(h.ui.current, "form"));
+  const locked = findByType(h.ui.current, "StageStepper")!.props.locked as (i: number) => boolean;
+  assert.deepEqual([0, 1, 2, 3, 4].map(locked), [true, true, true, false, false]);
 });

@@ -265,8 +265,10 @@ export function useSessionModal({
   };
 
   // Handler submit modal tahap: simpan suhu/berat (+foto) lalu buat/tandai sesi.
-  const handleSessionModalSubmit = async () => {
-    if (!sessionModal) return;
+  // `form` boleh diberikan pemanggil yang menyimpan isiannya sendiri (wizard).
+  // Hasil `true` = data sesi tersimpan, sekalipun unggah fotonya gagal.
+  const handleSessionModalSubmit = async (form = sessionModal): Promise<boolean> => {
+    if (!form) return false;
     const {
       mode,
       captureMode,
@@ -279,9 +281,11 @@ export function useSessionModal({
       shrimpWeightG,
       photos,
       photoCaptions,
-    } = sessionModal;
-    const fail = (msg: string) =>
+    } = form;
+    const fail = (msg: string): false => {
       setSessionModal((m) => (m ? { ...m, err: msg, busy: false } : null));
+      return false;
+    };
     // Suhu yang disimpan diturunkan dari baris per ekor (mode create) atau dari
     // satu angka tersimpan (mode edit). Di mode edit baris kosong tetap sah:
     // artinya pengguna menghapus nilai lama, jadi hanya isian terisi yang
@@ -305,12 +309,11 @@ export function useSessionModal({
       durationMinutes >= 1 &&
       durationMinutes <= 120;
     if (!durationOk) {
-      fail("Durasi pengujian harus antara 1 sampai 120 menit.");
-      return;
+      return fail("Durasi pengujian harus antara 1 sampai 120 menit.");
     }
     if (!tempOk) {
       if (tempRowCount < 1) {
-        fail(
+        return fail(
           "Jumlah udang per sesi grup ini belum terbaca atau melebihi 1.000 baris pengukuran. Perbaiki pengelompokan batch sebelum memulai sesi.",
         );
       } else if (mode === "edit") {
@@ -318,44 +321,39 @@ export function useSessionModal({
       } else {
         fail("Isi suhu tiap udang pada baris per ekor dengan angka.");
       }
-      return;
+      return false;
     }
     if (!weightOk) {
-      fail(
+      return fail(
         "Berat total udang harus lebih dari 0 sampai 2000 g untuk tahap ini.",
       );
-      return;
     }
 
     let startedAtUtc: Date | undefined;
     let endedAtUtc: Date | undefined;
     if (mode === "create" && captureMode === "time_range") {
       if (!startTimeWib || startTimeWib.trim() === "") {
-        fail("Waktu mulai pengujian wajib diisi.");
-        return;
+        return fail("Waktu mulai pengujian wajib diisi.");
       }
       const parsed = parseWibInput(startTimeWib);
       if (!parsed.date || parsed.error) {
-        fail("Format tanggal dan jam mulai (WIB) tidak valid.");
-        return;
+        return fail("Format tanggal dan jam mulai (WIB) tidak valid.");
       }
       startedAtUtc = parsed.date;
       endedAtUtc = new Date(startedAtUtc.getTime() + durationMinutes * 60_000);
       if (endedAtUtc.getTime() > Date.now() + 60_000) {
-        fail(
+        return fail(
           'Rentang waktu yang dipilih belum selesai (waktu selesai masih di masa depan). Untuk pengujian saat ini, silakan gunakan mode "Rekam Langsung (Live)".',
         );
-        return;
       }
     } else if (
       mode === "create" &&
       captureMode !== "time_range" &&
       !calibrationDone(calibRun[groupId] ?? null, nowMs)
     ) {
-      fail(
+      return fail(
         "Selesaikan kalibrasi dua tahap dulu (chamber tertutup, lalu chamber dibuka untuk ukur suhu & timbang udang) sebelum mulai rekam langsung.",
       );
-      return;
     }
 
     if (photos.length > 0) {
@@ -363,13 +361,13 @@ export function useSessionModal({
         (c) => c.trim() === "" || c.trim().length > MAX_PHOTO_CAPTION_LENGTH,
       );
       if (badCaption >= 0) {
-        fail(
+        return fail(
           `Caption foto ke-${badCaption + 1} wajib diisi (maks ${MAX_PHOTO_CAPTION_LENGTH} karakter) atau fotonya dihapus dulu.`,
         );
-        return;
       }
     }
     setSessionModal((m) => (m ? { ...m, busy: true, err: null } : null));
+    let createdSessionId: string | undefined;
     try {
       // 1. Suhu/berat: yang dikirim adalah nilai turunan (rata-rata baris per
       // ekor) di mode create, atau angka tunggal tersimpan di mode edit.
@@ -378,7 +376,6 @@ export function useSessionModal({
       if (shrimpWeightG.trim() !== "")
         shrimpFields.shrimpWeightG = Number(shrimpWeightG);
 
-      let createdSessionId: string | undefined;
       let linkedCount: number | undefined;
 
       if (mode === "edit") {
@@ -402,13 +399,12 @@ export function useSessionModal({
           );
       } else {
         const chosenChamberId =
-          sessionModal.chamberId ||
+          form.chamberId ||
           chSel[groupId] ||
           batch?.sampleGroups.find((g) => g.groupId === groupId)?.chamberId ||
           "";
         if (!chosenChamberId) {
-          fail("Pilih chamber sebelum membuat sesi.");
-          return;
+          return fail("Pilih chamber sebelum membuat sesi.");
         }
 
         const durationSeconds = durationMinutes * 60;
@@ -418,6 +414,8 @@ export function useSessionModal({
           chamberId: chosenChamberId,
           durationSeconds,
           ...shrimpFields,
+          // Baris per ekor disimpan apa adanya; server menghitung rata-ratanya.
+          shrimpTemps: shrimpTemps.slice(0, tempRowCount).map(Number),
         };
 
         if (captureMode === "time_range" && startedAtUtc && endedAtUtc) {
@@ -489,7 +487,17 @@ export function useSessionModal({
         await resetCalibration(groupId);
       }
       refresh();
+      return true;
     } catch (err) {
+      // Sesi sudah tercipta: mengulang akan bentrok dengan timepoint yang sama,
+      // jadi form ditutup dan galatnya (biasanya foto) tampil di halaman.
+      if (createdSessionId) {
+        setSessionModal(null);
+        setError(err instanceof Error ? err.message : "Gagal menyimpan");
+        if (captureMode !== "time_range") await resetCalibration(groupId);
+        refresh();
+        return true;
+      }
       setSessionModal((m) =>
         m
           ? {
@@ -499,6 +507,7 @@ export function useSessionModal({
             }
           : null,
       );
+      return false;
     }
   };
 

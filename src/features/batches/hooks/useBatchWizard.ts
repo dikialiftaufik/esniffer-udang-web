@@ -26,13 +26,18 @@ const noPhotos = (): Photos => ({ departurePhotos: empty(), photos: empty(), gro
 
 const VALIDATORS = [validateStepA, validateStepB, validateStepC];
 
-export function useBatchWizard(apiFetch: ApiFetch, onSaved: (batchId: string) => void) {
+export function useBatchWizard(
+  apiFetch: ApiFetch,
+  onSaved: (batchId: string) => void,
+  /** Kelompok yang sudah tersimpan (`?batch=`): langsung ke tahap pengujian. */
+  savedBatchId: string | null = null,
+) {
   const [values, setValues] = useState<FormValues>(defaults);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(savedBatchId ? 3 : 0);
   const [errors, setErrors] = useState<WizardErrors>({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [createdBatchId, setCreatedBatchId] = useState<string | null>(null);
+  const [createdBatchId, setCreatedBatchId] = useState<string | null>(savedBatchId);
   const [files, setFiles] = useState<Photos>(noPhotos);
   const [uploaded, setUploaded] = useState<PhotoKey[]>([]);
   const [photoKey, setPhotoKey] = useState(0);
@@ -203,5 +208,5 @@ export function useBatchWizard(apiFetch: ApiFetch, onSaved: (batchId: string) =>
     },
   });
 
-  return { values, step, errors, error, submitting, createdBatchId, change, setCount, setRow, goTo, submitStage, photos, draft };
+  return { values, step, setStep, errors, error, submitting, createdBatchId, change, setCount, setRow, goTo, submitStage, photos, draft };
 }

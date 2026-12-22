@@ -1,0 +1,59 @@
+/** Isian tahap pengujian wizard. Fungsi murni. */
+import { defaultCaption, flattenSlots } from "./wizard-view.ts";
+import { observationRowCount } from "./batch-wizard.ts";
+import type { GroupItem, SessionItem, SessionModalState } from "./view-types.ts";
+
+export interface PhotoSlot {
+  file: File | null;
+  caption: string;
+  preview: string;
+}
+
+export interface TestForm {
+  captureMode: "live" | "time_range";
+  startTimeWib: string;
+  durationMinutes: string;
+  temps: string[];
+  weight: string;
+  /** Satu foto per udang, lalu satu foto berat total di akhir. */
+  slots: PhotoSlot[];
+}
+
+export function newTestForm(group: GroupItem): TestForm {
+  const rows = observationRowCount(group.sampleShrimpCount);
+  const storage = group.storageCondition === "cold" ? "cold" : "room_temp";
+  const slot = (caption: string): PhotoSlot => ({ file: null, caption, preview: "" });
+  return {
+    captureMode: "live",
+    startTimeWib: "",
+    durationMinutes: "15",
+    temps: Array.from({ length: rows }, () => ""),
+    weight: "",
+    slots: [
+      ...Array.from({ length: rows }, (_, i) => slot(defaultCaption("suhu", i + 1, storage))),
+      slot(defaultCaption("berat", 1, storage)),
+    ],
+  };
+}
+
+export function toSessionForm(form: TestForm, group: GroupItem, chamberId: string): SessionModalState {
+  return {
+    mode: "create",
+    captureMode: form.captureMode,
+    startTimeWib: form.startTimeWib,
+    groupId: group.groupId,
+    chamberId,
+    timepointCode: "H0",
+    durationMinutes: Number(form.durationMinutes),
+    shrimpTemps: form.temps,
+    shrimpWeightG: form.weight,
+    ...flattenSlots(form.slots),
+    photoPreviews: [],
+    err: null,
+    busy: false,
+  };
+}
+
+export function existingSession(group: GroupItem): SessionItem | null {
+  return group.sessions.find((s) => s.status !== "incomplete") ?? null;
+}
