@@ -76,3 +76,14 @@ export function toShrimpCreate(batchId: string, rows: readonly ShrimpRow[]) {
     visualCheck: parseVisualCheck(r.visualCheck),
   }));
 }
+
+/** Suhu per ekor satu tahap: jumlahnya harus sama dengan udang per sesi grup. */
+export function parseShrimpTemps(value: unknown, sampleShrimpCount: number): number[] {
+  if (!Array.isArray(value) || value.length !== sampleShrimpCount || sampleShrimpCount > MAX_SHRIMP_ROWS)
+    throw validationError(`Field "shrimpTemps" harus berisi ${sampleShrimpCount} suhu`);
+  return value.map((item) => parseDecimalNumber(item, "shrimpTemps"));
+}
+
+export function toSessionRows(sessionId: string, temps: readonly number[]) {
+  return temps.map((tempC, i) => ({ sessionId, shrimpNo: i + 1, tempC }));
+}

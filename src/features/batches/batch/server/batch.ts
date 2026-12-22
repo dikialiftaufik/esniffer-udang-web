@@ -19,7 +19,12 @@ export async function getBatch({ context, auth }: ServiceEnv<{ batchId: string }
       shrimpMeasurements: { orderBy: { shrimpNo: "asc" } },
       sampleGroups: {
         orderBy: { storageCondition: "asc" },
-        include: { sessions: { orderBy: { elapsedHours: "asc" } } },
+        include: {
+          sessions: {
+            orderBy: { elapsedHours: "asc" },
+            include: { shrimpMeasurements: { orderBy: { shrimpNo: "asc" } } },
+          },
+        },
       },
     },
   });
@@ -52,7 +57,10 @@ export async function getBatch({ context, auth }: ServiceEnv<{ batchId: string }
     sampleGroups: batch.sampleGroups.map((g) => ({
       ...serializeGroup(g),
       calibration: calibrations.get(g.groupId) ?? null,
-      sessions: g.sessions.map(serializeSession),
+      sessions: g.sessions.map((s) => ({
+        ...serializeSession(s),
+        shrimpTemps: s.shrimpMeasurements.map((r) => r.tempC.toNumber()),
+      })),
     })),
   });
 }

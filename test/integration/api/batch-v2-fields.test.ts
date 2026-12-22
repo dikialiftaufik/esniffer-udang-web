@@ -188,9 +188,9 @@ describe("HTTP API v1: field v2, per udang, koreksi", () => {
     const { data } = await create();
     const res = await exportCsv(request("GET", "ADMIN", undefined, `/${data.batchId}/export?format=metadata`), ctx(data.batchId));
     const [header, first] = (await res.text()).replace("﻿", "").split("\r\n");
-    assert.deepStrictEqual(DATASET_METADATA_CSV_HEADERS.slice(-6, -5), ["shrimp_weight_g"]);
-    assert.ok(header.endsWith("shrimp_weight_g,departure_location,buyer_name,shrimp_temps_c,shrimp_lengths_cm,shrimp_visual_checks"));
-    assert.ok(first.endsWith("Lab Sensor,Sari,2;3;4,10;11;12,normal;melanosis;normal"), first);
+    assert.deepStrictEqual(DATASET_METADATA_CSV_HEADERS.slice(-7, -6), ["shrimp_weight_g"]);
+    assert.ok(header.endsWith("shrimp_weight_g,departure_location,buyer_name,shrimp_temps_c,shrimp_lengths_cm,shrimp_visual_checks,session_shrimp_temps_c"));
+    assert.ok(first.endsWith("Lab Sensor,Sari,2;3;4,10;11;12,normal;melanosis;normal,"), first);
     assert.ok(!first.includes("sari@example.com"));
   });
 });

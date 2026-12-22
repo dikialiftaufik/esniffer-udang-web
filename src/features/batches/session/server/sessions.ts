@@ -1,8 +1,9 @@
 import { serializeSession } from "../../server/dataset.ts";
+import { applySessionCorrection } from "./correction.ts";
 import { lockEditableBatch } from "../../server/groups.ts";
 import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
-import { parseDecimalNumber, parsePositiveNumber, parseFiniteNumber, parseIsoDate } from "../../../../server/http/validation.ts";
+import { parseFiniteNumber, parseIsoDate } from "../../../../server/http/validation.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 import { backfillSessionReadings } from "../../server/backfill.ts";
@@ -15,52 +16,8 @@ const UUID_REGEX =
 
 export async function updateSession({ request, context }: ServiceEnv<{ sessionId: string }>): Promise<Response> {
   const { sessionId } = await context.params;
-
-  const session = await prisma.measurementSession.findUnique({
-    where: { sessionId },
-    include: { batch: { select: { lockedAt: true, batchId: true } } },
-  });
-  if (!session) {
-    throw notFound(`Session "${sessionId}" not found`);
-  }
-  if (session.batch.lockedAt) {
-    throw conflict(
-      `Batch "${session.batch.batchId}" sudah terkunci dan tidak bisa diubah`,
-    );
-  }
-  if (session.status === "LOCKED") {
-    throw conflict(`Sesi "${sessionId}" sudah terkunci`);
-  }
-
   const body = await request.json().catch(() => ({}));
-  const data: {
-    shrimpTempC?: number | null;
-    shrimpWeightG?: number | null;
-  } = {};
-
-  if (body?.shrimpTempC !== undefined) {
-    data.shrimpTempC =
-      body.shrimpTempC === null
-        ? null
-        : parseDecimalNumber(body.shrimpTempC, "shrimpTempC");
-  }
-  if (body?.shrimpWeightG !== undefined) {
-    data.shrimpWeightG =
-      body.shrimpWeightG === null
-        ? null
-        : parsePositiveNumber(body.shrimpWeightG, "shrimpWeightG", 2000);
-  }
-
-  if (Object.keys(data).length === 0) {
-    throw validationError(
-      "Body harus memuat minimal satu field: shrimpTempC atau shrimpWeightG",
-    );
-  }
-
-  const updated = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, session.batchId);
-    return tx.measurementSession.update({ where: { sessionId }, data });
-  });
+  const updated = await applySessionCorrection(sessionId, body ?? {}, resolveAttribution(request));
   return jsonResponse(serializeSession(updated));
 }
 

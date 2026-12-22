@@ -227,6 +227,7 @@ export const DATASET_METADATA_CSV_HEADERS = [
   "shrimp_temps_c",
   "shrimp_lengths_cm",
   "shrimp_visual_checks",
+  "session_shrimp_temps_c",
 ];
 
 /**

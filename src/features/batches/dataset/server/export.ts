@@ -57,7 +57,12 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
         shrimpMeasurements: { orderBy: { shrimpNo: "asc" } },
         sampleGroups: {
           orderBy: { groupId: "asc" },
-          include: { sessions: { orderBy: { elapsedHours: "asc" } } },
+          include: {
+            sessions: {
+              orderBy: { elapsedHours: "asc" },
+              include: { shrimpMeasurements: { orderBy: { shrimpNo: "asc" } } },
+            },
+          },
         },
       },
     });
@@ -119,6 +124,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
         "",
         "",
         ...v2Block,
+        "",
       ]);
     }
     for (const g of full.sampleGroups) {
@@ -142,6 +148,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
           "",
           "",
           ...v2Block,
+          "",
         ]);
       } else {
         for (const s of g.sessions) {
@@ -163,6 +170,7 @@ export async function exportBatchDataset({ request, context, requestId }: Servic
             num(s.shrimpTempC),
             num(s.shrimpWeightG),
             ...v2Block,
+            s.shrimpMeasurements.map((r) => r.tempC.toNumber()).join(";"),
           ]);
         }
       }
