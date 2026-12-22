@@ -32,10 +32,7 @@ export default function DraftPanel({ draft }: { draft: ReturnType<typeof useBatc
               <button
                 type="button"
                 className={BUTTON}
-                onClick={() => {
-                  draft.dirty.current = true;
-                  void draft.flushDraft();
-                }}
+                onClick={draft.retry}
               >
                 {t("wizard.draft.retry")}
               </button>

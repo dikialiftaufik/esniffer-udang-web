@@ -1,7 +1,6 @@
 "use client";
 
 import { useI18n } from "../../../../client/i18n/I18nProvider";
-import { Icon } from "../../../../components/shell/dashboard/icons";
 import type { StageStatus } from "../../model/wizard-view.ts";
 
 export const STAGE_KEYS = [

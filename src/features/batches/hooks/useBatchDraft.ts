@@ -159,6 +159,12 @@ export function useBatchDraft({
     flushDraft,
   ]);
 
+  /** Simpan ulang setelah gagal, sekalipun tidak ada ketikan baru. */
+  const retry = () => {
+    dirty.current = true;
+    void flushDraft();
+  };
+
   /** Melanjutkan draf yang sudah ada (dari perangkat ini maupun perangkat lain). */
   const resumeDraft = (record: DraftRecord) => {
     setActiveDraft(record);
@@ -239,6 +245,7 @@ export function useBatchDraft({
     dirty,
     savingDraft,
     flushDraft,
+    retry,
     resumeDraft,
     startFresh,
     discard,
