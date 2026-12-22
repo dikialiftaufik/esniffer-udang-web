@@ -24,6 +24,7 @@ interface Options {
   apiFetch: ApiFetch;
   createdBatchId: string | null;
   values: FormValues;
+  departurePhotos: PhotoGroup;
   batchPhotos: PhotoGroup;
   groupPhotos: PhotoGroup;
   step: number;
@@ -32,6 +33,7 @@ interface Options {
   setErrors: Dispatch<SetStateAction<WizardErrors>>;
   setError: Dispatch<SetStateAction<string>>;
   setPhotoKey: Dispatch<SetStateAction<number>>;
+  setDeparturePhotos: Dispatch<SetStateAction<PhotoGroup>>;
   setBatchPhotos: Dispatch<SetStateAction<PhotoGroup>>;
   setGroupPhotos: Dispatch<SetStateAction<PhotoGroup>>;
 }
@@ -39,6 +41,7 @@ export function useBatchDraft({
   apiFetch,
   createdBatchId,
   values,
+  departurePhotos,
   batchPhotos,
   groupPhotos,
   step,
@@ -47,6 +50,7 @@ export function useBatchDraft({
   setErrors,
   setError,
   setPhotoKey,
+  setDeparturePhotos,
   setBatchPhotos,
   setGroupPhotos,
 }: Options) {
@@ -101,6 +105,7 @@ export function useBatchDraft({
         values,
         batchPhotos.captions,
         groupPhotos.captions,
+        departurePhotos.captions,
       );
       const saved = activeDraft
         ? await updateDraft(apiFetch, activeDraft.id, {
@@ -138,6 +143,7 @@ export function useBatchDraft({
     apiFetch,
     batchPhotos.captions,
     createdBatchId,
+    departurePhotos.captions,
     draftState,
     groupPhotos.captions,
     step,
@@ -154,10 +160,16 @@ export function useBatchDraft({
     values,
     step,
     createdBatchId,
+    departurePhotos.captions,
     batchPhotos.captions,
     groupPhotos.captions,
     flushDraft,
   ]);
+
+  /** Tandai ada isian yang belum tersimpan sebagai draf. */
+  const markDirty = () => {
+    dirty.current = true;
+  };
 
   /** Simpan ulang setelah gagal, sekalipun tidak ada ketikan baru. */
   const retry = () => {
@@ -176,6 +188,10 @@ export function useBatchDraft({
     setDraftState("idle");
     setDraftNote(null);
     setPhotoKey((v) => v + 1);
+    setDeparturePhotos({
+      files: [],
+      captions: stringArray(record.payload.departureCaptions),
+    });
     setBatchPhotos({
       files: [],
       captions: stringArray(record.payload.batchCaptions),
@@ -197,6 +213,7 @@ export function useBatchDraft({
     setDraftState("idle");
     setDraftNote(null);
     setPhotoKey((v) => v + 1);
+    setDeparturePhotos({ files: [], captions: [] });
     setBatchPhotos({ files: [], captions: [] });
     setGroupPhotos({ files: [], captions: [] });
   };
@@ -246,6 +263,7 @@ export function useBatchDraft({
     savingDraft,
     flushDraft,
     retry,
+    markDirty,
     resumeDraft,
     startFresh,
     discard,

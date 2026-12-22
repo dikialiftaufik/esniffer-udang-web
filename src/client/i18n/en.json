@@ -386,5 +386,9 @@
   "wizard.photo.stored": "Captions saved from the draft. Choose the photos again in the same order to attach them:",
   "wizard.photo.skipped": "Only JPG or PNG are used; other files were skipped.",
   "wizard.photo.tooLarge": "Files above {size} were skipped.",
-  "wizard.photo.slow": "{count} large photos; upload will be slower."
+  "wizard.photo.slow": "{count} large photos; upload will be slower.",
+  "wizard.adminOnly": "Only an ADMIN can create a group.",
+  "wizard.saved": "Group {id} saved.",
+  "wizard.savedRetry": "Group {id} is saved. Save again to finish uploading photos.",
+  "wizard.openDetail": "Open group detail"
 }

@@ -386,5 +386,9 @@
   "wizard.photo.stored": "Caption tersimpan dari draf. Pilih ulang fotonya dengan urutan yang sama agar terpasang:",
   "wizard.photo.skipped": "Hanya JPG atau PNG yang dipakai; file lain dilewati.",
   "wizard.photo.tooLarge": "File di atas {size} dilewati.",
-  "wizard.photo.slow": "{count} foto berukuran besar; unggahan lebih lambat."
+  "wizard.photo.slow": "{count} foto berukuran besar; unggahan lebih lambat.",
+  "wizard.adminOnly": "Hanya ADMIN yang boleh membuat kelompok.",
+  "wizard.saved": "Kelompok {id} tersimpan.",
+  "wizard.savedRetry": "Kelompok {id} sudah tersimpan. Coba simpan lagi untuk melanjutkan unggah foto.",
+  "wizard.openDetail": "Buka detail kelompok"
 }

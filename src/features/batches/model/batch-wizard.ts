@@ -180,6 +180,7 @@ export const STEP_A_FIELDS = [
   "coolerDeparture",
   "marketSource",
   "sourceType",
+  "departurePhotos",
 ] as const;
 /** Field milik langkah 2 — pembelian & kondisi udang (temuan visual ikut di sini). */
 export const STEP_B_FIELDS = [
