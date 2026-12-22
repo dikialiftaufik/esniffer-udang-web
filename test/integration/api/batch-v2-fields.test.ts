@@ -8,8 +8,8 @@ import { buildSessionCookie, createSession as createAuthSession } from "../../..
 import { closeDb, prisma } from "../../../src/server/db/client.ts";
 import { DATASET_METADATA_CSV_HEADERS } from "../../../src/server/export/csv.ts";
 
-const PREFIX = "BT-20990303";
-const wib = (time: string) => new Date(`2099-03-03T${time}:00+07:00`).toISOString();
+const PREFIX = "BT-20200303";
+const wib = (time: string) => new Date(`2020-03-03T${time}:00+07:00`).toISOString();
 const rows = (visuals: string[]) =>
   visuals.map((visualCheck, i) => ({ no: i + 1, tempC: 2 + i, lengthCm: 10 + i, visualCheck }));
 
@@ -31,7 +31,7 @@ function body(overrides: Record<string, unknown> = {}) {
     coolerTempMarketC: 1,
     coolerTempLabC: 1,
     shrimpMeasurements: rows(["normal", "melanosis", "normal"]),
-    grouping: { visualCheck: "normal", sampleShrimpCountRoomTemp: 2, sampleShrimpCountCold: 2 },
+    grouping: { visualCheck: "normal", sampleShrimpCountRoomTemp: 2, sampleShrimpCountCold: 1 },
     ...overrides,
   };
 }
@@ -159,18 +159,26 @@ describe("HTTP API v1: field v2, per udang, koreksi", () => {
     const { data } = await create();
     assert.strictEqual((await patch(data.batchId, { shrimpCount: 2 })).status, 422);
     const res = await patch(data.batchId, {
-      shrimpCount: 2,
-      shrimpMeasurements: rows(["normal", "damaged"]),
-      grouping: { sampleShrimpCountCold: 5 },
+      shrimpCount: 4,
+      shrimpMeasurements: rows(["normal", "damaged", "normal", "normal"]),
+      grouping: { sampleShrimpCountCold: 2 },
     });
     assert.strictEqual(res.status, 200, JSON.stringify(res));
     const batch = await detail(data.batchId);
-    assert.strictEqual(batch.shrimpMeasurements.length, 2);
+    assert.strictEqual(batch.shrimpMeasurements.length, 4);
     const byStorage = Object.fromEntries(
       batch.sampleGroups.map((g: { storageCondition: string; sampleShrimpCount: number; visualCheck: string }) =>
         [g.storageCondition, [g.sampleShrimpCount, g.visualCheck]]),
     );
-    assert.deepStrictEqual(byStorage, { room_temp: [2, "damaged"], cold: [5, "damaged"] });
+    assert.deepStrictEqual(byStorage, { room_temp: [2, "damaged"], cold: [2, "damaged"] });
+  });
+
+  it("menolak kelompok melebihi udang yang dibeli dan pembelian satu ekor", async () => {
+    const over = { visualCheck: "normal", sampleShrimpCountRoomTemp: 2, sampleShrimpCountCold: 2 };
+    assert.strictEqual((await create({ grouping: over })).status, 422);
+    assert.strictEqual((await create({ shrimpCount: 1, shrimpMeasurements: rows(["normal"]) })).status, 422);
+    const { data } = await create();
+    assert.strictEqual((await patch(data.batchId, { grouping: { sampleShrimpCountCold: 2 } })).status, 422);
   });
 
   it("batch terkunci hanya bisa dikoreksi dengan alasan dan tetap terkunci", async () => {

@@ -12,8 +12,8 @@ import { hashPassword } from "../../../src/server/auth/password.ts";
 import { buildSessionCookie, createSession as createAuthSession } from "../../../src/server/auth/session.ts";
 import { closeDb, prisma } from "../../../src/server/db/client.ts";
 
-const PREFIX = "BT-20990404";
-const at = (time: string) => new Date(`2099-04-04T${time}:00+07:00`).toISOString();
+const PREFIX = "BT-20200404";
+const at = (time: string) => new Date(`2020-04-04T${time}:00+07:00`).toISOString();
 
 describe("HTTP API v1: suhu per udang pada sesi", () => {
   const tag = Date.now().toString().slice(-6);
@@ -59,7 +59,7 @@ describe("HTTP API v1: suhu per udang pada sesi", () => {
     const created = await call(createBatch as never, request("POST", {
       departedAtUtc: at("06:00"), procuredAtUtc: at("07:00"), arrivedAtUtc: at("08:00"),
       departureLocation: "Lab", buyerName: "Sari", marketSource: "Ciroyom", sourceType: "market",
-      shrimpType: "vaname", shrimpCount: 2, shrimpLengthCm: 10, totalWeightG: 60, initialCondition: "dead",
+      shrimpType: "vaname", shrimpCount: 4, shrimpLengthCm: 10, totalWeightG: 60, initialCondition: "dead",
       initialTempC: 2, coolerTempDepartureC: 1, coolerTempMarketC: 1, coolerTempLabC: 1,
       grouping: { visualCheck: "normal", sampleShrimpCount: 2 },
     }), {});

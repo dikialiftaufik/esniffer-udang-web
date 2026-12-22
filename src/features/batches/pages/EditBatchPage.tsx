@@ -19,6 +19,7 @@ import { CARD, ERROR, HINT, INPUT, LABEL, NOTE, PANEL, TITLE, WARNING } from "..
 import { useBatchEdit } from "../hooks/useBatchEdit.ts";
 import { stepOfField } from "../model/batch-wizard.ts";
 import { formStageStatus, testStageStatus } from "../model/wizard-view.ts";
+import SuccessCheck from "../../../components/ui/SuccessCheck";
 
 const STAGES = [DepartureStage, PurchaseStage, ArrivalStage];
 const FORM_ID = "edit-form";
@@ -167,7 +168,12 @@ function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetc
                 </button>
                 {status === "needsReason" && <p role="alert" className={ERROR}>{t("wizard.edit.reasonRequired")}</p>}
                 {status === "nothing" && <p role="status" className={HINT}>{t("wizard.edit.nothing")}</p>}
-                {status === "saved" && <p role="status" className={HINT}>{t("wizard.edit.saved")}</p>}
+                {status === "saved" && (
+                  <p role="status" className={`${HINT} flex items-center gap-2`}>
+                    <SuccessCheck size="sm" />
+                    {t("wizard.edit.saved")}
+                  </p>
+                )}
                 {edit.error && <p role="alert" className={ERROR}>{errorText(locale, edit.error)}</p>}
                 {status === "conflict" && (
                   <div className="flex flex-col gap-2">

@@ -134,6 +134,7 @@ export function useBatchWizard(
         done.push(key);
         setUploaded([...done]);
       }
+      draft.discardPhotos();
       setStep(3);
       onSaved(batchId);
     } catch (err) {
@@ -153,6 +154,7 @@ export function useBatchWizard(
   const photos = (key: PhotoKey) => ({
     key: `${key}-${photoKey}`,
     initialCaptions: files[key].captions,
+    initialFiles: files[key].files,
     error: errors[key],
     onChange: (next: PhotoGroup) => {
       markDirty();

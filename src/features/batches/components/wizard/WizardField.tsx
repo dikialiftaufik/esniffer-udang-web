@@ -2,6 +2,8 @@
 
 import { errorText } from "../../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
+import DateTimePicker from "../../../../components/ui/DateTimePicker";
+import SelectField from "../../../../components/ui/SelectField";
 import type { WizardErrors } from "../../model/batch-wizard.ts";
 import { errorKey } from "../../model/wizard-view.ts";
 import type { FormValues } from "../../model/wizard-state.ts";
@@ -11,6 +13,7 @@ import { ERROR, HINT, INPUT, LABEL, WARNING } from "./styles.ts";
 export interface StagePhotos {
   key: number | string;
   initialCaptions: string[];
+  initialFiles?: File[];
   error?: string;
   onChange: (photos: PhotoGroup) => void;
 }
@@ -44,7 +47,7 @@ export default function WizardField({
   value: string;
   onChange?: (value: string) => void;
   type?: "text" | "email" | "number" | "datetime-local";
-  /** Ada berarti `<select>`. */
+  /** Ada berarti pilihan tunggal (`SelectField`). */
   options?: ReadonlyArray<readonly [string, string]>;
   optional?: boolean;
   readOnly?: boolean;
@@ -68,18 +71,29 @@ export default function WizardField({
   };
   return (
     <div className={`flex min-w-0 flex-col gap-2 ${wide ? "md:col-span-2" : ""}`}>
-      <label htmlFor={id} className={LABEL}>
+      <label id={`${id}-label`} htmlFor={id} className={LABEL}>
         {label}
         {!optional && !readOnly && <span aria-hidden="true" className="text-[var(--danger)]"> *</span>}
       </label>
-      {options ? (
-        <select {...shared} required={!optional} onChange={(e) => onChange?.(e.target.value)}>
-          {options.map(([option, text]) => (
-            <option key={option} value={option}>
-              {text}
-            </option>
-          ))}
-        </select>
+      {type === "datetime-local" ? (
+        <DateTimePicker
+          id={id}
+          value={value}
+          onChange={(next) => onChange?.(next)}
+          labelledBy={`${id}-label`}
+          describedBy={described || undefined}
+          invalid={Boolean(message)}
+        />
+      ) : options ? (
+        <SelectField
+          id={id}
+          value={value}
+          options={options}
+          onChange={(next) => onChange?.(next)}
+          labelledBy={`${id}-label`}
+          describedBy={described || undefined}
+          invalid={Boolean(message)}
+        />
       ) : (
         <input
           {...shared}

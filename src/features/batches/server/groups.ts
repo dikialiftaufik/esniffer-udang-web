@@ -17,6 +17,15 @@ function parseSampleShrimpCount(value: unknown, fieldName: string): number {
   return parseIntMinimum(value, fieldName, 1);
 }
 
+/** Kedua kelompok berasal dari udang yang dibeli, jadi totalnya tidak boleh melebihinya. */
+export function assertGroupsFitPurchase(shrimpCount: number, groupCounts: readonly number[]): void {
+  const total = groupCounts.reduce((sum, n) => sum + n, 0);
+  if (total > shrimpCount)
+    throw validationError(
+      `Total udang kedua kelompok (${total}) melebihi jumlah udang yang dibeli (${shrimpCount})`,
+    );
+}
+
 export function parseGrouping(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw validationError(

@@ -259,7 +259,7 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
         );
       }
       // Dulu ditolak (minimal 10): kini sah, peringatan pun tidak muncul.
-      for (const value of ["1", "5", "10"]) {
+      for (const value of ["2", "5", "10"]) {
         assert.strictEqual(
           validateStepB({ ...stepBOk, shrimpCount: value }).shrimpCount,
           undefined,
@@ -515,6 +515,7 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
       );
       const outOfGuide = validateStepC({
         ...stepBOk,
+        shrimpCount: "20",
         sampleShrimpCountRoomTemp: "2",
         sampleShrimpCountCold: "15",
       });
@@ -543,6 +544,26 @@ describe("lib/batch-wizard: validator per langkah wizard batch (butir 12)", () =
       );
       // Jalur form edit halaman detail (satu nilai untuk kedua grup) tetap berlaku.
       assert.deepStrictEqual(validateStepC({ ...stepBOk, ...groupOk }), {});
+    });
+  });
+
+  describe("batas lintas langkah", () => {
+    it("total kedua kelompok tidak melebihi udang yang dibeli", () => {
+      const errs = validateStepC({ ...stepBOk, shrimpCount: "2", sampleShrimpCountRoomTemp: "4", sampleShrimpCountCold: "4" });
+      assert.match(errs.sampleShrimpCountRoomTemp ?? "", /melebihi/);
+      assert.match(errs.sampleShrimpCountCold ?? "", /melebihi/);
+      assert.deepStrictEqual(
+        validateStepC({ ...stepBOk, shrimpCount: "8", sampleShrimpCountRoomTemp: "4", sampleShrimpCountCold: "4" }),
+        {},
+      );
+    });
+
+    it("pembelian minimal 2 ekor, panjang > 0, dua desimal, tidak di masa depan", () => {
+      assert.match(validateStepB({ ...stepBOk, shrimpCount: "1" }).shrimpCount ?? "", /Minimal 2 ekor/);
+      assert.strictEqual(validateStepB({ ...stepBOk, shrimpLengthCm: "0" }).shrimpLengthCm, "Harus lebih dari 0.");
+      assert.match(validateStepB({ ...stepBOk, initialTempC: "1.234" }).initialTempC ?? "", /2 angka desimal/);
+      assert.match(validateStepB({ ...stepBOk, totalWeightG: "1.234" }).totalWeightG ?? "", /2 angka desimal/);
+      assert.match(validateStepB({ ...stepBOk, procuredAt: "2999-01-01T07:00" }).procuredAt ?? "", /masa depan/);
     });
   });
 

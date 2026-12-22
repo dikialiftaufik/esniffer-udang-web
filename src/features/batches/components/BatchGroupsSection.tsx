@@ -553,7 +553,7 @@ export default function BatchGroupsSection({
                                         [s.sessionId]: e.target.checked,
                                       })
                                     }
-                                    className="accent-emerald-500"
+                                    className="ui-checkbox"
                                   />
                                   {t("detail.stage.cleaning")}
                                   <button

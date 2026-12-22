@@ -32,9 +32,9 @@ import {
 import { seedCalibration } from "../../helpers/calibration.ts";
 
 const runId = randomUUID().slice(0, 8);
-const DAY = "2099-07-07";
-const START = new Date("2099-07-07T06:00:00.000Z");
-const END = new Date("2099-07-07T06:15:00.000Z");
+const DAY = "2020-07-07";
+const START = new Date("2020-07-07T06:00:00.000Z");
+const END = new Date("2020-07-07T06:15:00.000Z");
 const BASELINE_ROWS = 120;
 const SAMPLE_ROWS = 60;
 
@@ -126,7 +126,7 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
       data: {
         deviceId,
         chamberId,
-        activeFrom: new Date("2099-01-01T00:00:00.000Z"),
+        activeFrom: new Date("2020-01-01T00:00:00.000Z"),
       },
     });
     assignmentId = assignment.id;
@@ -161,7 +161,7 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
         initialCondition: "dead",
         initialTempC: 2.5,
         // Lintas hari: satu-satunya cara >3 jam tanpa keluar jendela 05:00–12:00.
-        arrivedAtUtc: "2099-07-08T01:00:00.000Z", // 08:00 WIB besok
+        arrivedAtUtc: "2020-07-08T01:00:00.000Z", // 08:00 WIB besok
         coolerTempDepartureC: 1.0,
         coolerTempMarketC: 1.2,
         coolerTempLabC: 3.8,

@@ -24,6 +24,7 @@ function setup(options: { failUploads?: number; query?: string } = {}) {
   let failures = options.failUploads ?? 0;
   const requests: Array<{ url: string; body: unknown }> = [];
   const replaced: string[] = [];
+  let discarded = 0;
   const apiFetch = async (url: string, init?: RequestInit) => {
     requests.push({ url, body: init?.body });
     if (url.endsWith("/photos") && failures-- > 0)
@@ -45,7 +46,7 @@ function setup(options: { failUploads?: number; query?: string } = {}) {
     "./useBatchDraft.ts": {
       useBatchDraft: (given: typeof draftOptions) => {
         draftOptions = given;
-        return { drafts: [], draftState: "idle", markDirty() {}, activeDraft: null };
+        return { drafts: [], draftState: "idle", markDirty() {}, discardPhotos: () => void (discarded += 1), activeDraft: null };
       },
     },
   }, { requestAnimationFrame: () => 0 });
@@ -101,7 +102,7 @@ function setup(options: { failUploads?: number; query?: string } = {}) {
     run(props());
     ui.render();
   };
-  return { ui, requests, replaced, props, stageName, submit, act, draft: () => draftOptions };
+  return { ui, requests, replaced, discarded: () => discarded, props, stageName, submit, act, draft: () => draftOptions };
 }
 
 function fillRows(h: ReturnType<typeof setup>, count: number) {
@@ -120,7 +121,7 @@ async function fillAll(h: ReturnType<typeof setup>, photo?: Group) {
   fillRows(h, 2);
   h.act((p) => p.setRow(1, { visual: "melanosis" }));
   await h.submit();
-  h.act((p) => p.change({ arrivedAt: `${day}T07:55`, coolerLab: "3" }));
+  h.act((p) => p.change({ arrivedAt: `${day}T07:55`, coolerLab: "3", sampleShrimpCountRoomTemp: "1", sampleShrimpCountCold: "1" }));
 }
 
 const photo = (): Group => ({
@@ -199,7 +200,7 @@ test("simpan mengirim field baru, satu baris per udang, dan caption sebanyak fot
     { no: 1, tempC: 1, lengthCm: 11, visualCheck: "normal" },
     { no: 2, tempC: 2, lengthCm: 12, visualCheck: "melanosis" },
   ]);
-  assert.equal(post.grouping.sampleShrimpCountCold, 4);
+  assert.equal(post.grouping.sampleShrimpCountCold, 1);
   const upload = h.requests.find((r) => r.url.endsWith("/photos"))!;
   assert.deepEqual(JSON.parse(String((upload.body as FormData).get("captions"))), ["dipakai"]);
   assert.deepEqual(h.replaced, ["/batches/new?batch=BT-1"]);
@@ -211,7 +212,10 @@ test("unggah gagal lalu dicoba lagi tidak membuat batch kedua", async () => {
   await h.submit();
   assert.match(textOf(h.ui.current), /unggah gagal/);
   assert.deepEqual(h.replaced, []);
+  // Unggah belum selesai: salinan foto di draf tidak boleh dibuang dulu.
+  assert.equal(h.discarded(), 0);
   await h.submit();
+  assert.equal(h.discarded(), 1);
   assert.equal(h.requests.filter((r) => r.url === "/api/v1/batches").length, 1);
   assert.equal(h.requests.filter((r) => r.url.endsWith("/photos")).length, 2);
   assert.deepEqual(h.replaced, ["/batches/new?batch=BT-1"]);

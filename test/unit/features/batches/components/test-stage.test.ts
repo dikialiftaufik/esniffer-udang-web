@@ -85,12 +85,13 @@ test("kotak ruang deteksi tanpa tombol simpan; ganti saat kalibrasi minta konfir
   const component = harness.load<{ default: (p: unknown) => Element }>(`${DIR}/ChamberStep.tsx`, {
     ...common,
     "../../../../client/i18n/chamber-name.ts": { chamberDisplayName: (n: string) => n },
+    "../../../../components/ui/SelectField": stubComponent("SelectField"),
   }).default;
   const chosen: string[] = [];
   const ui = harness.mount(() => component({ chambers: [], value: "a", device: "esp32-001", needsConfirm: true, onChoose: (id: string) => chosen.push(id) }));
   assert.equal(elements(ui.current).filter((e) => e.type === "button").length, 0);
-  const select = elements(ui.current).find((e) => e.type === "select")!;
-  (select.props.onChange as (e: unknown) => void)({ target: { value: "b" } });
+  const select = findByType(ui.current, "SelectField")!;
+  (select.props.onChange as (value: string) => void)("b");
   ui.render();
   assert.deepEqual(chosen, []);
   const confirm = elements(ui.current).find((e) => e.type === "button" && textOf(e) === "Ganti & ulangi")!;

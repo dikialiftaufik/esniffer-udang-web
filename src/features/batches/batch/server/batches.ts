@@ -1,7 +1,7 @@
 import { parseBuyerFields, type BuyerFields } from "../../server/buyer-fields.ts";
 import { parseBatchFields, serializeBatch } from "../../server/dataset.ts";
 import { derivedFromRows, parseShrimpRows, toShrimpCreate } from "../../server/shrimp-measurements.ts";
-import { createBatchGroups, parseBatchGrouping } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, createBatchGroups, parseBatchGrouping } from "../../server/groups.ts";
 import { conflict, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseIntMinimum, parseLimit } from "../../../../server/http/validation.ts";
@@ -63,6 +63,7 @@ export async function createBatch({ request, auth }: ServiceEnv<Record<string, n
       : parseBatchGrouping(
           derived ? { ...body.grouping, visualCheck: derived.visualCheck } : body.grouping,
         );
+  if (grouping) assertGroupsFitPurchase(fields.shrimpCount, [grouping.roomTempCount, grouping.coldCount]);
   // Foto selalu mulai kosong dan diisi lewat upload (tabel batch_photos).
 
   // Auto batch_id server-side; retry naik bila balapan request bersamaan.

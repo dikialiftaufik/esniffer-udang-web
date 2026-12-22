@@ -10,9 +10,11 @@ import {
   COOLER_TEMP_TARGET_MAX_C,
   COOLER_TEMP_TARGET_MIN_C,
   DECIMAL_5_2_MAX_ABS,
+  MIN_BATCH_SHRIMP,
   SHRIMP_COUNT_GUIDE_MAX,
   SHRIMP_COUNT_GUIDE_MIN,
   isColdChainCompliant,
+  isFutureTime,
   isProcurementWindow,
   transportDurationMs,
 } from "../../../shared/dataset/dataset.ts";
@@ -23,6 +25,11 @@ export type WizardErrors = Record<string, string>;
 /** Pesan tunggal untuk ketiga titik waktu yang wajib di jendela pengadaan. */
 const WINDOW_MESSAGE =
   "Harus di antara 05:00–12:00 WIB (Anda mengisi jam di luar jendela).";
+
+const FUTURE_MESSAGE = "Tidak boleh di masa depan.";
+const DECIMALS_MESSAGE = "Maksimal 2 angka desimal.";
+
+const hasExtraDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) > 1e-7;
 
 /** Nilai `sourceType` yang diakui kontrak API (lowercase). */
 export const SOURCE_TYPE_VALUES = ["market", "supermarket", "farm"] as const;
@@ -265,7 +272,15 @@ function validateFreeDecimal(
     target[key] = "Harus berupa angka.";
   } else if (Math.abs(parsed) > DECIMAL_5_2_MAX_ABS) {
     target[key] = `Maksimal ${DECIMAL_5_2_MAX_ABS} (kapasitas kolom).`;
+  } else if (hasExtraDecimals(parsed)) {
+    target[key] = DECIMALS_MESSAGE;
   }
+}
+
+/** Panjang udang: angka biasa yang juga harus lebih dari 0. */
+function validateLength(value: string, key: string, target: WizardErrors): void {
+  validateFreeDecimal(value, key, target);
+  if (!target[key] && Number(value) <= 0) target[key] = "Harus lebih dari 0.";
 }
 
 /** Jumlah udang bebas batas domain: bilangan bulat ≥ 1, tanpa batas maksimum. */
@@ -298,6 +313,8 @@ export function validateStepA(input: StepAInput): WizardErrors {
     e.departedAt = dep.error;
   } else if (dep.date && !isProcurementWindow(dep.date)) {
     e.departedAt = WINDOW_MESSAGE;
+  } else if (dep.date && isFutureTime(dep.date)) {
+    e.departedAt = FUTURE_MESSAGE;
   }
 
   validateFreeDecimal(input.coolerDeparture, "coolerDeparture", e);
@@ -350,6 +367,8 @@ export function validateStepB(input: StepBInput): WizardErrors {
     e.procuredAt = proc.error;
   } else if (proc.date && !isProcurementWindow(proc.date)) {
     e.procuredAt = WINDOW_MESSAGE;
+  } else if (proc.date && isFutureTime(proc.date)) {
+    e.procuredAt = FUTURE_MESSAGE;
   } else if (
     proc.date &&
     dep.date &&
@@ -374,6 +393,8 @@ export function validateStepB(input: StepBInput): WizardErrors {
   const measuredPerShrimp = temperatures !== undefined && lengths !== undefined;
 
   validateFreeCount(input.shrimpCount, "shrimpCount", e);
+  if (!e.shrimpCount && Number(input.shrimpCount) < MIN_BATCH_SHRIMP)
+    e.shrimpCount = "Minimal 2 ekor: satu untuk suhu ruang, satu untuk suhu dingin.";
   // Satu-satunya batas atas adalah batas TEKNIS render baris per ekor pada
   // wizard; API/DB sendiri menerima jumlah berapa pun (bilangan bulat ≥ 1).
   if (
@@ -389,13 +410,13 @@ export function validateStepB(input: StepBInput): WizardErrors {
     for (let i = 0; i < rows; i += 1) {
       const key = i + 1;
       validateFreeDecimal(temperatures[i] ?? "", `shrimpTemp-${key}`, e);
-      validateFreeDecimal(lengths[i] ?? "", `shrimpLength-${key}`, e);
+      validateLength(lengths[i] ?? "", `shrimpLength-${key}`, e);
       const visual = input.shrimpVisuals?.[i] || input.visualCheck;
       if (input.shrimpVisuals && !(VISUAL_CHECK_VALUES as readonly string[]).includes(visual ?? ""))
         e[`shrimpVisual-${key}`] = "Wajib dipilih.";
     }
   } else {
-    validateFreeDecimal(input.shrimpLengthCm ?? "", "shrimpLengthCm", e);
+    validateLength(input.shrimpLengthCm ?? "", "shrimpLengthCm", e);
     validateFreeDecimal(input.initialTempC ?? "", "initialTempC", e);
   }
 
@@ -404,6 +425,8 @@ export function validateStepB(input: StepBInput): WizardErrors {
     e.totalWeightG = "Wajib diisi.";
   } else if (!(w > 0) || w > 2000) {
     e.totalWeightG = "Harus lebih dari 0 sampai 2000 gram.";
+  } else if (hasExtraDecimals(w)) {
+    e.totalWeightG = DECIMALS_MESSAGE;
   }
 
   validateFreeDecimal(input.coolerMarket, "coolerMarket", e);
@@ -427,6 +450,8 @@ export interface StepCInput extends Omit<
   departedAt?: string;
   procuredAt: string;
   arrivedAt: string;
+  /** Jumlah udang dibeli; batas total kedua kelompok. */
+  shrimpCount?: string;
   coolerLab: string;
   deviationAck: boolean;
   visualCheck?: string;
@@ -458,6 +483,16 @@ export function validateStepC(input: StepCInput): WizardErrors {
       "sampleShrimpCountCold",
       input.sampleShrimpCountCold,
     );
+    const bought = parseFormNumber(input.shrimpCount ?? "");
+    const room = "sampleShrimpCountRoomTemp";
+    const cold = "sampleShrimpCountCold";
+    if (
+      bought !== null &&
+      !e[room] &&
+      !e[cold] &&
+      Number(input[room]) + Number(input[cold]) > bought
+    )
+      e[room] = e[cold] = "Total kedua kelompok melebihi jumlah udang yang dibeli.";
   }
 
   const proc = parseWibInput(input.procuredAt);
@@ -467,6 +502,8 @@ export function validateStepC(input: StepCInput): WizardErrors {
     e.arrivedAt = arr.error;
   } else if (arr.date && !isProcurementWindow(arr.date)) {
     e.arrivedAt = WINDOW_MESSAGE;
+  } else if (arr.date && isFutureTime(arr.date)) {
+    e.arrivedAt = FUTURE_MESSAGE;
   } else if (arr.date && proc.date) {
     if (transportDurationMs(proc.date, arr.date) <= 0) {
       e.arrivedAt = "Tanggal dan jam tiba harus setelah tanggal dan jam beli.";

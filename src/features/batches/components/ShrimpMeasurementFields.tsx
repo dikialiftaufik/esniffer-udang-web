@@ -2,6 +2,7 @@
 
 import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
+import SelectField from "../../../components/ui/SelectField";
 import { formatMean, meanFormNumber, VISUAL_CHECK_VALUES, type WizardErrors } from "../model/batch-wizard.ts";
 import { errorKey } from "../model/wizard-view.ts";
 import { ERROR, GRID, HINT, INPUT, LABEL, NOTE } from "./wizard/styles.ts";
@@ -47,6 +48,7 @@ export default function ShrimpMeasurementFields({
           lang="en"
           inputMode="decimal"
           required
+          placeholder={t("wizard.measure.example", { value: kind === "temp" ? "27.5" : "12.5" })}
           aria-label={t(kind === "temp" ? "wizard.row.temp" : "wizard.row.length", { n: index + 1 })}
           aria-invalid={Boolean(errors[key])}
           aria-describedby={errors[key] ? `${key}-error` : undefined}
@@ -100,21 +102,14 @@ export default function ShrimpMeasurementFields({
                   <td className="p-2">{number("temp", i)}</td>
                   <td className="p-2">{number("length", i)}</td>
                   <td className="p-2">
-                    <select
+                    <SelectField
                       id={`shrimpVisual-${i + 1}`}
-                      aria-label={t("wizard.row.visual", { n: i + 1 })}
-                      aria-invalid={Boolean(errors[`shrimpVisual-${i + 1}`])}
+                      ariaLabel={t("wizard.row.visual", { n: i + 1 })}
+                      invalid={Boolean(errors[`shrimpVisual-${i + 1}`])}
                       value={visuals[i] || fallbackVisual}
-                      onChange={(e) => onChangeRow(i, { visual: e.target.value })}
-                      className={INPUT}
-                    >
-                      {!(visuals[i] || fallbackVisual) && <option value="" disabled>—</option>}
-                      {VISUAL_CHECK_VALUES.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`wizard.visual.${value}`)}
-                        </option>
-                      ))}
-                    </select>
+                      options={VISUAL_CHECK_VALUES.map((value) => [value, t(`wizard.visual.${value}`)] as const)}
+                      onChange={(visual) => onChangeRow(i, { visual })}
+                    />
                   </td>
                 </tr>
               ))}

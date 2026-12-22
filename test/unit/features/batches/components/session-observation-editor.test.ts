@@ -27,6 +27,7 @@ async function setup() {
       "../../../../client/i18n/I18nProvider": i18nStub,
       "../../../../components/ui/controls": { BUTTON: "n", BUTTON_PRIMARY: "b" },
       "../../model/batch-wizard.ts": wizard,
+      "../../../../components/ui/SuccessCheck": { __esModule: true, default: () => null },
       "./styles.ts": styles,
     },
   );

@@ -10,8 +10,8 @@ import {
   checkRange,
   dayKey,
   dayRangeText,
+  hourLabel,
   isoDay,
-  monthGrid,
   parseIsoDay,
   presetRange,
   PRESETS,
@@ -22,8 +22,17 @@ import {
   type CalendarDay,
   type PresetKey,
 } from "../../client/date-range";
-import { BUTTON, BUTTON_ICON, BUTTON_PRIMARY, CONTROL_ICON } from "./controls";
-import TimeSelectRow from "./TimeSelectRow";
+import {
+  calendarMonth,
+  PICKER_SHEET,
+  pickerTabs,
+  sheetBackdrop,
+  sheetHeader,
+  shiftedMonth,
+  type PickerTab,
+} from "./calendarMonth";
+import { BUTTON, BUTTON_PRIMARY, CONTROL_ICON } from "./controls";
+import TimeColumns from "./TimeColumns";
 import DayRangeFields, { type RangeField } from "./DayRangeFields";
 
 interface TimeRangeProps {
@@ -72,14 +81,6 @@ function draftOf(fromMs: number, toMs: number, preset: PresetKey | null = null):
   };
 }
 
-const NAV_BUTTON = BUTTON_ICON;
-
-/**
- * Pemilih rentang tanggal + jam (WIB) mode riwayat: preset di kiri, kalender
- * bulan untuk memilih tanggal awal lalu akhir, dan jam awal/akhir di bawahnya
- * (24 jam dalam bahasa Indonesia, AM/PM dalam bahasa Inggris). Rentang baru
- * diterapkan lewat "Terapkan".
- */
 /** Draf dari nilai yang sedang tampil, beserta bulan yang dibuka di kalender. */
 function initialDraft(props: DateRangePickerProps): { draft: Draft; view: CalendarDay } {
   if (!props.dateOnly) {
@@ -93,6 +94,13 @@ function initialDraft(props: DateRangePickerProps): { draft: Draft; view: Calend
   };
 }
 
+/**
+ * Pemilih rentang tanggal + jam (WIB) mode riwayat: preset di kiri, kalender
+ * bulan untuk memilih tanggal awal lalu akhir, dan di kanannya kolom jam/menit
+ * untuk waktu awal atau akhir (24 jam dalam bahasa Indonesia, AM/PM dalam
+ * bahasa Inggris). Di bawah 768 px ketiganya bertumpuk. Rentang baru
+ * diterapkan lewat "Simpan".
+ */
 export default function DateRangePicker(props: DateRangePickerProps) {
   const { nowMs } = props;
   const { t, locale } = useI18n();
@@ -111,12 +119,35 @@ export default function DateRangePicker(props: DateRangePickerProps) {
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
   // Mode tanggal: kolom (mulai/selesai) yang diisi klik kalender berikutnya.
   const [field, setField] = useState<RangeField>("start");
+  // Mode jam: waktu (mulai/selesai) yang sedang diatur di kolom jam/menit.
+  const [edge, setEdge] = useState<RangeField>("start");
+  // Ponsel: kalender dan jam bergantian.
+  const [tab, setTab] = useState<PickerTab>("date");
 
   // Dialog: fokus pindah ke preset terpilih (atau tombol pertama) saat dibuka.
   useEffect(() => {
     if (isOpen)
       panelRef.current?.querySelector<HTMLElement>("li [aria-pressed='true'],button")?.focus();
   }, [isOpen, panelRef]);
+
+  // Panel lebar digeser ke kiri bila dari posisi pemicu akan melewati tepi layar.
+  useEffect(() => {
+    const element = panelRef.current;
+    // Lembar bawah di ponsel sudah selebar layar.
+    if (!isOpen || !element || window.innerWidth < 768) return;
+    element.style.marginLeft = "";
+    const over = element.getBoundingClientRect().right - (document.documentElement.clientWidth - 16);
+    if (over > 0) element.style.marginLeft = `${-over}px`;
+  }, [isOpen, panelRef]);
+
+  // Jam dan menit terpilih diletakkan di tengah kolomnya.
+  useEffect(() => {
+    if (!isOpen) return;
+    panelRef.current?.querySelectorAll<HTMLElement>("[data-time-column]").forEach((column) => {
+      const chosen = column.querySelector<HTMLElement>("[aria-checked='true']");
+      if (chosen) column.scrollTop = chosen.offsetTop - (column.clientHeight - chosen.offsetHeight) / 2;
+    });
+  }, [isOpen, edge, tab, draft.preset, panelRef]);
 
   // Saat dibuka, draf mulai dari rentang yang sedang tampil.
   const openOrClose = () => {
@@ -126,35 +157,14 @@ export default function DateRangePicker(props: DateRangePickerProps) {
       setView({ year: initial.view.year, month: initial.view.month });
       setErrorKey(null);
       setField("start");
+      setEdge("start");
+      setTab("date");
     }
     toggle();
   };
 
   const today = wibParts(nowMs);
   const todayKey = dayKey(today);
-  const monthName = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(Date.UTC(view.year, view.month, 1));
-  const weekdayNames = Array.from({ length: 7 }, (_, i) =>
-    new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", { weekday: "short", timeZone: "UTC" })
-      // 4 Jan 1970 adalah Minggu.
-      .format(Date.UTC(1970, 0, 4 + ((i + weekStartsOn) % 7))),
-  );
-  const fullDate = new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-US", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  const canGoForward = view.year * 12 + view.month < today.year * 12 + today.month;
-
-  const shiftMonth = (delta: number) => {
-    const m = view.month + delta;
-    setView({ year: view.year + Math.floor(m / 12), month: ((m % 12) + 12) % 12 });
-  };
 
   const pickDay = (day: CalendarDay) => {
     setErrorKey(null);
@@ -234,6 +244,7 @@ export default function DateRangePicker(props: DateRangePickerProps) {
         {!props.dateOnly && <span className="text-[var(--mu)]">WIB</span>}
       </button>
 
+      {isOpen && sheetBackdrop(() => close(true))}
       {isOpen && (
         <div
           ref={panelRef}
@@ -241,21 +252,19 @@ export default function DateRangePicker(props: DateRangePickerProps) {
           aria-labelledby={titleId}
           // Mode tanggal dipakai di kiri halaman: mulai md panel dirata-kanankan
           // ke pemicu supaya tidak melewati tepi layar.
-          className={`${panel} ${props.dateOnly ? "md:left-auto md:right-0" : ""} left-0 top-12 flex w-[600px] flex-col overflow-hidden max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:top-auto max-sm:max-h-[calc(100dvh-16px)] max-sm:w-auto max-sm:overflow-y-auto`}
+          className={`${panel} ${props.dateOnly ? "md:left-auto md:right-0" : ""} left-0 top-12 flex w-auto flex-col overflow-hidden ${PICKER_SHEET}`}
         >
-          <h3 id={titleId} className="sr-only">
-            {t(props.dateOnly ? "picker.dateLabel" : "picker.label")}
-          </h3>
+          {sheetHeader(titleId, t(props.dateOnly ? "picker.dateLabel" : "picker.label"), t("viewer.close"), () => close(true))}
           {/* Ponsel: preset menjadi deretan chip yang digeser ke samping di atas kalender. */}
-          <div className="flex min-h-0 max-sm:flex-col">
-            <ul className="m-0 flex w-48 shrink-0 list-none flex-col gap-0.5 border-r border-[var(--bd)] p-2 max-sm:w-auto max-sm:flex-row max-sm:gap-2 max-sm:overflow-x-auto max-sm:border-b max-sm:border-r-0">
+          <div className="flex min-h-0 max-md:flex-col">
+            <ul className="m-0 flex w-40 shrink-0 list-none flex-col gap-0.5 border-r border-[var(--bd)] p-2 max-md:w-auto max-md:flex-row max-md:gap-2 max-md:overflow-x-auto max-md:border-b max-md:border-r-0">
               {PRESETS.map((preset) => (
-                <li key={preset.key} className="max-sm:shrink-0">
+                <li key={preset.key} className="max-md:shrink-0">
                   <button
                     type="button"
                     aria-pressed={draft.preset === preset.key}
                     onClick={() => pickPreset(preset.key)}
-                    className="flex h-10 w-full cursor-pointer items-center whitespace-nowrap rounded-lg px-3 text-left text-sm font-medium text-[var(--tx)] hover:bg-[var(--hov)] max-sm:border max-sm:border-[var(--bd)] aria-pressed:bg-[var(--navon)] aria-pressed:font-semibold aria-pressed:text-[var(--navontx)]"
+                    className="flex h-10 w-full cursor-pointer items-center whitespace-nowrap rounded-lg px-3 text-left text-sm font-medium text-[var(--tx)] hover:bg-[var(--hov)] max-md:border max-md:border-[var(--bd)] aria-pressed:bg-[var(--navon)] aria-pressed:font-semibold aria-pressed:text-[var(--navontx)]"
                   >
                     {t(preset.labelKey)}
                   </button>
@@ -263,72 +272,70 @@ export default function DateRangePicker(props: DateRangePickerProps) {
               ))}
             </ul>
 
-            <div className="flex flex-1 flex-col gap-2 p-3">
+            <div className="flex flex-col gap-2 p-3 md:w-80">
+              {!props.dateOnly && pickerTabs(tab, { date: t("picker.date"), time: t("picker.time") }, setTab)}
+              <div className={`flex flex-col gap-2 ${props.dateOnly || tab === "date" ? "" : "max-md:hidden"}`}>
               {props.dateOnly && (
                 <DayRangeFields start={draft.start} end={draft.end} active={field} onSelect={setField} />
               )}
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => shiftMonth(-1)}
-                  aria-label={t("picker.previousMonth")}
-                  className={NAV_BUTTON}
-                >
-                  <Icon name="chevronLeft" size={CONTROL_ICON} />
-                </button>
-                <span aria-live="polite" className="text-base font-bold capitalize text-[var(--tx)]">
-                  {monthName}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => shiftMonth(1)}
-                  disabled={!canGoForward}
-                  aria-label={t("picker.nextMonth")}
-                  className={NAV_BUTTON}
-                >
-                  <Icon name="chevronRight" size={CONTROL_ICON} />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-7 gap-y-1 text-center">
-                {weekdayNames.map((name) => (
-                  <span key={name} aria-hidden="true" className="py-1 text-xs font-semibold text-[var(--mu)]">
-                    {name}
-                  </span>
-                ))}
-                {monthGrid(view.year, view.month, weekStartsOn).map((cell) => {
-                  const key = dayKey(cell);
-                  const future = key > todayKey;
-                  const isEdge = sameDay(cell, draft.start) || sameDay(cell, draft.end);
-                  const inRange =
-                    startKey !== null && endKey !== null && key > startKey && key < endKey;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      disabled={future}
-                      aria-pressed={isEdge || inRange}
-                      aria-current={key === todayKey ? "date" : undefined}
-                      aria-label={fullDate.format(Date.UTC(cell.year, cell.month, cell.day))}
-                      onClick={() => pickDay(cell)}
-                      className={`h-10 cursor-pointer text-sm font-medium disabled:cursor-not-allowed disabled:opacity-35 ${
-                        isEdge
-                          ? "rounded-lg bg-[var(--navontx)] font-bold text-[var(--nav)]"
-                          : inRange
-                            ? "bg-[var(--navon)] text-[var(--navontx)]"
-                            : `rounded-lg hover:bg-[var(--hov)] ${cell.inMonth ? "text-[var(--tx)]" : "text-[var(--mu)]"}`
-                      } ${key === todayKey && !isEdge ? "underline decoration-2 underline-offset-4" : ""}`}
-                    >
-                      {cell.day}
-                    </button>
-                  );
-                })}
+              {calendarMonth({
+                view,
+                locale,
+                todayKey,
+                previousLabel: t("picker.previousMonth"),
+                nextLabel: t("picker.nextMonth"),
+                onShift: (delta) => setView(shiftedMonth(view, delta)),
+                onPick: pickDay,
+                isSelected: (cell) => sameDay(cell, draft.start) || sameDay(cell, draft.end),
+                inRange: (cell) =>
+                  startKey !== null && endKey !== null && dayKey(cell) > startKey && dayKey(cell) < endKey,
+              })}
               </div>
             </div>
+
+            {!props.dateOnly && (
+              <div className={`flex flex-col gap-2 border-[var(--bd)] p-3 max-md:pt-0 md:w-56 md:border-l ${tab === "time" ? "" : "max-md:hidden"}`}>
+                <div role="group" aria-label={t("picker.time")} className="grid grid-cols-2 gap-2">
+                  {(["start", "end"] as const).map((side) => (
+                    <button
+                      key={side}
+                      type="button"
+                      aria-pressed={edge === side}
+                      onClick={() => setEdge(side)}
+                      className="flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-[var(--bd)] bg-[var(--nav)] text-[var(--tx)] hover:bg-[var(--hov)] aria-pressed:border-[var(--navontx)] aria-pressed:bg-[var(--navon)] aria-pressed:text-[var(--navontx)]"
+                    >
+                      <span className="text-xs font-semibold leading-4">
+                        {t(side === "start" ? "picker.start" : "picker.end")}
+                      </span>
+                      <span className="v2-mono whitespace-nowrap text-sm font-bold leading-5">
+                        {side === "start"
+                          ? `${hourLabel(draft.startHour, locale)}:${String(draft.startMinute).padStart(2, "0")}`
+                          : `${hourLabel(draft.endHour, locale)}:${String(draft.endMinute).padStart(2, "0")}`}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex grow flex-col items-stretch md:items-center [&>div]:md:grow">
+                  <TimeColumns
+                    hour={edge === "start" ? draft.startHour : draft.endHour}
+                    minute={edge === "start" ? draft.startMinute : draft.endMinute}
+                    onChange={(hour, minute) =>
+                      setDraft((d) => ({
+                        ...d,
+                        ...(edge === "start"
+                          ? { startHour: hour, startMinute: minute }
+                          : { endHour: hour, endMinute: minute }),
+                        preset: null,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--bd)] px-4 py-3">
-            {props.dateOnly ? (
+            {props.dateOnly && (
               <button
                 type="button"
                 onClick={() => {
@@ -339,23 +346,8 @@ export default function DateRangePicker(props: DateRangePickerProps) {
               >
                 {t("picker.clear")}
               </button>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <TimeSelectRow
-                  label={t("picker.start")}
-                  hour={draft.startHour}
-                  minute={draft.startMinute}
-                  onChange={(h, m) => setDraft((d) => ({ ...d, startHour: h, startMinute: m, preset: null }))}
-                />
-                <TimeSelectRow
-                  label={t("picker.end")}
-                  hour={draft.endHour}
-                  minute={draft.endMinute}
-                  onChange={(h, m) => setDraft((d) => ({ ...d, endHour: h, endMinute: m, preset: null }))}
-                />
-              </div>
             )}
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center sm:self-end">
+            <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:items-center">
               <button
                 type="button"
                 onClick={() => close(true)}

@@ -1,5 +1,6 @@
 "use client";
 
+import PhotoThumb from "../../../components/ui/PhotoThumb";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { errorText } from "../../../client/i18n/error-text.ts";
 import type { useSessionModal } from "../hooks/useSessionModal.ts";
@@ -595,12 +596,7 @@ export default function SessionEditorModal({
                       const oversize = isPhotoOversize(size);
                       return (
                         <div key={src} className="relative space-y-1">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={src}
-                            alt={t("detail.photos.preview", { n: i + 1 })}
-                            className="w-full h-20 object-cover rounded-lg border border-white/10"
-                          />
+                          <PhotoThumb src={src} alt={t("detail.photos.preview", { n: i + 1 })} />
                           <p
                             className={`text-[10px] font-mono ${oversize ? "text-amber-300" : "text-white/40"}`}
                             role={oversize ? "status" : undefined}

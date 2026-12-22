@@ -11,7 +11,7 @@ import { conflict, notFound, validationError } from "../../../../server/http/err
 import { parseIntMinimum, parseOptionalString } from "../../../../server/http/validation.ts";
 import { parseBuyerFields } from "../../server/buyer-fields.ts";
 import { parseBatchFields, serializeBatch } from "../../server/dataset.ts";
-import { parseGroupingPatch } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, parseGroupingPatch } from "../../server/groups.ts";
 import { latestRevisionId, recordRevision } from "../../server/revisions.ts";
 import { assertSampleCountCoversSessions, derivedFromRows, parseShrimpRows, serializeShrimpRows, toShrimpCreate } from "../../server/shrimp-measurements.ts";
 
@@ -99,6 +99,13 @@ export async function applyBatchUpdate(
     if (grouping && !existing.sampleGroups.length)
       throw conflict("Batch belum memiliki grup; buat grup sebelum mengubah pengelompokan");
     const summary = derived ? toShrimpCreate(batchId, [{ no: 1, tempC: null, lengthCm: null, visualCheck: derived.visualCheck }])[0].visualCheck : grouping?.visualCheck;
+    // Hanya saat jumlah berubah, supaya data lama yang sudah melebihi tetap bisa dikoreksi.
+    const counts = existing.sampleGroups.map((g) => grouping?.[g.storageCondition] ?? g.sampleShrimpCount);
+    if (
+      fields.shrimpCount !== existing.shrimpCount ||
+      existing.sampleGroups.some((g, i) => counts[i] !== g.sampleShrimpCount)
+    )
+      assertGroupsFitPurchase(fields.shrimpCount, counts);
     for (const group of existing.sampleGroups) {
       const next = {
         visualCheck: summary ?? group.visualCheck,

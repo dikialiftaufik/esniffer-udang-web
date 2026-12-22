@@ -60,7 +60,7 @@ export default function PurchaseStage({ values, errors, change, setCount, setRow
                   value={value}
                   checked={values.initialCondition === value}
                   onChange={() => change({ initialCondition: value })}
-                  className="accent-[var(--navontx)]"
+                  className="ui-radio"
                 />
                 {t(`wizard.condition.${value}`)}
               </label>
@@ -90,6 +90,7 @@ export default function PurchaseStage({ values, errors, change, setCount, setRow
           title={t("wizard.photo.purchase")}
           hint={t("wizard.photo.format")}
           initialCaptions={photos.initialCaptions}
+          initialFiles={photos.initialFiles}
           error={photos.error}
           onChange={photos.onChange}
         />

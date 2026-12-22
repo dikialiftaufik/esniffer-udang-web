@@ -22,8 +22,13 @@ function mount(props: Record<string, unknown>) {
       },
       "../../client/date-range": dates,
       "./controls": { BUTTON: "", BUTTON_ICON: "", BUTTON_PRIMARY: "", CONTROL_ICON: 16, SELECT: "" },
+      "./calendarMonth": createReactHarness().load("src/components/ui/calendarMonth.tsx", {
+        "../../client/date-range": dates,
+        "../shell/dashboard/icons": { Icon: () => null },
+        "./controls": { BUTTON_ICON: "", CONTROL_ICON: 16 },
+      }),
       "./DayRangeFields": { __esModule: true, default: function DayRangeFields() { return null; } },
-      "./TimeSelectRow": { __esModule: true, default: function TimeSelectRow() { return null; } },
+      "./TimeColumns": { __esModule: true, default: function TimeColumns() { return null; } },
     },
   );
   const calls: unknown[][] = [];
@@ -46,8 +51,8 @@ function mount(props: Record<string, unknown>) {
   return { instance, all, button, day, click, calls };
 }
 
-const timeRows = (p: ReturnType<typeof mount>) =>
-  p.all().filter((e) => typeof e.type === "function" && e.type.name === "TimeSelectRow");
+const timeColumns = (p: ReturnType<typeof mount>) =>
+  p.all().filter((e) => typeof e.type === "function" && e.type.name === "TimeColumns");
 
 test("isoDay dan parseIsoDay saling membalik; tanggal mustahil ditolak", () => {
   assert.equal(dates.isoDay({ year: 2026, month: 10, day: 6 }), "2026-11-06");
@@ -58,7 +63,7 @@ test("isoDay dan parseIsoDay saling membalik; tanggal mustahil ditolak", () => {
 
 test("mode tanggal: tanpa pilihan jam; satu hari = from sama dengan to", () => {
   const p = mount({ dateOnly: true, from: null, to: null });
-  assert.equal(timeRows(p).length, 0);
+  assert.equal(timeColumns(p).length, 0);
   assert.match(textOf(p.instance.current), /picker\.startDate – picker\.endDate/);
   p.click(p.day("6 Desember 2026"));
   p.click(p.button("picker.apply"));
@@ -82,7 +87,7 @@ test("mode tanggal: teks tombol tanpa jam dan WIB; hapus filter memanggil onClea
 
 test("mode dashboard tetap punya dua pilihan jam dan WIB", () => {
   const p = mount({ fromMs: NOW - 86_400_000, toMs: NOW });
-  assert.equal(timeRows(p).length, 2);
+  assert.equal(timeColumns(p).length, 1);
   assert.match(textOf(p.instance.current), /WIB/);
 });
 
@@ -92,5 +97,14 @@ test("mode tanggal: preset N hari terakhir mencakup tepat N hari termasuk hari i
     p.click(p.button(preset));
     p.click(p.button("picker.apply"));
     assert.deepEqual(p.calls, [["apply", from, "2026-12-14"]], preset);
+  }
+});
+
+test("parseDateTimeInput dan dateTimeInputValue saling membalik; nilai rusak ditolak", () => {
+  const parts = { year: 2026, month: 11, day: 22, hour: 5, minute: 7 };
+  assert.equal(dates.dateTimeInputValue(parts), "2026-12-22T05:07");
+  assert.deepEqual(dates.parseDateTimeInput("2026-12-22T05:07"), parts);
+  for (const bad of ["", "2026-12-22", "2026-02-30T05:00", "2026-12-22T24:00"]) {
+    assert.equal(dates.parseDateTimeInput(bad), null);
   }
 });

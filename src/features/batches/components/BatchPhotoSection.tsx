@@ -1,5 +1,6 @@
 "use client";
 
+import PhotoThumb from "../../../components/ui/PhotoThumb";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import type { useBatchPhotos } from "../hooks/useBatchPhotos.ts";
 
@@ -71,15 +72,10 @@ export default function BatchPhotoSection({
         </h3>
         {isAdmin && !locked && <CaptionGuide />}
         {batch.photos.length > 0 && (
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
             {batch.photos.map((p, i) => (
               <div key={p.url} className="relative space-y-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/${p.url}`}
-                  alt={p.caption || t("detail.photos.alt", { n: i + 1 })}
-                  className="w-full h-20 object-cover rounded-lg border border-white/10"
-                />
+                <PhotoThumb src={`/${p.url}`} alt={p.caption || t("detail.photos.alt", { n: i + 1 })} />
                 {p.groupId ? (
                   <span
                     aria-label={t("detail.photos.group", { code: p.groupId.slice(-2) })}
@@ -170,18 +166,13 @@ export default function BatchPhotoSection({
                     : ""}
                   . {t("detail.photos.appended")}
                 </p>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                   {filePreviews.map((src, i) => {
                     const size = files[i]?.size ?? 0;
                     const oversize = isPhotoOversize(size);
                     return (
                       <div key={src} className="relative space-y-1">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={src}
-                          alt={t("detail.photos.preview", { n: i + 1 })}
-                          className="w-full h-20 object-cover rounded-lg border border-white/10"
-                        />
+                        <PhotoThumb src={src} alt={t("detail.photos.preview", { n: i + 1 })} />
                         {/* Ukuran selalu tampil: >5 MB memicu peringatan, bukan penolakan. */}
                         <p
                           className={`text-[10px] font-mono ${oversize ? "text-amber-300" : "text-white/40"}`}

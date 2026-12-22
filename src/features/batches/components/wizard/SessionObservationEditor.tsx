@@ -8,6 +8,7 @@ import type { ApiFetch } from "../../client/batch-draft.ts";
 import { observationRowCount, observationTempMean } from "../../model/batch-wizard.ts";
 import type { SessionItem } from "../../model/view-types.ts";
 import { BOX, ERROR, HINT, INPUT, LABEL, SUBTITLE, WARNING } from "./styles.ts";
+import SuccessCheck from "../../../../components/ui/SuccessCheck";
 
 export interface SavedSession {
   revisionId: string | null;
@@ -139,7 +140,8 @@ export default function SessionObservationEditor({
         </label>
       )}
       {message && (
-        <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? ERROR : HINT}>
+        <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? ERROR : `${HINT} flex items-center gap-2`}>
+          {message.tone === "ok" && <SuccessCheck size="sm" />}
           {errorText(locale, message.text)}
         </p>
       )}

@@ -7,12 +7,12 @@ import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
 import PageHeader from "../../../components/shell/dashboard/PageHeader";
-import { BUTTON, CONTROL_ICON } from "../../../components/ui/controls";
+import { CONTROL_ICON, LINK_BACK } from "../../../components/ui/controls";
 import { useAuth } from "../../auth/client/AuthProvider";
 import type { ApiFetch } from "../client/batch-draft.ts";
 import ArrivalStage from "../components/wizard/ArrivalStage";
 import DepartureStage from "../components/wizard/DepartureStage";
-import DraftPanel from "../components/wizard/DraftPanel";
+import DraftPanel, { DraftStatus } from "../components/wizard/DraftPanel";
 import PurchaseStage from "../components/wizard/PurchaseStage";
 import StageActions from "../components/wizard/StageActions";
 import StageLegend from "../components/wizard/StageLegend";
@@ -69,9 +69,17 @@ function BatchWizard({ apiFetch }: { apiFetch: ApiFetch }) {
     <div className="flex flex-col gap-3">
       <PageHeader
         title={t("wizard.title")}
-        subtitle={createdBatchId ? `${createdBatchId} · ${t("wizard.subtitle")}` : t("wizard.subtitle")}
-        action={
-          <Link href="/batches" className={BUTTON}>
+        subtitle={
+          createdBatchId ? (
+            `${createdBatchId} · ${t("wizard.subtitle")}`
+          ) : (
+            <>
+              {t("wizard.subtitle")} <DraftStatus draft={wizard.draft} />
+            </>
+          )
+        }
+        back={
+          <Link href="/batches" className={LINK_BACK}>
             <Icon name="arrowLeft" size={CONTROL_ICON} />
             {t("wizard.allGroups")}
           </Link>

@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { errorText } from "../../../client/i18n/error-text.ts";
 import BatchMetadataSection from "../components/BatchMetadataSection.tsx";
 
-import ConfirmDialog from "../../../components/ui/ConfirmDialog";
+import ConfirmModal from "../../../components/ui/ConfirmModal";
+import SuccessModal from "../../../components/ui/SuccessModal";
 import SuccessNotice from "../../../components/ui/SuccessNotice";
 import BatchGroupsSection from "../components/BatchGroupsSection.tsx";
 import BatchPhotoSection from "../components/BatchPhotoSection.tsx";
@@ -55,6 +57,7 @@ export default function BatchDetailPage() {
     sessions,
     ending,
   } = useBatchDetail();
+  const [confirmLock, setConfirmLock] = useState(false);
 
   if (isLoading || !user) {
     return (
@@ -182,7 +185,7 @@ export default function BatchDetailPage() {
           )}
           {isAdmin && !locked && (
             <button
-              onClick={() => void handleLock()}
+              onClick={() => setConfirmLock(true)}
               disabled={busy}
               className={btnPrimary}
             >
@@ -202,21 +205,34 @@ export default function BatchDetailPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={photos.confirmPhoto !== null}
-        title={t("detail.photoDelete.title")}
-        message={photos.confirmPhoto?.message ?? ""}
-        confirmLabel={t("detail.yesDelete")}
-        cancelLabel={t("detail.cancel")}
-        busyLabel={t("detail.processing")}
-        busy={busy}
-        onConfirm={() => {
-          if (photos.confirmPhoto) {
-            void photos.handleDeletePhoto(photos.confirmPhoto.photoUrl);
-          }
-        }}
-        onCancel={() => photos.setConfirmPhoto(null)}
-      />
+      {ending.done && <SuccessModal message={t("detail.end.done")} onClose={ending.dismissDone} />}
+
+      {confirmLock && (
+        <ConfirmModal
+          title={t("detail.lockConfirm.title")}
+          message={t("detail.lockConfirm.message", { id: batch.batchId })}
+          confirmLabel={t("detail.lock")}
+          confirmIcon="lock"
+          cancelLabel={t("detail.cancel")}
+          successMessage={t("detail.lockConfirm.done", { id: batch.batchId })}
+          error={error && errorText(locale, error)}
+          onConfirm={handleLock}
+          onCancel={() => setConfirmLock(false)}
+        />
+      )}
+
+      {photos.confirmPhoto && (
+        <ConfirmModal
+          title={t("confirm.title")}
+          message={photos.confirmPhoto.message}
+          confirmLabel={t("detail.yesDelete")}
+          cancelLabel={t("detail.cancel")}
+          successMessage={t("detail.photoDelete.done")}
+          error={error && errorText(locale, error)}
+          onConfirm={() => photos.handleDeletePhoto(photos.confirmPhoto!.photoUrl)}
+          onCancel={() => photos.setConfirmPhoto(null)}
+        />
+      )}
 
       {error && (
         <div
@@ -352,25 +368,18 @@ export default function BatchDetailPage() {
       )}
 
       {/* Dialog Konfirmasi Hapus Tahap Pengujian */}
-      <ConfirmDialog
-        open={sessions.confirmDeleteSession !== null}
-        title={t("detail.stageDelete.title", { tahap: sessions.confirmDeleteSession?.tahap ?? "", code: sessions.confirmDeleteSession?.timepointCode ?? "" })}
-        message={t("detail.stageDelete.message", { code: sessions.confirmDeleteSession?.timepointCode ?? "" })}
-        cancelLabel={t("detail.cancel")}
-        busyLabel={t("detail.processing")}
-        confirmLabel={
-          sessions.deletingSession ? t("detail.stageDelete.busy") : t("detail.stageDelete.confirm")
-        }
-        busy={sessions.deletingSession}
-        onConfirm={() => {
-          if (sessions.confirmDeleteSession) {
-            void sessions.handleDeleteSession(
-              sessions.confirmDeleteSession.sessionId,
-            );
-          }
-        }}
-        onCancel={() => sessions.setConfirmDeleteSession(null)}
-      />
+      {sessions.confirmDeleteSession && (
+        <ConfirmModal
+          title={t("detail.stageDelete.title", { tahap: sessions.confirmDeleteSession.tahap, code: sessions.confirmDeleteSession.timepointCode })}
+          message={t("detail.stageDelete.message", { code: sessions.confirmDeleteSession.timepointCode })}
+          confirmLabel={t("detail.stageDelete.confirm")}
+          cancelLabel={t("detail.cancel")}
+          successMessage={t("detail.stageDelete.done", { code: sessions.confirmDeleteSession.timepointCode })}
+          error={error && errorText(locale, error)}
+          onConfirm={() => sessions.handleDeleteSession(sessions.confirmDeleteSession!.sessionId)}
+          onCancel={() => sessions.setConfirmDeleteSession(null)}
+        />
+      )}
     </div>
   );
 }

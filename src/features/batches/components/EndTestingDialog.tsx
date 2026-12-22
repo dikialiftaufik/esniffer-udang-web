@@ -68,6 +68,7 @@ export default function EndTestingDialog({ groups, busy, error, onConfirm, onCan
             >
               <input
                 type="radio"
+                className="ui-radio"
                 name="end-testing-scope"
                 value={o.value}
                 checked={scope === o.value}

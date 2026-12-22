@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../../auth/client/AuthProvider";
+import SuccessCheck from "../../../components/ui/SuccessCheck";
 
 interface DeviceItem {
   id: string;
@@ -273,20 +274,15 @@ function CreateChamberDialog({
         onChamberCreated(createdChamber);
       }
 
-      // If a new device with credentials was created, show summary & Arduino code snippet!
-      if (deviceMode === "new" && newMqttDeviceId.trim()) {
+      // Layar berhasil selalu tampil; kredensial hanya bila perangkat baru dibuat.
         setCreatedSuccessData({
           chamberCode: cleanCode,
           chamberName: cleanName,
-          deviceId: newMqttDeviceId.trim(),
+          deviceId: deviceMode === "new" ? newMqttDeviceId.trim() : "",
           devicePassword: newDevicePassword.trim(),
           mqttProvisioned: provisionedInfo.mqttProvisioned,
           mqttMessage: provisionedInfo.mqttMessage,
         });
-      } else {
-        onClose();
-        router.push(`/chamber/${encodeURIComponent(cleanCode)}`);
-      }
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -317,21 +313,7 @@ function CreateChamberDialog({
           {/* Header */}
           <div className="flex justify-between items-center px-6 pt-5 pb-4 border-b border-white/10 shrink-0">
             <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2.5}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </span>
+              <SuccessCheck tone="bg-emerald-500/20 text-emerald-300" />
               <div>
                 <h3 className="text-base font-bold text-white">
                   Chamber Berhasil Didaftarkan!
@@ -608,7 +590,7 @@ function CreateChamberDialog({
                 id="chamber-active"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="rounded bg-black/40 border-white/20 text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                className="ui-checkbox"
               />
               <label
                 htmlFor="chamber-active"

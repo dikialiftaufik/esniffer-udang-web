@@ -1,6 +1,5 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DraftConflictError,
@@ -8,35 +7,17 @@ import {
   discardDraft,
   listDrafts,
   updateDraft,
-  type ApiFetch,
   type DraftRecord,
 } from "../client/batch-draft.ts";
-import { type PhotoGroup } from "../components/BatchPhotoPicker";
-import { type WizardErrors } from "../model/batch-wizard.ts";
+import { pairDraftPhotos } from "../client/draft-photos.ts";
+import { useDraftPhotos } from "./useDraftPhotos.ts";
 import {
   defaults,
   stringArray,
   valuesFromPayload,
   valuesToPayload,
-  type FormValues,
 } from "../model/wizard-state.ts";
-interface Options {
-  apiFetch: ApiFetch;
-  createdBatchId: string | null;
-  values: FormValues;
-  departurePhotos: PhotoGroup;
-  batchPhotos: PhotoGroup;
-  groupPhotos: PhotoGroup;
-  step: number;
-  setValues: Dispatch<SetStateAction<FormValues>>;
-  setStep: Dispatch<SetStateAction<number>>;
-  setErrors: Dispatch<SetStateAction<WizardErrors>>;
-  setError: Dispatch<SetStateAction<string>>;
-  setPhotoKey: Dispatch<SetStateAction<number>>;
-  setDeparturePhotos: Dispatch<SetStateAction<PhotoGroup>>;
-  setBatchPhotos: Dispatch<SetStateAction<PhotoGroup>>;
-  setGroupPhotos: Dispatch<SetStateAction<PhotoGroup>>;
-}
+import type { BatchDraftOptions } from "./batch-draft-options.ts";
 export function useBatchDraft({
   apiFetch,
   createdBatchId,
@@ -53,7 +34,7 @@ export function useBatchDraft({
   setDeparturePhotos,
   setBatchPhotos,
   setGroupPhotos,
-}: Options) {
+}: BatchDraftOptions) {
   // Draf di server: daftar draf terbuka akun ini (dibuat operator/perangkat
   // mana pun) + draf yang sedang diedit di sini beserta nomor versinya.
   const [drafts, setDrafts] = useState<DraftRecord[] | null>(null);
@@ -66,9 +47,27 @@ export function useBatchDraft({
 
   const [draftNote, setDraftNote] = useState<string | null>(null);
 
+  /** Draf yang fotonya sedang diunduh sebelum dilanjutkan. */
+  const [resuming, setResuming] = useState<string | null>(null);
+
   const dirty = useRef(false);
 
   const savingDraft = useRef(false);
+
+  const photos = useDraftPhotos({
+    apiFetch,
+    draftId: activeDraft?.id ?? null,
+    files: [...departurePhotos.files, ...batchPhotos.files, ...groupPhotos.files],
+    paused: Boolean(createdBatchId),
+    onStored: () => {
+      dirty.current = true;
+    },
+    onFailed: (message) => {
+      setDraftState("error");
+      setDraftNote(message);
+    },
+  });
+  const { idsFor, revision } = photos;
 
   // Muat daftar draf sekali saat halaman dibuka.
   useEffect(() => {
@@ -99,6 +98,9 @@ export function useBatchDraft({
     )
       return;
     savingDraft.current = true;
+    // Ditandai bersih sebelum permintaan: perubahan selama menyimpan (mis. foto
+    // selesai diunggah) harus tetap tercatat belum tersimpan.
+    dirty.current = false;
     setDraftState("saving");
     try {
       const payload = valuesToPayload(
@@ -106,6 +108,11 @@ export function useBatchDraft({
         batchPhotos.captions,
         groupPhotos.captions,
         departurePhotos.captions,
+        {
+          departure: idsFor(departurePhotos.files),
+          batch: idsFor(batchPhotos.files),
+          grouping: idsFor(groupPhotos.files),
+        },
       );
       const saved = activeDraft
         ? await updateDraft(apiFetch, activeDraft.id, {
@@ -114,7 +121,6 @@ export function useBatchDraft({
             version: activeDraft.version,
           })
         : await createDraft(apiFetch, payload, step);
-      dirty.current = false;
       setActiveDraft(saved);
       setDraftState("saved");
       setDraftNote(null);
@@ -123,6 +129,7 @@ export function useBatchDraft({
         return [saved, ...rest];
       });
     } catch (err) {
+      dirty.current = true;
       if (err instanceof DraftConflictError) {
         setDraftState("conflict");
         setDraftNote(
@@ -141,11 +148,12 @@ export function useBatchDraft({
   }, [
     activeDraft,
     apiFetch,
-    batchPhotos.captions,
+    batchPhotos,
     createdBatchId,
-    departurePhotos.captions,
+    departurePhotos,
     draftState,
-    groupPhotos.captions,
+    groupPhotos,
+    idsFor,
     step,
     values,
   ]);
@@ -163,6 +171,7 @@ export function useBatchDraft({
     departurePhotos.captions,
     batchPhotos.captions,
     groupPhotos.captions,
+    revision,
     flushDraft,
   ]);
 
@@ -174,13 +183,25 @@ export function useBatchDraft({
   /** Simpan ulang setelah gagal, sekalipun tidak ada ketikan baru. */
   const retry = () => {
     dirty.current = true;
+    photos.retryFailed();
     void flushDraft();
   };
 
   /** Melanjutkan draf yang sudah ada (dari perangkat ini maupun perangkat lain). */
-  const resumeDraft = (record: DraftRecord) => {
+  const resumeDraft = async (record: DraftRecord) => {
+    const { payload } = record;
+    const ids = {
+      departure: stringArray(payload.departurePhotoIds),
+      batch: stringArray(payload.batchPhotoIds),
+      grouping: stringArray(payload.groupingPhotoIds),
+    };
+    // Foto diunduh dulu agar form berganti sekaligus, tanpa sela untuk diketik.
+    setResuming(record.id);
+    const loaded = await photos.restore(record.id, [...ids.departure, ...ids.batch, ...ids.grouping]);
+    setResuming(null);
+    photos.adopt(record.id, loaded);
     setActiveDraft(record);
-    setValues(valuesFromPayload(record.payload));
+    setValues(valuesFromPayload(payload));
     setStep(Math.min(2, Math.max(0, record.step)));
     setErrors({});
     setError("");
@@ -188,22 +209,14 @@ export function useBatchDraft({
     setDraftState("idle");
     setDraftNote(null);
     setPhotoKey((v) => v + 1);
-    setDeparturePhotos({
-      files: [],
-      captions: stringArray(record.payload.departureCaptions),
-    });
-    setBatchPhotos({
-      files: [],
-      captions: stringArray(record.payload.batchCaptions),
-    });
-    setGroupPhotos({
-      files: [],
-      captions: stringArray(record.payload.groupingCaptions),
-    });
+    setDeparturePhotos(pairDraftPhotos(stringArray(payload.departureCaptions), ids.departure, loaded));
+    setBatchPhotos(pairDraftPhotos(stringArray(payload.batchCaptions), ids.batch, loaded));
+    setGroupPhotos(pairDraftPhotos(stringArray(payload.groupingCaptions), ids.grouping, loaded));
   };
 
   /** Mulai isian kosong; draf lama tetap tersimpan sampai dibuang. */
   const startFresh = () => {
+    photos.forget();
     setActiveDraft(null);
     setValues(defaults());
     setStep(0);
@@ -223,11 +236,14 @@ export function useBatchDraft({
       try {
         await discardDraft(apiFetch, record.id);
       } catch {
-        // Draf mungkin sudah dibuang perangkat lain; lanjutkan saja.
+        // Galat diabaikan hanya bila draf memang sudah tidak ada (dihapus perangkat lain).
+        const rows = await listDrafts(apiFetch).catch(() => null);
+        if (!rows || rows.some((row) => row.id === record.id)) return false;
       }
       setDrafts((prev) => (prev ?? []).filter((row) => row.id !== record.id));
     }
     if (!record || record.id === activeDraft?.id) startFresh();
+    return true;
   };
 
   /** Mengambil versi terbaru draf dari server setelah konflik versi. */
@@ -237,11 +253,11 @@ export function useBatchDraft({
       const rows = await listDrafts(apiFetch);
       setDrafts(rows);
       const fresh = rows.find((row) => row.id === activeDraft.id);
-      if (fresh) resumeDraft(fresh);
+      if (fresh) await resumeDraft(fresh);
       else {
         setDraftState("error");
         setDraftNote(
-          "Draf ini sudah tidak ada — mungkin sudah menjadi batch atau dibuang di perangkat lain.",
+          "Draf ini sudah tidak ada — mungkin sudah menjadi batch atau dihapus di perangkat lain.",
         );
       }
     } catch (err) {
@@ -265,8 +281,10 @@ export function useBatchDraft({
     retry,
     markDirty,
     resumeDraft,
+    resuming,
     startFresh,
     discard,
     reloadDraft,
+    discardPhotos: photos.discardAll,
   };
 }

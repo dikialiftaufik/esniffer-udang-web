@@ -5,6 +5,7 @@ import { chamberDisplayName } from "../../../../client/i18n/chamber-name.ts";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { BUTTON, BUTTON_ACTION } from "../../../../components/ui/controls";
 import type { Chamber } from "../../hooks/useWizardTesting.ts";
+import SelectField from "../../../../components/ui/SelectField";
 import { BOX, GRID, HINT, INPUT, LABEL, SUBTITLE, WARNING } from "./styles.ts";
 
 export const STEP_NUMBER =
@@ -33,26 +34,22 @@ export default function ChamberStep({
         <h3 id="chamber-title" className={SUBTITLE}>{t("wizard.chamber.title")}</h3>
       </div>
       <div className={GRID}>
-        <label className="flex min-w-0 flex-col gap-2" htmlFor="chamberId">
-          <span className={LABEL}>
+        <div className="flex min-w-0 flex-col gap-2">
+          <label id="chamberId-label" htmlFor="chamberId" className={LABEL}>
             {t("wizard.chamber.pick")}
             <span aria-hidden="true" className="text-[var(--danger)]"> *</span>
-          </span>
-          <select
+          </label>
+          <SelectField
             id="chamberId"
-            required
+            labelledBy="chamberId-label"
             value={pending ?? value}
-            onChange={(e) => (needsConfirm ? setPending(e.target.value) : onChoose(e.target.value))}
-            className={INPUT}
-          >
-            <option value="">{t("wizard.choose")}</option>
-            {chambers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {chamberDisplayName(c.name, t)} ({c.code})
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(next) => (needsConfirm ? setPending(next) : onChoose(next))}
+            options={[
+              ["", t("wizard.choose")],
+              ...chambers.map((c) => [c.id, `${chamberDisplayName(c.name, t)} (${c.code})`] as const),
+            ]}
+          />
+        </div>
         <label className="flex min-w-0 flex-col gap-2" htmlFor="device">
           <span className={LABEL}>{t("wizard.chamber.device")}</span>
           <input id="device" readOnly value={device || "—"} className={INPUT} />

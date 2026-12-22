@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import SuccessCheck from "./SuccessCheck";
 
 interface SuccessNoticeProps {
   message: string | null;
@@ -21,28 +22,32 @@ export default function SuccessNotice({
   dismissLabel = "Tutup pemberitahuan",
 }: SuccessNoticeProps) {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={
-        message
-          ? "fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 flex items-start justify-between gap-3 p-3 rounded-xl bg-emerald-600/80 border border-emerald-400/50 text-emerald-50 text-xs font-mono shadow-lg shadow-black/40 backdrop-blur-md"
-          : "sr-only"
-      }
-    >
-      {message && (
-        <>
-          <span>✓ {message}</span>
-          <button
-            type="button"
-            onClick={onDismiss}
-            aria-label={dismissLabel}
-            className="shrink-0 w-5 h-5 leading-none rounded text-emerald-50/80 hover:bg-white/20 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200/80"
-          >
-            ×
-          </button>
-        </>
-      )}
+    <div className="v2 contents">
+      <div
+        role="status"
+        aria-live="polite"
+        className={
+          message
+            ? "fixed bottom-4 right-4 left-4 z-50 flex items-center gap-4 rounded-xl border border-[var(--menubd)] bg-[var(--menu)] p-4 text-sm leading-5 text-[var(--tx)] shadow-lg md:left-auto md:max-w-md"
+            : "sr-only"
+        }
+      >
+        {message && (
+          <>
+            {/* `key` memutar ulang animasi untuk tiap pesan baru. */}
+            <SuccessCheck key={message} size="sm" />
+            <span className="min-w-0 flex-1">{message}</span>
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label={dismissLabel}
+              className="h-6 w-6 shrink-0 cursor-pointer rounded-lg leading-none text-[var(--mu)] hover:bg-[var(--hov)]"
+            >
+              ×
+            </button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

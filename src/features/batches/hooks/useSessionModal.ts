@@ -219,15 +219,13 @@ export function useSessionModal({
           body.error?.message || `Gagal menghapus tahap (kode ${res.status}).`,
         );
       }
-      notify(
-        `Tahap ${confirmDeleteSession?.timepointCode ?? ""} berhasil dihapus.`,
-      );
-      setConfirmDeleteSession(null);
       refresh();
+      return true;
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Gagal menghapus tahap pengujian",
       );
+      return false;
     } finally {
       setDeletingSession(false);
     }

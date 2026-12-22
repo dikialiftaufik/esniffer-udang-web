@@ -66,7 +66,10 @@ test("panel draf: konflik menawarkan memuat versi terbaru", () => {
         resumeDraft: () => {}, startFresh: () => {}, dirty: { current: false },
       },
     },
-    { "../../client/batch-draft.ts": { draftAgeText: () => "baru saja" } },
+    {
+      "../../client/batch-draft.ts": { draftAgeText: () => "baru saja" },
+      "../../../../components/ui/ConfirmModal": { __esModule: true, default: () => null },
+    },
   );
   const reload = elements(tree).find((e) => e.type === "button" && textOf(e) === "Muat versi terbaru")!;
   (reload.props.onClick as () => void)();

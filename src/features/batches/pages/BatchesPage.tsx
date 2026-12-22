@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
 import PageHeader from "../../../components/shell/dashboard/PageHeader";
-import { BUTTON, BUTTON_ACTION, CONTROL_ICON } from "../../../components/ui/controls";
+import { BUTTON, BUTTON_ACTION, CONTROL_ICON, LINK_BACK } from "../../../components/ui/controls";
 import TablePager from "../../../components/ui/TablePager";
 import { useAuth } from "../../auth/client/AuthProvider";
 import { nextSort } from "../client/batch-list.ts";
@@ -85,6 +85,13 @@ export default function BatchesPage() {
       <PageHeader
         title={t("batchList.title")}
         subtitle={t("batchList.subtitle")}
+        back={
+          // "/" meneruskan ke ruang deteksi aktif pertama, yaitu dashboard.
+          <Link href="/" className={LINK_BACK}>
+            <Icon name="arrowLeft" size={CONTROL_ICON} />
+            {t("batchList.back")}
+          </Link>
+        }
         action={
           isAdmin && (
             <Link href="/batches/new" className={BUTTON_ACTION}>

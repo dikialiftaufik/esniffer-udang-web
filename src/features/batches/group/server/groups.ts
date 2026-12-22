@@ -1,5 +1,5 @@
 import { parseStorageCondition, serializeGroup } from "../../server/dataset.ts";
-import { groupData, lockEditableBatch, parseGrouping } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, groupData, lockEditableBatch, parseGrouping } from "../../server/groups.ts";
 import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { prisma } from "../../../../server/db/client.ts";
@@ -63,6 +63,8 @@ export async function createBatchGroup({ request, context }: ServiceEnv<{ batchI
         }),
       );
     }
+    const all = await tx.sampleGroup.findMany({ where: { batchId }, select: { sampleShrimpCount: true } });
+    assertGroupsFitPurchase(batch.shrimpCount, all.map((g) => g.sampleShrimpCount));
     return results;
   });
 

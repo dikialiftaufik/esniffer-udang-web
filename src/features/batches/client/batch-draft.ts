@@ -12,6 +12,8 @@
  * memilih ulang berkas fotonya.
  */
 
+import { formatClock, formatShortDate } from "../../../client/i18n/format.ts";
+import type { Locale } from "../../../client/i18n/translate.ts";
 import type { DraftPayload } from "../../../shared/dataset/batch-draft.ts";
 
 /** Draf seperti yang dikirim API. */
@@ -134,7 +136,7 @@ export async function discardDraft(
   const res = await apiFetch(`/api/v1/batch-drafts/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
-  if (!res.ok) throw new Error(await readError(res, "Gagal membuang draf"));
+  if (!res.ok) throw new Error(await readError(res, "Gagal menghapus draf"));
 }
 
 /**
@@ -168,4 +170,46 @@ export function draftAgeText(iso: string, nowMs: number = Date.now()): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} jam lalu`;
   return `${Math.floor(hours / 24)} hari lalu`;
+}
+
+export interface DraftTitle {
+  place: string | null;
+  when: string;
+  /** Urutan di antara draf berjudul sama (1 = yang paling lama dibuat). */
+  repeat: number;
+}
+
+/** Judul tiap draf; yang tempat dan waktunya sama diberi nomor urut. */
+export function draftTitles(
+  records: Pick<DraftRecord, "id" | "payload" | "createdAt">[],
+  locale: Locale,
+): Map<string, DraftTitle> {
+  const seen = new Map<string, number>();
+  const titles = new Map<string, DraftTitle>();
+  for (const record of [...records].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const title = draftTitle(record, locale);
+    const key = `${title.place ?? ""}|${title.when}`;
+    const repeat = (seen.get(key) ?? 0) + 1;
+    seen.set(key, repeat);
+    titles.set(record.id, { ...title, repeat });
+  }
+  return titles;
+}
+
+/**
+ * Pembeda judul draf di daftar: lokasi beli, lalu lokasi awal. Bila keduanya
+ * kosong, `place` null dan `when` (jam berangkat WIB, cadangan waktu dibuat)
+ * yang dipakai, supaya dua draf baru tidak berjudul sama.
+ */
+export function draftTitle(
+  record: Pick<DraftRecord, "payload" | "createdAt">,
+  locale: Locale,
+): { place: string | null; when: string } {
+  const { marketSource, departureLocation, departedAt } = record.payload;
+  const departed = departedAt ? Date.parse(`${departedAt}:00+07:00`) : Number.NaN;
+  const ms = Number.isNaN(departed) ? Date.parse(record.createdAt) : departed;
+  return {
+    place: marketSource?.trim() || departureLocation?.trim() || null,
+    when: `${formatShortDate(locale, ms)}, ${formatClock(ms).slice(0, 5)}`,
+  };
 }

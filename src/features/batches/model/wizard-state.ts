@@ -75,6 +75,7 @@ function valuesToPayload(
   batchCaptions: string[],
   groupingCaptions: string[],
   departureCaptions: string[] = [],
+  photoIds: { departure?: string[]; batch?: string[]; grouping?: string[] } = {},
 ): DraftPayload {
   return {
     departedAt: values.departedAt,
@@ -102,6 +103,9 @@ function valuesToPayload(
     deviationAck: values.deviationAck,
     batchCaptions,
     groupingCaptions,
+    departurePhotoIds: photoIds.departure ?? [],
+    batchPhotoIds: photoIds.batch ?? [],
+    groupingPhotoIds: photoIds.grouping ?? [],
   };
 }
 export /** Payload draf → isian form, dengan nilai bawaan untuk field yang tidak ada. */

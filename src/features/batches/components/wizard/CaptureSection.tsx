@@ -3,6 +3,7 @@
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
 import { BUTTON, CONTROL_ICON, SEGMENT_BUTTON, SEGMENT_GROUP } from "../../../../components/ui/controls";
+import DateTimePicker from "../../../../components/ui/DateTimePicker";
 import type { DataCheck } from "../../hooks/useWizardTesting.ts";
 import type { TestForm } from "../../model/wizard-testing.ts";
 import { GRID, HINT, INPUT, LABEL, NOTE, SUBTITLE } from "./styles.ts";
@@ -58,16 +59,15 @@ export default function CaptureSection({
         </label>
         {range && (
           <>
-            <label className="flex min-w-0 flex-col gap-2" htmlFor="startTimeWib">
-              <span className={LABEL}>{t("wizard.capture.start")}</span>
-              <input
+            <div className="flex min-w-0 flex-col gap-2">
+              <label id="startTimeWib-label" htmlFor="startTimeWib" className={LABEL}>{t("wizard.capture.start")}</label>
+              <DateTimePicker
                 id="startTimeWib"
-                type="datetime-local"
+                labelledBy="startTimeWib-label"
                 value={form.startTimeWib}
-                onChange={(e) => onChange({ startTimeWib: e.target.value })}
-                className={INPUT}
+                onChange={(startTimeWib) => onChange({ startTimeWib })}
               />
-            </label>
+            </div>
             <div className="flex flex-col justify-end gap-2">
               <button type="button" onClick={onCheck} disabled={dataCheck === "checking"} className={BUTTON}>
                 <Icon name="search" size={CONTROL_ICON} />

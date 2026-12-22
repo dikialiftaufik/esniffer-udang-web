@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { Icon } from "../../../../components/shell/dashboard/icons";
-import { BUTTON } from "../../../../components/ui/controls";
+import { BUTTON, CONTROL_ICON } from "../../../../components/ui/controls";
+import PhotoViewer from "../../../../components/ui/PhotoViewer";
 import { MAX_PHOTO_CAPTION_LENGTH, PHOTO_ACCEPT, PHOTO_MAX_BYTES, formatPhotoSize, isPhotoFile, isPhotoTooLarge } from "../../../../shared/dataset/dataset.ts";
 import { formatMean, meanFormNumber } from "../../model/batch-wizard.ts";
 import type { PhotoSlot, TestForm } from "../../model/wizard-testing.ts";
@@ -23,6 +24,7 @@ export default function MeasurementRows({
   const { t } = useI18n();
   const count = form.temps.length;
   const [rejected, setRejected] = useState<{ row: number; text: string } | null>(null);
+  const [viewing, setViewing] = useState<{ src: string; alt: string } | null>(null);
   const setSlot = (index: number, patch: Partial<PhotoSlot>) =>
     onChange((f) => ({ slots: f.slots.map((s, i) => (i === index ? { ...s, ...patch } : s)) }));
   const pick = (index: number, file: File | undefined) => {
@@ -39,36 +41,54 @@ export default function MeasurementRows({
     const slot = form.slots[index];
     return (
       <>
-        <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg focus-within:ring-2 focus-within:ring-[var(--navontx)]">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[var(--ctl)] bg-[var(--inp)] text-[var(--mu)]">
-            {slot.preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={slot.preview} alt={t("wizard.measure.photoOf", { name })} className="h-full w-full object-cover" />
-            ) : (
-              <Icon name="camera" size={20} />
+        <div className="flex min-w-0 items-center gap-2">
+          {/* Ada foto: miniatur memperbesar. Kosong: miniatur ikut memilih berkas. */}
+          {slot.preview && (
+            <button
+              type="button"
+              onClick={() => setViewing({ src: slot.preview, alt: slot.caption.trim() || t("wizard.measure.photoOf", { name }) })}
+              aria-label={t("wizard.measure.zoom", { name })}
+              title={t("wizard.measure.zoom", { name })}
+              className="group relative h-16 w-16 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-[var(--bd)] p-0"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={slot.preview} alt={t("wizard.measure.photoOf", { name })} className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-105" />
+              <span aria-hidden="true" className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-lg bg-black/60 text-white">
+                <Icon name="expand" size={CONTROL_ICON} />
+              </span>
+            </button>
+          )}
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg focus-within:ring-2 focus-within:ring-[var(--navontx)]">
+            {!slot.preview && (
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-[var(--ctl)] bg-[var(--inp)] text-[var(--mu)]">
+                <Icon name="camera" size={20} />
+              </span>
             )}
-          </span>
+            <input
+              type="file"
+              accept={PHOTO_ACCEPT}
+              aria-label={t("wizard.measure.photoOf", { name })}
+              className="sr-only"
+              onChange={(e) => {
+                pick(index, e.target.files?.[0]);
+                // Berkas yang sama boleh dipilih lagi setelah ditolak.
+                e.target.value = "";
+              }}
+            />
+            <span className={`${BUTTON} flex-1 md:flex-none`}>{t("wizard.measure.upload")}</span>
+          </label>
+        </div>
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className={`${LABEL} md:hidden`}>{t("wizard.photo.caption")}</span>
           <input
-            type="file"
-            accept={PHOTO_ACCEPT}
-            aria-label={t("wizard.measure.photoOf", { name })}
-            className="sr-only"
-            onChange={(e) => {
-              pick(index, e.target.files?.[0]);
-              // Berkas yang sama boleh dipilih lagi setelah ditolak.
-              e.target.value = "";
-            }}
+            type="text"
+            maxLength={MAX_PHOTO_CAPTION_LENGTH}
+            aria-label={t("wizard.measure.captionOf", { name })}
+            value={slot.caption}
+            onChange={(e) => setSlot(index, { caption: e.target.value })}
+            className={INPUT}
           />
-          <span className={BUTTON}>{t("wizard.measure.upload")}</span>
         </label>
-        <input
-          type="text"
-          maxLength={MAX_PHOTO_CAPTION_LENGTH}
-          aria-label={t("wizard.measure.captionOf", { name })}
-          value={slot.caption}
-          onChange={(e) => setSlot(index, { caption: e.target.value })}
-          className={INPUT}
-        />
         {rejected?.row === index && (
           <p role="alert" className={`${WARNING} md:col-span-full`}>
             {rejected.text}
@@ -101,19 +121,23 @@ export default function MeasurementRows({
           return (
             <div key={i} className={ROW}>
               <span className={LABEL}>{name}</span>
-              <input
-                type="number"
-                step="any"
-                lang="en"
-                inputMode="decimal"
-                aria-label={t("wizard.row.temp", { n: i + 1 })}
-                value={temp}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  onChange((f) => ({ temps: f.temps.map((x, j) => (j === i ? value : x)) }));
-                }}
-                className={INPUT}
-              />
+              <label className="flex min-w-0 flex-col gap-2">
+                <span className={`${LABEL} md:hidden`}>{t("wizard.measure.temp")}</span>
+                <input
+                  type="number"
+                  step="any"
+                  lang="en"
+                  inputMode="decimal"
+                  placeholder={t("wizard.measure.example", { value: "27.5" })}
+                  aria-label={t("wizard.row.temp", { n: i + 1 })}
+                  value={temp}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    onChange((f) => ({ temps: f.temps.map((x, j) => (j === i ? value : x)) }));
+                  }}
+                  className={INPUT}
+                />
+              </label>
               {photo(i, name)}
             </div>
           );
@@ -125,22 +149,27 @@ export default function MeasurementRows({
         </div>
         <div className={ROW}>
           <span className={LABEL}>{t("wizard.measure.weight")}</span>
-          <input
-            type="number"
-            step="any"
-            lang="en"
-            inputMode="decimal"
-            aria-label={t("wizard.field.totalWeight")}
-            value={form.weight}
-            onChange={(e) => {
-              const weight = e.target.value;
-              onChange(() => ({ weight }));
-            }}
-            className={INPUT}
-          />
+          <label className="flex min-w-0 flex-col gap-2">
+            <span className={`${LABEL} md:hidden`}>{t("wizard.field.totalWeight")}</span>
+            <input
+              type="number"
+              step="any"
+              lang="en"
+              inputMode="decimal"
+              placeholder={t("wizard.measure.example", { value: "478.5" })}
+              aria-label={t("wizard.field.totalWeight")}
+              value={form.weight}
+              onChange={(e) => {
+                const weight = e.target.value;
+                onChange(() => ({ weight }));
+              }}
+              className={INPUT}
+            />
+          </label>
           {photo(count, t("wizard.measure.weight"))}
         </div>
       </div>
+      {viewing && <PhotoViewer src={viewing.src} alt={viewing.alt} onClose={() => setViewing(null)} />}
       <p className={HINT}>{t("wizard.measure.decimal")}</p>
       <p className={NOTE}>{t("wizard.measure.format", { format: "kegiatan-udang<no>-tahap<no>-sr/sd" })}</p>
     </div>

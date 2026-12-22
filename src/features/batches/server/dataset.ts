@@ -16,8 +16,10 @@ import type {
 } from "../../../shared/dataset/dataset-api.ts";
 import {
   isColdChainCompliant,
+  isFutureTime,
   isProcurementWindow,
   MAX_PHOTO_CAPTION_LENGTH,
+  MIN_BATCH_SHRIMP,
   transportDurationMs,
   type StorageConditionCode,
 } from "../../../shared/dataset/dataset.ts";
@@ -402,6 +404,7 @@ export function parseBatchFields(
     arrivedAtUtc: Date;
     coolerTempDepartureC: unknown;
     shrimpLengthCm: unknown;
+    shrimpCount: number;
   },
 ): {
   departedAtUtc: Date | null;
@@ -450,6 +453,10 @@ export function parseBatchFields(
   // Jumlah udang tidak lagi dibatasi 10–100: bilangan bulat ≥ 1, batas atas
   // hanya lebar kolom INTEGER.
   const shrimpCount = parseIntMinimum(b?.shrimpCount, "shrimpCount", 1);
+  if (shrimpCount < MIN_BATCH_SHRIMP && shrimpCount !== stored?.shrimpCount)
+    throw validationError(
+      `Field "shrimpCount" minimal ${MIN_BATCH_SHRIMP} ekor: satu untuk suhu ruang, satu untuk suhu dingin`,
+    );
   // Ukuran ekor/kg terhitung otomatis (tidak dibaca dari input):
   // jumlah ekor ÷ berat total (gram) × 1000, dibulatkan ke bilangan bulat.
   const totalWeightG = parsePositiveNumber(
@@ -471,6 +478,8 @@ export function parseBatchFields(
   const shrimpLengthCm = keepsNull(b.shrimpLengthCm, stored?.shrimpLengthCm)
     ? null
     : parseDecimalNumber(b?.shrimpLengthCm, "shrimpLengthCm");
+  if (shrimpLengthCm !== null && shrimpLengthCm <= 0 && shrimpLengthCm !== dec(stored?.shrimpLengthCm as never))
+    throw validationError('Field "shrimpLengthCm" harus lebih dari 0');
   const initialCondition = parseInitialCondition(b?.initialCondition);
   const initialTempC = parseDecimalNumber(b?.initialTempC, "initialTempC");
   const arrivedAtUtc = parseIsoDate(
@@ -514,7 +523,11 @@ export function parseBatchFields(
   ] as const;
   const changed = times.filter(([, at, old]) => !stored || at?.getTime() !== old?.getTime());
   if (changed.length) {
-    for (const [label, at] of changed) if (at) assertProcurementWindow(label, at);
+    for (const [label, at] of changed) {
+      if (!at) continue;
+      assertProcurementWindow(label, at);
+      if (isFutureTime(at)) throw validationError(`Field "${label}" tidak boleh di masa depan`);
+    }
     assertTransportGates(departedAtUtc, procuredAtUtc, arrivedAtUtc, b?.deviationAcknowledged);
   }
 

@@ -6,12 +6,14 @@ import { i18nStub } from "../../../../helpers/i18n.ts";
 import {
   createReactHarness,
   elements,
+  findByType,
+  stubComponent,
   textOf,
 } from "../../../../helpers/react-harness.ts";
 
 type Group = { files: File[]; captions: string[] };
 
-function setup(initialCaptions?: string[]) {
+function setup(initialCaptions?: string[], initialFiles?: File[]) {
   const harness = createReactHarness();
   const picker = harness.load<{ default: (props: unknown) => unknown }>(
     "src/features/batches/components/BatchPhotoPicker.tsx",
@@ -20,6 +22,9 @@ function setup(initialCaptions?: string[]) {
       "../../../client/i18n/I18nProvider": i18nStub,
       "../../../components/shell/dashboard/icons": { Icon: () => null },
       "../../../components/ui/controls": controls,
+      "../../../components/ui/PhotoViewer": { __esModule: true, default: () => null },
+      "../../../components/ui/ConfirmModal": stubComponent("ConfirmModal"),
+      "../../../components/ui/useFileDrop": harness.load("src/components/ui/useFileDrop.ts", {}),
       "./wizard/styles.ts": createReactHarness().load("src/features/batches/components/wizard/styles.ts", {}),
     },
     { URL: { createObjectURL: () => `blob:${Math.random()}`, revokeObjectURL() {} } },
@@ -31,6 +36,7 @@ function setup(initialCaptions?: string[]) {
       title: "Foto",
       hint: "",
       initialCaptions,
+      initialFiles,
       onChange: (group: Group) => reports.push(group),
     }),
   );
@@ -51,7 +57,17 @@ function setup(initialCaptions?: string[]) {
     (button.props.onClick as () => void)();
     ui.render();
   };
-  return { ui, reports, choose, captionInputs, click, input: picker_ };
+  const answer = (which: "onConfirm" | "onCancel") => {
+    (findByType(ui.current, "ConfirmModal")!.props[which] as () => void)();
+    ui.render();
+  };
+  const drop = (...names: string[]) => {
+    const zone = elements(ui.current).find((e) => e.type === "fieldset")!;
+    const files = names.map((name) => new File(["x"], name, { type: name.endsWith(".jpg") ? "image/jpeg" : "text/plain" }));
+    (zone.props.onDrop as (e: unknown) => void)({ preventDefault() {}, dataTransfer: { types: ["Files"], files } });
+    ui.render();
+  };
+  return { ui, reports, choose, captionInputs, click, answer, drop, input: picker_ };
 }
 
 test("caption draf yang dipulihkan tampil sebelum foto dipilih ulang", () => {
@@ -81,6 +97,10 @@ test("menghapus foto membuang caption foto itu, caption yang menunggu tetap ada"
   const h = setup(["satu", "dua", "tiga"]);
   h.choose("a.jpg", "b.jpg");
   h.click("Hapus foto 1");
+  h.answer("onCancel");
+  assert.deepEqual(h.captionInputs(), ["satu", "dua"]);
+  h.click("Hapus foto 1");
+  h.answer("onConfirm");
   assert.deepEqual(h.captionInputs(), ["dua"]);
   assert.deepEqual(h.reports.at(-1)!.captions, ["dua", "tiga"]);
 });
@@ -98,4 +118,19 @@ test("hanya JPG/PNG, tanpa teks batas ukuran atau webp", () => {
   assert.equal(h.input().props.accept, dataset.PHOTO_ACCEPT);
   assert.doesNotMatch(textOf(h.ui.current), /webp|2 ?MB|maksimal/i);
   assert.equal(i18nStub.useI18n().t("wizard.photo.format"), "JPG atau PNG.");
+});
+
+test("foto yang dipulihkan dari draf tampil bersama captionnya", () => {
+  const h = setup(["Tampak atas"], [new File(["x"], "a.jpg", { type: "image/jpeg" })]);
+  h.ui.render();
+  assert.deepEqual(h.captionInputs(), ["Tampak atas"]);
+  assert.doesNotMatch(textOf(h.ui.current), /Caption tersimpan/);
+});
+
+test("foto bisa diseret ke pemilih; berkas bukan gambar ditolak dengan pesan", () => {
+  const h = setup();
+  h.drop("a.jpg", "catatan.txt");
+  assert.equal(h.reports.at(-1)!.files.length, 1);
+  assert.deepEqual(h.captionInputs(), [""]);
+  assert.match(textOf(h.ui.current), new RegExp(i18nStub.useI18n().t("wizard.photo.skipped")));
 });

@@ -13,6 +13,8 @@ const styles = createReactHarness().load(`${DIR}/wizard/styles.ts`, {});
 const field = createReactHarness().load<Record<string, unknown>>(`${DIR}/wizard/WizardField.tsx`, {
   "../../../../client/i18n/I18nProvider": i18nStub,
   "../../model/wizard-view.ts": view,
+  "../../../../components/ui/DateTimePicker": stubComponent("DateTimePicker"),
+  "../../../../components/ui/SelectField": stubComponent("SelectField"),
   "./styles.ts": styles,
 });
 
@@ -64,6 +66,7 @@ test("tabel per udang: kolom temuan visual dengan satu pilihan per ekor", () => 
   const harness = createReactHarness();
   const table = harness.load<{ default: (p: unknown) => Element }>(`${DIR}/ShrimpMeasurementFields.tsx`, {
     "../../../client/i18n/I18nProvider": i18nStub,
+    "../../../components/ui/SelectField": stubComponent("SelectField"),
     "../model/batch-wizard.ts": wizard,
     "../model/wizard-view.ts": view,
     "./wizard/styles.ts": styles,
@@ -73,9 +76,9 @@ test("tabel per udang: kolom temuan visual dengan satu pilihan per ekor", () => 
     table({ count: 2, temperatures: ["2", "3"], lengths: ["10", "11"], visuals: ["melanosis"], fallbackVisual: "normal", errors: {}, onChangeRow: (i: number, p: object) => changes.push([i, p]) }),
   ).current;
   assert.match(textOf(tree), /Temuan visual/);
-  const selects = elements(tree).filter((e) => e.type === "select");
+  const selects = elements(tree).filter((e) => typeof e.type === "function" && e.type.name === "SelectField");
   assert.deepEqual(selects.map((s) => s.props.value), ["melanosis", "normal"]);
-  assert.equal(selects[1].props["aria-label"], "Temuan visual udang ke-2");
-  (selects[1].props.onChange as (e: unknown) => void)({ target: { value: "damaged" } });
+  assert.equal(selects[1].props.ariaLabel, "Temuan visual udang ke-2");
+  (selects[1].props.onChange as (value: string) => void)("damaged");
   assert.deepEqual(changes, [[1, { visual: "damaged" }]]);
 });

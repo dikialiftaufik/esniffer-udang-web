@@ -207,7 +207,6 @@ export function useBatchPhotos({
   };
 
   const handleDeletePhoto = async (photoUrl: string) => {
-    setConfirmPhoto(null);
     setBusy(true);
     setError(null);
     try {
@@ -226,10 +225,11 @@ export function useBatchPhotos({
             `Gagal menghapus foto (kode ${res.status}). Periksa koneksi lalu coba lagi.`,
         );
       }
-      notify("Foto berhasil dihapus.");
       refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menghapus foto");
+      return false;
     } finally {
       setBusy(false);
     }

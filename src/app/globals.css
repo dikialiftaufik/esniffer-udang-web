@@ -24,3 +24,90 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Umpan balik berhasil (SuccessCheck): lingkaran muncul, lalu centang digambar. */
+@keyframes success-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes success-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.success-pop {
+  animation: success-pop 200ms ease-out both;
+}
+
+.success-draw {
+  stroke-dasharray: 1;
+  animation: success-draw 300ms 150ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .success-pop,
+  .success-draw {
+    animation: none;
+  }
+}
+
+/* Checkbox dan radio bersama: input asli (keyboard & pembaca layar tetap jalan) tanpa
+   tampilan bawaan browser. Fallback dipakai halaman di luar `.v2`. */
+@layer components {
+  .ui-checkbox,
+  .ui-radio {
+    appearance: none;
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    margin: 0;
+    cursor: pointer;
+    border: 1.5px solid var(--ctl, #475569);
+    border-radius: 4px;
+    background: var(--inp, #f4f7fb) center / 1rem no-repeat;
+  }
+  .ui-checkbox:checked {
+    border-color: var(--navontx, #0f766e);
+    background-color: var(--navontx, #0f766e);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+  }
+  /* Di tema gelap warna aksinya terang, jadi centangnya gelap. */
+  :root[data-v2-theme="dark"] .v2 .ui-checkbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101317' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E");
+  }
+  .ui-radio {
+    border-radius: 50%;
+  }
+  .ui-radio:checked {
+    border-color: var(--navontx, #0f766e);
+    background-image: radial-gradient(circle, var(--navontx, #0f766e) 0 5px, transparent 5.5px);
+  }
+  .ui-checkbox:focus-visible,
+  .ui-radio:focus-visible {
+    outline: 2px solid var(--navontx, #0f766e);
+    outline-offset: 2px;
+  }
+  .ui-checkbox:disabled,
+  .ui-radio:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  @media (forced-colors: active) {
+    .ui-checkbox,
+    .ui-radio {
+      appearance: auto;
+    }
+  }
+}

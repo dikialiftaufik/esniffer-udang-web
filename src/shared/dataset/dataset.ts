@@ -91,6 +91,16 @@ export function formatPhotoSize(bytes: number): string {
 export const COOLER_TEMP_TARGET_MIN_C = 0;
 export const COOLER_TEMP_TARGET_MAX_C = 4;
 
+// Setiap batch dibagi ke kelompok suhu ruang dan suhu dingin, masing-masing
+// minimal satu ekor, jadi pembelian paling sedikit dua ekor.
+export const MIN_BATCH_SHRIMP = 2;
+
+// Waktu pencatatan tidak boleh di masa depan; longgar 5 menit untuk selisih jam perangkat.
+export const CLOCK_SKEW_MS = 5 * 60_000;
+export function isFutureTime(dateUtc: Date, nowMs = Date.now()): boolean {
+  return dateUtc.getTime() > nowMs + CLOCK_SKEW_MS;
+}
+
 // Acuan jumlah udang per batch maupun per sesi (SR/SD): 1–10 ekor.
 export const SHRIMP_COUNT_GUIDE_MIN = 1;
 export const SHRIMP_COUNT_GUIDE_MAX = 10;

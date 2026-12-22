@@ -251,7 +251,7 @@ export default function NotificationBell() {
                   type="checkbox"
                   checked={audioEnabled}
                   onChange={(e) => setAudioEnabled(e.target.checked)}
-                  className="accent-emerald-500 w-4 h-4"
+                  className="ui-checkbox"
                 />
                 {t("detail.bell.audio")}
               </label>

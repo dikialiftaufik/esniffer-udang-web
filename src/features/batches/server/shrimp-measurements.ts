@@ -30,10 +30,13 @@ export function parseShrimpRows(value: unknown, shrimpCount: number): ShrimpRow[
         ? null
         : parseDecimalNumber(row[field], `shrimpMeasurements.${field}`);
     parseVisualCheck(row.visualCheck);
+    const lengthCm = optional("lengthCm");
+    if (lengthCm !== null && lengthCm <= 0)
+      throw validationError('Field "shrimpMeasurements.lengthCm" harus lebih dari 0');
     return {
       no,
       tempC: optional("tempC"),
-      lengthCm: optional("lengthCm"),
+      lengthCm,
       visualCheck: row.visualCheck as ShrimpRow["visualCheck"],
     };
   });

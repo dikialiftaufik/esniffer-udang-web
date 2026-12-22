@@ -7,15 +7,15 @@ interface UseEndTestingArgs {
   batchId: string;
   /** POST JSON yang melempar pesan galat server. */
   callJson: (url: string, payload: unknown) => Promise<unknown>;
-  notify: (message: string) => void;
   refresh: () => void;
 }
 
 /** State dialog "Akhiri pengujian" di halaman detail batch. */
-export function useEndTesting({ batchId, callJson, notify, refresh }: UseEndTestingArgs) {
+export function useEndTesting({ batchId, callJson, refresh }: UseEndTestingArgs) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
   const show = () => {
     setError(null);
@@ -28,7 +28,7 @@ export function useEndTesting({ batchId, callJson, notify, refresh }: UseEndTest
     try {
       await callJson(`/api/v1/batches/${encodeURIComponent(batchId)}/end-testing`, { scope });
       setOpen(false);
-      notify("Pengujian diakhiri.");
+      setDone(true);
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengakhiri pengujian");
@@ -37,5 +37,5 @@ export function useEndTesting({ batchId, callJson, notify, refresh }: UseEndTest
     }
   };
 
-  return { open, busy, error, show, cancel, confirm };
+  return { open, busy, error, done, dismissDone: () => setDone(false), show, cancel, confirm };
 }

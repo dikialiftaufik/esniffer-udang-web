@@ -1,5 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { draftTitle, draftTitles } from "../../../../../src/features/batches/client/batch-draft.ts";
 import {
   DraftConflictError,
   consumeDraft,
@@ -251,5 +252,32 @@ describe("Klien draf: daftar, simpan, konflik versi, dan penanda terpakai", () =
       draftAgeText("2026-11-14T08:00:00.000Z", now),
       "2 hari lalu",
     );
+  });
+});
+
+describe("judul draf di daftar", () => {
+  const createdAt = "2026-12-22T07:30:00.000Z";
+
+  it("tempat dan waktu yang sama diberi nomor menurut urutan dibuat", () => {
+    const payload = { departureLocation: "Kampus", departedAt: "2026-12-22T14:05" };
+    const titles = draftTitles(
+      [
+        { id: "baru", createdAt: "2026-12-22T07:31:00.000Z", payload },
+        { id: "lama", createdAt, payload },
+      ],
+      "id",
+    );
+    assert.strictEqual(titles.get("lama")?.repeat, 1);
+    assert.strictEqual(titles.get("baru")?.repeat, 2);
+  });
+
+  it("memakai lokasi beli, lalu lokasi awal", () => {
+    assert.strictEqual(draftTitle({ createdAt, payload: { marketSource: "Pasar A", departureLocation: "Kampus" } }, "id").place, "Pasar A");
+    assert.strictEqual(draftTitle({ createdAt, payload: { marketSource: " ", departureLocation: "Kampus" } }, "id").place, "Kampus");
+  });
+
+  it("tanpa lokasi memakai jam berangkat WIB, cadangannya waktu dibuat", () => {
+    assert.deepStrictEqual(draftTitle({ createdAt, payload: { departedAt: "2026-12-22T14:01" } }, "id"), { place: null, when: "22 Des, 14:01" });
+    assert.strictEqual(draftTitle({ createdAt, payload: {} }, "id").when, "22 Des, 14:30");
   });
 });

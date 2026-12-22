@@ -13,8 +13,11 @@ import {
 import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
+import ConfirmModal from "../../../components/ui/ConfirmModal";
 import { BUTTON, BUTTON_ICON, CONTROL_ICON } from "../../../components/ui/controls";
-import { BOX, ERROR, HINT, INPUT, LABEL, WARNING } from "./wizard/styles.ts";
+import PhotoViewer from "../../../components/ui/PhotoViewer";
+import { useFileDrop } from "../../../components/ui/useFileDrop";
+import { ERROR, HINT, INPUT, LABEL, WARNING } from "./wizard/styles.ts";
 export interface PhotoGroup {
   files: File[];
   captions: string[];
@@ -26,9 +29,9 @@ export interface PhotoGroup {
  * JPG/JPEG/PNG tanpa batas ukuran (foto di atas 5 MB hanya diberi peringatan),
  * tiap foto wajib ber-caption.
  *
- * `initialCaptions` (dari draf yang dilanjutkan) hanya dibaca saat mount. Berkas
- * foto tidak tersimpan di draf, jadi caption-nya menunggu foto dipilih ulang dan
- * dipasangkan sesuai urutan; `captions` bisa lebih panjang dari `files`.
+ * `initialFiles`/`initialCaptions` hanya dibaca saat mount (pindah tahap atau
+ * draf dilanjutkan). Draf lama tanpa berkas menyisakan caption yang menunggu
+ * foto dipilih ulang, jadi `captions` bisa lebih panjang dari `files`.
  */
 export default function PhotosBlock({
   prefix,
@@ -36,6 +39,7 @@ export default function PhotosBlock({
   hint,
   error,
   initialCaptions = [],
+  initialFiles = [],
   onChange,
 }: {
   prefix: string;
@@ -43,21 +47,28 @@ export default function PhotosBlock({
   hint: string;
   error?: string;
   initialCaptions?: string[];
+  initialFiles?: File[];
   onChange: (photos: PhotoGroup) => void;
 }) {
   const previewRef = useRef<string[]>([]);
-  useEffect(
-    () => () => previewRef.current.forEach((url) => URL.revokeObjectURL(url)),
-    [],
-  );
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(initialFiles);
   const [previews, setPreviews] = useState<string[]>([]);
+  // Pratinjau dibuat di efek, bukan saat render, agar tidak tertinggal tercabut
+  // ketika React memasang ulang komponen.
+  useEffect(() => {
+    previewRef.current = initialFiles.map((file) => URL.createObjectURL(file));
+    setPreviews(previewRef.current.slice());
+    return () => previewRef.current.forEach((url) => URL.revokeObjectURL(url));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya saat mount
+  }, []);
   const [captions, setCaptions] = useState<string[]>(initialCaptions);
   const [note, setNote] = useState("");
+  const [viewing, setViewing] = useState<number | null>(null);
+  // Foto yang menunggu konfirmasi hapus.
+  const [removing, setRemoving] = useState<number | null>(null);
   const { t, locale } = useI18n();
 
-  const select = (list: FileList | null, input: HTMLInputElement) => {
-    const incoming = Array.from(list ?? []);
+  const addFiles = (incoming: File[]) => {
     // Ukuran tidak menyaring: yang ditolak hanya bukan JPG/JPEG/PNG atau di atas
     // pagar pengaman server. Batasnya baru disebut bila terlampaui.
     const images = incoming.filter((f) => isPhotoFile(f));
@@ -78,8 +89,14 @@ export default function PhotosBlock({
     setPreviews((prev) => [...prev, ...added]);
     setCaptions(nextCaptions);
     onChange({ files: nextFiles, captions: nextCaptions });
+  };
+
+  const select = (list: FileList | null, input: HTMLInputElement) => {
+    addFiles(Array.from(list ?? []));
     input.value = "";
   };
+
+  const drop = useFileDrop(addFiles);
 
   const remove = (index: number) => {
     URL.revokeObjectURL(previews[index]);
@@ -111,7 +128,7 @@ export default function PhotosBlock({
   );
 
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+    <fieldset {...drop.handlers} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className={`${LABEL} mb-2 p-0`}>{title}</legend>
       <div className="flex items-center justify-between gap-2">
         <p className={HINT}>{hint}</p>
@@ -120,11 +137,34 @@ export default function PhotosBlock({
       {note && !error && <p className={WARNING} role="status">{note}</p>}
       {error && <p className={ERROR} role="alert">{errorText(locale, error)}</p>}
       {previews.map((src, i) => (
-        <div key={src} className={`${BOX} flex-row items-center bg-[var(--st)]`}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={t("wizard.photo.preview", { n: i + 1 })} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
-          <label className="flex min-w-0 flex-1 flex-col gap-1" htmlFor={`${prefix}-photo-caption-${i}`}>
-            <span className={LABEL}>{t("wizard.photo.caption")}</span>
+        /* Ponsel: miniatur dan aksi sebaris, caption selebar kartu. md: caption di kanan miniatur. */
+        <div key={src} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-xl border border-[var(--bd)] bg-[var(--st)] p-4">
+          <button
+            type="button"
+            onClick={() => setViewing(i)}
+            aria-label={t("wizard.photo.zoom", { n: i + 1 })}
+            title={t("wizard.photo.zoom", { n: i + 1 })}
+            className="group relative h-20 w-20 cursor-zoom-in overflow-hidden rounded-xl border border-[var(--bd)] p-0 md:row-span-2 md:h-24 md:w-24"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={t("wizard.photo.preview", { n: i + 1 })} className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-105" />
+            <span aria-hidden="true" className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-lg bg-black/60 text-white">
+              <Icon name="expand" size={CONTROL_ICON} />
+            </span>
+          </button>
+          <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between">
+            <span className={LABEL}>{t("wizard.photo.number", { n: i + 1 })}</span>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setViewing(i)} aria-label={t("wizard.photo.zoom", { n: i + 1 })} title={t("wizard.photo.zoom", { n: i + 1 })} className={BUTTON_ICON}>
+                <Icon name="zoomIn" size={CONTROL_ICON} />
+              </button>
+              <button type="button" onClick={() => setRemoving(i)} aria-label={t("wizard.photo.remove", { n: i + 1 })} title={t("wizard.photo.remove", { n: i + 1 })} className={BUTTON_ICON}>
+                <Icon name="trash" size={CONTROL_ICON} />
+              </button>
+            </div>
+          </div>
+          <div className="col-span-2 flex min-w-0 flex-col gap-2 md:col-span-1 md:col-start-2">
+            <label className={LABEL} htmlFor={`${prefix}-photo-caption-${i}`}>{t("wizard.photo.caption")}</label>
             <input
               id={`${prefix}-photo-caption-${i}`}
               type="text"
@@ -135,17 +175,35 @@ export default function PhotosBlock({
               onChange={(e) => setCaption(i, e.target.value)}
               className={INPUT}
             />
-          </label>
-          <button type="button" onClick={() => remove(i)} aria-label={t("wizard.photo.remove", { n: i + 1 })} title={t("wizard.photo.remove", { n: i + 1 })} className={`${BUTTON_ICON} self-start`}>
-            <Icon name="close" size={CONTROL_ICON} />
-          </button>
+          </div>
         </div>
       ))}
-      <label className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed border-[var(--ctl)] bg-[var(--inp)] p-4 text-center focus-within:ring-2 focus-within:ring-[var(--navontx)]">
+      {removing !== null && (
+        <ConfirmModal
+          title={t("confirm.title")}
+          message={t("wizard.photo.confirmMessage", { n: removing + 1 })}
+          confirmLabel={t("wizard.photo.confirmYes")}
+          cancelLabel={t("picker.cancel")}
+          successMessage={t("wizard.photo.deleted", { n: removing + 1 })}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => remove(removing)}
+        />
+      )}
+      {viewing !== null && previews[viewing] && (
+        <PhotoViewer
+          src={previews[viewing]}
+          alt={captions[viewing]?.trim() || t("wizard.photo.preview", { n: viewing + 1 })}
+          onClose={() => setViewing(null)}
+        />
+      )}
+      <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed p-4 text-center focus-within:ring-2 focus-within:ring-[var(--navontx)] ${
+          drop.over ? "border-[var(--navontx)] bg-[var(--st)]" : "border-[var(--ctl)] bg-[var(--inp)]"
+        }`}>
         {fileInput(false)}
         <Icon name="upload" size={20} />
-        <span className={LABEL}>{t("wizard.photo.add")}</span>
+        <span className={LABEL}>{t(drop.over ? "wizard.photo.drop" : "wizard.photo.add")}</span>
         <span className={HINT}>{t("wizard.photo.multiple")}</span>
+        <span className={`${HINT} hidden md:block`}>{t("wizard.photo.dragHint")}</span>
       </label>
       <label className={`${BUTTON} focus-within:ring-2 focus-within:ring-[var(--navontx)] md:hidden`}>
         {fileInput(true)}

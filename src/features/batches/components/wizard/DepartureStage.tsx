@@ -52,6 +52,7 @@ export default function DepartureStage({ values, errors, change, photos }: Stage
           title={t("wizard.photo.departure")}
           hint={t("wizard.photo.format")}
           initialCaptions={photos.initialCaptions}
+          initialFiles={photos.initialFiles}
           error={photos.error}
           onChange={photos.onChange}
         />

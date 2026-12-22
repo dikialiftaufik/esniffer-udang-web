@@ -2,7 +2,7 @@
 
 import { useI18n } from "../../../../client/i18n/I18nProvider";
 import { isColdChainCompliant } from "../../../../shared/dataset/dataset.ts";
-import { coolerTempWarning, parseFormNumber } from "../../model/batch-wizard.ts";
+import { coolerTempWarning, parseFormNumber, shrimpRowCount } from "../../model/batch-wizard.ts";
 import { travelDuration } from "../../model/wizard-view.ts";
 import BatchPhotoPicker from "../BatchPhotoPicker";
 import WizardField, { type StageProps } from "./WizardField.tsx";
@@ -22,6 +22,8 @@ export default function ArrivalStage({ values, errors, change, photos }: StagePr
   });
   const countWarning = (value: string) =>
     parseFormNumber(value) !== null && Number(value) > 10 ? t("wizard.warn.count") : null;
+  const bought = shrimpRowCount(values.shrimpCount);
+  const boughtHint = bought ? t("wizard.arrival.bought", { count: bought }) : undefined;
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -40,12 +42,14 @@ export default function ArrivalStage({ values, errors, change, photos }: StagePr
           {...field("sampleShrimpCountRoomTemp")}
           type="number"
           label={t("wizard.field.countRoom")}
+          hint={boughtHint}
           warning={countWarning(values.sampleShrimpCountRoomTemp)}
         />
         <WizardField
           {...field("sampleShrimpCountCold")}
           type="number"
           label={t("wizard.field.countCold")}
+          hint={boughtHint}
           warning={countWarning(values.sampleShrimpCountCold)}
         />
         <WizardField
@@ -62,6 +66,7 @@ export default function ArrivalStage({ values, errors, change, photos }: StagePr
           <input
             id="deviationAck"
             type="checkbox"
+            className="ui-checkbox"
             checked={values.deviationAck}
             onChange={(e) => change({ deviationAck: e.target.checked, arrivedAt: values.arrivedAt })}
           />
@@ -75,6 +80,7 @@ export default function ArrivalStage({ values, errors, change, photos }: StagePr
           title={t("wizard.photo.arrival")}
           hint={t("wizard.photo.format")}
           initialCaptions={photos.initialCaptions}
+          initialFiles={photos.initialFiles}
           error={photos.error}
           onChange={photos.onChange}
         />

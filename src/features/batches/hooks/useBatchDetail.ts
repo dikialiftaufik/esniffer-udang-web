@@ -1,6 +1,5 @@
 "use client";
 
-import { errorText } from "../../../client/i18n/error-text.ts";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useSuccessNotice } from "../../../components/ui/SuccessNotice";
@@ -157,27 +156,21 @@ export function useBatchDetail() {
   };
 
   const handleLock = async () => {
-    if (
-      !window.confirm(
-        errorText(globalThis.document?.documentElement.lang ?? "id", `Kunci batch ${batchId}? Setelah terkunci tidak bisa diubah.`),
-      )
-    ) {
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
       await callJson(`/api/v1/batches/${encodeURIComponent(batchId)}/lock`, {});
-      notify(`Batch ${batchId} berhasil dikunci.`);
       refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengunci batch");
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const ending = useEndTesting({ batchId, callJson, notify, refresh });
+  const ending = useEndTesting({ batchId, callJson, refresh });
 
   const calibration = useBatchCalibration({
     batch,

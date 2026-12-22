@@ -102,6 +102,11 @@ const ERROR_KEYS: ReadonlyArray<[RegExp, MessageKey]> = [
   [/tiba harus setelah/, "wizard.error.arrivalOrder"],
   [/Melebihi 3 jam/, "wizard.error.duration"],
   [/alamat email/, "wizard.error.email"],
+  [/di masa depan/, "wizard.error.future"],
+  [/angka desimal/, "wizard.error.decimals"],
+  [/^Harus lebih dari 0\.$/, "wizard.error.positive"],
+  [/^Minimal 2 ekor/, "wizard.error.minShrimp"],
+  [/^Total kedua kelompok/, "wizard.error.groupTotal"],
   [/Format tanggal/, "wizard.error.date"],
 ];
 
