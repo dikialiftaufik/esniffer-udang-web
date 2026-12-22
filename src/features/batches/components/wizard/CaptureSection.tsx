@@ -36,7 +36,7 @@ export default function CaptureSection({
                 className={`${SEGMENT_BUTTON} min-w-0 flex-1 justify-center`}
               >
                 <Icon name={mode === "live" ? "play" : "clock"} size={CONTROL_ICON} />
-                <span className="truncate">{t(mode === "live" ? "wizard.capture.live" : "wizard.capture.range")}</span>
+                <span className="whitespace-normal text-left leading-4">{t(mode === "live" ? "wizard.capture.live" : "wizard.capture.range")}</span>
               </button>
             ))}
           </div>
