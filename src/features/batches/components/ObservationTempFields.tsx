@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
 import { formatMean, observationTempMean } from "../model/batch-wizard.ts";
 
 const rowInputCls =
@@ -25,25 +26,24 @@ export default function ObservationTempFields({
   values: readonly string[];
   onChangeRow: (index: number, value: string) => void;
 }) {
+  const { t } = useI18n();
   const mean = observationTempMean(values, count);
   return (
     <fieldset className="space-y-2">
       <legend className="text-[12px] font-mono text-white/75 mb-1">
-        Suhu udang per ekor (°C)
+        {t("detail.obs.legend")}
       </legend>
       <p className="text-[11px] font-mono text-white/45">
-        {count > 0
-          ? `Ukur suhu tiap udang pada sampel sesi ini (${count} ekor, sesuai jumlah udang per sesi grup).`
-          : "Jumlah udang per sesi grup ini belum terbaca sehingga baris pengukuran tidak bisa dibuat."}
+        {count > 0 ? t("detail.obs.measure", { count }) : t("detail.obs.noCount")}
       </p>
       {count === 0 ? (
         <p className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[11px] font-mono">
-          Periksa pengelompokan batch (ikon pensil) sebelum memulai sesi ini.
+          {t("detail.obs.check")}
         </p>
       ) : (
         <ol
           className="space-y-2"
-          aria-label={`${count} pengukuran suhu per ekor`}
+          aria-label={t("detail.obs.list", { count })}
         >
           {Array.from({ length: count }, (_, index) => {
             const row = index + 1;
@@ -60,7 +60,7 @@ export default function ObservationTempFields({
                 className="grid grid-cols-[minmax(64px,auto)_1fr] items-center gap-2"
               >
                 <span className="text-[12px] font-mono text-white/70">
-                  Udang {row}
+                  {t("detail.obs.shrimp", { n: row })}
                 </span>
                 <input
                   id={`obs-temp-${row}`}
@@ -69,7 +69,7 @@ export default function ObservationTempFields({
                   lang="en"
                   inputMode="decimal"
                   placeholder="°C"
-                  aria-label={`Suhu udang ${row} (°C)`}
+                  aria-label={t("detail.obs.shrimpTemp", { n: row })}
                   value={values[index] ?? ""}
                   onChange={(e) => onChangeRow(index, e.target.value)}
                   className={rowInputCls}
@@ -84,7 +84,7 @@ export default function ObservationTempFields({
           htmlFor="pre-temp"
           className="block text-[12px] font-mono text-white/75 mb-1"
         >
-          Suhu udang (°C)
+          {t("detail.obs.temp")}
         </label>
         <input
           id="pre-temp"
@@ -98,9 +98,7 @@ export default function ObservationTempFields({
           id="pre-temp-hint"
           className="text-[11px] font-mono text-white/45 mt-1"
         >
-          {count > 0
-            ? `Otomatis: rata-rata dari ${count} pengukuran per ekor.`
-            : "Otomatis terisi setelah baris pengukuran per ekor tersedia."}
+          {count > 0 ? t("detail.obs.auto", { count }) : t("detail.obs.autoLater")}
         </p>
       </div>
     </fieldset>

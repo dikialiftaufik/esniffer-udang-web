@@ -5,6 +5,7 @@ import { useState } from "react";
 interface SuccessNoticeProps {
   message: string | null;
   onDismiss: () => void;
+  dismissLabel?: string;
 }
 
 /**
@@ -17,6 +18,7 @@ interface SuccessNoticeProps {
 export default function SuccessNotice({
   message,
   onDismiss,
+  dismissLabel = "Tutup pemberitahuan",
 }: SuccessNoticeProps) {
   return (
     <div
@@ -34,7 +36,7 @@ export default function SuccessNotice({
           <button
             type="button"
             onClick={onDismiss}
-            aria-label="Tutup pemberitahuan"
+            aria-label={dismissLabel}
             className="shrink-0 w-5 h-5 leading-none rounded text-emerald-50/80 hover:bg-white/20 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200/80"
           >
             ×

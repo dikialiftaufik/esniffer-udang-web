@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../client/i18n/error-text.ts";
 import type { SessionModalState } from "../model/view-types.ts";
 
 import React, { useEffect, useState } from "react";
@@ -395,7 +396,9 @@ export function useSessionModal({
         if (
           "shrimpTempC" in changes &&
           original?.rows &&
-          !window.confirm("Mengubah suhu rata-rata akan menghapus suhu per udang sesi ini. Lanjutkan?")
+          !window.confirm(
+            errorText(globalThis.document?.documentElement.lang ?? "id", "Mengubah suhu rata-rata akan menghapus suhu per udang sesi ini. Lanjutkan?"),
+          )
         )
           return fail("Perubahan suhu dibatalkan. Koreksi per udang tersedia di Edit data.");
         if (Object.keys(changes).length) {

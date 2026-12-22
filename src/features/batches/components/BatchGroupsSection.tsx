@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import type { useBatchCalibration } from "../hooks/useBatchCalibration.ts";
 import type { useSessionModal } from "../hooks/useSessionModal.ts";
 
@@ -34,7 +36,7 @@ import {
   btnPrimary,
   cardCls,
   num,
-  tabelNumFmt,
+  tabelNum,
 } from "./detail-presentation.tsx";
 import GroupCalibrationPanel from "./GroupCalibrationPanel.tsx";
 interface Props {
@@ -149,6 +151,7 @@ export default function BatchGroupsSection({
     calibWire,
     resetCalibration,
   } = calibration;
+  const { t, locale } = useI18n();
 
   return (
     <>
@@ -156,7 +159,7 @@ export default function BatchGroupsSection({
         const seq =
           g.storageCondition === "cold" ? SD_TIMEPOINTS : SR_TIMEPOINTS;
         const taken = usedCodes(g);
-        const available = seq.filter((t) => !taken.has(t));
+        const available = seq.filter((code) => !taken.has(code));
         // Kalibrasi grup ini: status per langkah dan berapa langkah yang sudah habis.
         const calibRunOf = calibRun[g.groupId] ?? null;
         const calibDoneNow = calibrationDone(calibRunOf, nowMs);
@@ -172,20 +175,18 @@ export default function BatchGroupsSection({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-mono font-bold text-white tracking-widest">
                 {g.groupId} •{" "}
-                {g.storageCondition === "cold"
-                  ? "Suhu Dingin (4±1°C)"
-                  : "Suhu Ruang (25±2°C)"}{" "}
-                • {g.sampleShrimpCount} ekor
+                {t(g.storageCondition === "cold" ? "detail.group.cold" : "detail.group.room")}{" "}
+                • {t("detail.count", { count: g.sampleShrimpCount })}
               </h3>
               <p className="text-[11px] font-mono text-white/45">
-                Jadwal timepoint: {seq.join(" · ")}
+                {t("detail.group.schedule", { list: seq.join(" · ") })}
               </p>
             </div>
             {
               <div className="p-3 rounded-xl bg-cyan-950/20 border border-cyan-400/20 space-y-2">
                 <p className="text-[11px] font-mono text-cyan-100">
-                  Chamber tersimpan:{" "}
-                  {g.chamberId ? chamberName(g.chamberId) : "Belum dipilih"}
+                  {t("detail.group.savedChamber")}{" "}
+                  {g.chamberId ? chamberName(g.chamberId) : t("detail.group.notChosen")}
                 </p>
                 {isAdmin && !locked && (
                   <div className="flex flex-wrap items-end gap-2">
@@ -193,7 +194,7 @@ export default function BatchGroupsSection({
                       className="flex flex-col gap-1 text-[11px] font-mono text-white/80"
                       htmlFor={`cold-chamber-${g.groupId}`}
                     >
-                      Chamber untuk pencatatan dingin
+                      {t("detail.group.coldChamber")}
                       <select
                         id={`cold-chamber-${g.groupId}`}
                         value={coldChamberDraft[g.groupId] ?? g.chamberId ?? ""}
@@ -211,7 +212,7 @@ export default function BatchGroupsSection({
                         className="px-3 py-2 rounded-xl bg-black/25 border border-cyan-400/30 text-xs font-mono text-white min-h-[44px]"
                       >
                         <option value="" className="bg-slate-900">
-                          Pilih chamber
+                          {t("detail.group.pickChamber")}
                         </option>
                         {g.chamberId &&
                           !chambers.some((c) => c.id === g.chamberId) && (
@@ -219,7 +220,7 @@ export default function BatchGroupsSection({
                               value={g.chamberId}
                               className="bg-slate-900"
                             >
-                              {chamberName(g.chamberId)} (tersimpan)
+                              {chamberName(g.chamberId)} ({t("detail.group.saved")})
                             </option>
                           )}
                         {chambers.map((c) => (
@@ -246,19 +247,17 @@ export default function BatchGroupsSection({
                       className={btnPrimary}
                     >
                       {savingColdChamber === g.groupId
-                        ? "Menyimpan…"
-                        : "Simpan chamber"}
+                        ? t("detail.saving")
+                        : t("detail.group.saveChamber")}
                     </button>
                   </div>
                 )}
                 <p className="text-[10px] font-mono text-white/50">
-                  {g.coldStorageMode === "plain_fridge"
-                    ? "Pilih dan simpan chamber untuk pengujian baru."
-                    : "Chamber tersimpan otomatis menjadi pilihan awal untuk sesi pengujian baru."}
+                  {t(g.coldStorageMode === "plain_fridge" ? "detail.group.chooseHint" : "detail.group.defaultHint")}
                 </p>
                 {coldChamberErrors[g.groupId] && (
                   <p role="alert" className="text-xs font-mono text-rose-300">
-                    {coldChamberErrors[g.groupId]}
+                    {errorText(locale, coldChamberErrors[g.groupId] ?? "")}
                   </p>
                 )}
               </div>
@@ -268,20 +267,20 @@ export default function BatchGroupsSection({
               g.labWeightAfterG !== null) && (
               <details className="text-xs text-white/60">
                 <summary className="cursor-pointer min-h-11">
-                  Pengukuran awal historis
+                  {t("detail.group.history")}
                 </summary>
                 <dl className="grid sm:grid-cols-3 gap-3">
                   <DataPair
-                    label="Suhu awal grup (°C)"
-                    value={num(g.labTempC)}
+                    label={t("detail.group.labTemp")}
+                    value={num(g.labTempC, "", locale)}
                   />
                   <DataPair
-                    label="Berat sebelum (g)"
-                    value={num(g.labWeightBeforeG)}
+                    label={t("detail.group.before")}
+                    value={num(g.labWeightBeforeG, "", locale)}
                   />
                   <DataPair
-                    label="Berat sesudah (g)"
-                    value={num(g.labWeightAfterG)}
+                    label={t("detail.group.after")}
+                    value={num(g.labWeightAfterG, "", locale)}
                   />
                 </dl>
               </details>
@@ -292,22 +291,22 @@ export default function BatchGroupsSection({
                   <thead>
                     <tr className="text-[10px] uppercase tracking-widest font-mono text-white/50 border-b border-white/10">
                       <th scope="col" className="px-3 py-2">
-                        Tahap
+                        {t("detail.col.stage")}
                       </th>
                       <th scope="col" className="px-3 py-2">
-                        Timepoint
+                        {t("detail.col.timepoint")}
                       </th>
                       <th scope="col" className="px-3 py-2">
-                        Suhu
+                        {t("detail.col.temp")}
                       </th>
                       <th scope="col" className="px-3 py-2">
-                        Berat
+                        {t("detail.col.weight")}
                       </th>
                       <th scope="col" className="px-3 py-2">
-                        Foto
+                        {t("detail.col.photo")}
                       </th>
                       <th scope="col" className="px-3 py-2">
-                        Aksi
+                        {t("detail.col.action")}
                       </th>
                     </tr>
                   </thead>
@@ -331,22 +330,25 @@ export default function BatchGroupsSection({
                               open ditandai "berjalan", bukan jam rencana. */}
                           <td className="px-3 py-2">
                             <span className="block text-sm font-mono font-bold text-white whitespace-nowrap">
-                              Tahap {tahap}.
+                              {t("detail.stage.no", { n: tahap })}
                             </span>
                             {s.startedAtUtc && (
                               <span
                                 className="block text-[10px] font-mono text-white/55 whitespace-nowrap"
                                 title={
                                   s.endedAtUtc
-                                    ? `Mulai ${formatWibDateTime(new Date(s.startedAtUtc))}, selesai ${formatWibDateTime(new Date(s.endedAtUtc))}`
-                                    : `Mulai ${formatWibDateTime(new Date(s.startedAtUtc))}, belum selesai`
+                                    ? t("detail.stage.range", {
+                                        start: formatWibDateTime(new Date(s.startedAtUtc)),
+                                        end: formatWibDateTime(new Date(s.endedAtUtc)),
+                                      })
+                                    : t("detail.stage.rangeOpen", { start: formatWibDateTime(new Date(s.startedAtUtc)) })
                                 }
                               >
                                 (
                                 {formatWibClockRange(
                                   s.startedAtUtc,
                                   s.endedAtUtc,
-                                  s.status === "open" ? "berjalan" : "…",
+                                  s.status === "open" ? t("detail.stage.running") : "…",
                                 )}
                                 )
                               </span>
@@ -359,7 +361,7 @@ export default function BatchGroupsSection({
                               </span>
                               <span className="text-white/45">
                                 {" "}
-                                ({s.elapsedHours} jam)
+                                ({t("detail.hours", { n: s.elapsedHours })})
                               </span>
                             </div>
                             {s.status === "open" ? (
@@ -399,7 +401,7 @@ export default function BatchGroupsSection({
                                 }`}
                                 title={
                                   s.status === "incomplete"
-                                    ? "Selesai tanpa data tertaut — bisa diulang"
+                                    ? t("detail.stage.noData")
                                     : undefined
                                 }
                               >
@@ -422,7 +424,7 @@ export default function BatchGroupsSection({
                             {s.shrimpTempC === null ||
                             s.shrimpTempC === undefined
                               ? EM_DASH
-                              : `${tabelNumFmt.format(s.shrimpTempC)} °C`}
+                              : `${tabelNum(s.shrimpTempC, locale)} °C`}
                           </td>
                           <td
                             className="px-3 py-2 text-xs font-mono"
@@ -431,7 +433,7 @@ export default function BatchGroupsSection({
                             {s.shrimpWeightG === null ||
                             s.shrimpWeightG === undefined
                               ? EM_DASH
-                              : `${tabelNumFmt.format(s.shrimpWeightG)} g`}
+                              : `${tabelNum(s.shrimpWeightG, locale)} g`}
                           </td>
                           <td className="px-3 py-2">
                             {fotoTahap.length > 0 ? (
@@ -439,7 +441,7 @@ export default function BatchGroupsSection({
                                 type="button"
                                 onClick={() =>
                                   setPhotoViewer({
-                                    title: `Foto ${g.groupId} tahap ${tahap} (${s.timepointCode})`,
+                                    title: t("detail.stage.photosTitle", { group: g.groupId, n: tahap, code: s.timepointCode }),
                                     items: fotoTahap.map((p, i) => ({
                                       url: p.url,
                                       caption: p.caption,
@@ -448,14 +450,14 @@ export default function BatchGroupsSection({
                                   })
                                 }
                                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-cyan-200 text-[11px] font-mono"
-                                aria-label={`Lihat ${fotoTahap.length} foto tahap ${tahap} (${s.timepointCode})`}
-                                title="Tampilkan foto dan caption tahap ini"
+                                aria-label={t("detail.stage.viewPhotos", { count: fotoTahap.length, n: tahap, code: s.timepointCode })}
+                                title={t("detail.stage.showPhotos")}
                               >
                                 <CameraIcon
                                   className="w-3.5 h-3.5"
                                   aria-hidden="true"
                                 />
-                                {fotoTahap.length} foto
+                                {t("detail.stage.photoCount", { count: fotoTahap.length })}
                               </button>
                             ) : (
                               <span className="text-white/30 font-mono text-xs">
@@ -474,15 +476,15 @@ export default function BatchGroupsSection({
                                         setResultModalSessionId(s.sessionId)
                                       }
                                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-200 text-xs font-semibold font-mono transition-all"
-                                      title="Lihat grafik sensor dan hasil pengujian"
+                                      title={t("detail.stage.resultTitle")}
                                     >
-                                      <span>📈</span> Hasil
+                                      <span>📈</span> {t("detail.stage.result")}
                                     </button>
                                     <a
                                       href={`/api/v1/sessions/${encodeURIComponent(s.sessionId)}/export`}
                                       download
                                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-semibold font-mono transition-all"
-                                      title="Unduh CSV data sensor tahap ini"
+                                      title={t("detail.stage.csv")}
                                     >
                                       <span>📥</span> CSV
                                     </a>
@@ -493,8 +495,8 @@ export default function BatchGroupsSection({
                                     type="button"
                                     onClick={() => openSessionEdit(g, s)}
                                     className={btnAksi}
-                                    aria-label={`Edit data tahap ${tahap} (${s.timepointCode})`}
-                                    title="Edit suhu, berat, dan foto tahap ini"
+                                    aria-label={t("detail.stage.edit", { n: tahap, code: s.timepointCode })}
+                                    title={t("detail.stage.editTitle")}
                                   >
                                     <PencilIcon
                                       className="w-4 h-4"
@@ -507,8 +509,8 @@ export default function BatchGroupsSection({
                                     type="button"
                                     onClick={() => void handleReopen(s)}
                                     className={btnAksi}
-                                    aria-label={`Ulangi tahap ${tahap} (${s.timepointCode})`}
-                                    title="Buka ulang sesi untuk mengukur ulang timepoint ini"
+                                    aria-label={t("detail.stage.redo", { n: tahap, code: s.timepointCode })}
+                                    title={t("detail.stage.redoTitle")}
                                   >
                                     <RepeatIcon
                                       className="w-4 h-4"
@@ -528,8 +530,8 @@ export default function BatchGroupsSection({
                                     }
                                     disabled={busy || deletingSession}
                                     className={`${btnAksi} text-rose-300 hover:text-rose-200 hover:bg-rose-500/20 border-rose-500/30 flex items-center justify-center`}
-                                    aria-label={`Hapus tahap ${tahap} (${s.timepointCode})`}
-                                    title="Hapus tahap pengujian ini"
+                                    aria-label={t("detail.stage.delete", { n: tahap, code: s.timepointCode })}
+                                    title={t("detail.stage.deleteTitle")}
                                   >
                                     <span
                                       className="text-sm leading-none"
@@ -553,7 +555,7 @@ export default function BatchGroupsSection({
                                     }
                                     className="accent-emerald-500"
                                   />
-                                  Cleaning 70%
+                                  {t("detail.stage.cleaning")}
                                   <button
                                     type="button"
                                     onClick={() => void handleComplete(s)}
@@ -561,11 +563,11 @@ export default function BatchGroupsSection({
                                     className="px-2 py-1 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-100 text-[10px] font-mono font-bold disabled:opacity-50"
                                     title={
                                       !cleaning[s.sessionId]
-                                        ? "Centang cleaning 70% dulu"
-                                        : "Selesaikan sesi"
+                                        ? t("detail.stage.cleanFirst")
+                                        : t("detail.stage.finish")
                                     }
                                   >
-                                    Complete
+                                    {t("detail.stage.complete")}
                                   </button>
                                 </label>
                               )}
@@ -588,12 +590,11 @@ export default function BatchGroupsSection({
             )}
             {g.sessions.length === 0 && (
               <p className="text-xs font-mono text-white/50">
-                Belum ada sesi observasi. Pilih timepoint di bawah lalu mulai
-                sesi pertama.
+                {t("detail.group.empty")}
               </p>
             )}
             {g.endedAtUtc && (
-              <p className="text-xs font-mono text-amber-200">Pengujian sudah diakhiri.</p>
+              <p className="text-xs font-mono text-amber-200">{t("detail.group.ended")}</p>
             )}
             {isAdmin && !locked && !g.endedAtUtc && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -615,19 +616,19 @@ export default function BatchGroupsSection({
                         onChange={(e) =>
                           setTpSel({ ...tpSel, [g.groupId]: e.target.value })
                         }
-                        aria-label="Timepoint sesi baru"
+                        aria-label={t("detail.new.timepoint")}
                         className="px-3 py-2 rounded-xl bg-black/25 border border-white/10 text-xs font-mono text-white"
                       >
-                        {options.map((t) => (
-                          <option key={t} value={t} className="bg-slate-900">
-                            {t}
+                        {options.map((code) => (
+                          <option key={code} value={code} className="bg-slate-900">
+                            {code}
                           </option>
                         ))}
                         <option
                           value="CUSTOM"
                           className="bg-slate-900 text-cyan-300 font-bold"
                         >
-                          + Kustom (H... / D...)
+                          {t("detail.new.custom")}
                         </option>
                       </select>
                       {isCustom && (
@@ -640,9 +641,9 @@ export default function BatchGroupsSection({
                               [g.groupId]: e.target.value.toUpperCase(),
                             })
                           }
-                          placeholder="Misal H3 / D15"
+                          placeholder={t("detail.new.example")}
                           maxLength={8}
-                          aria-label="Input kode timepoint kustom"
+                          aria-label={t("detail.new.customLabel")}
                           className="w-28 px-3 py-2 rounded-xl bg-black/35 border border-cyan-400/50 text-xs font-mono text-cyan-200 placeholder:text-white/30 uppercase focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300"
                         />
                       )}
@@ -656,7 +657,7 @@ export default function BatchGroupsSection({
                       onChange={(e) =>
                         setChSel({ ...chSel, [g.groupId]: e.target.value })
                       }
-                      aria-label="Chamber sesi (opsional, wajib agar data tertaut)"
+                      aria-label={t("detail.new.chamber")}
                       className="px-3 py-2 rounded-xl bg-black/25 border border-white/10 text-xs font-mono text-white max-w-[180px]"
                     >
                       <option value="" className="bg-slate-900">
@@ -680,7 +681,7 @@ export default function BatchGroupsSection({
                         );
                         return device
                           ? `Device: ${device.mqttDeviceId}`
-                          : "Device: otomatis dari chamber";
+                          : t("detail.new.autoDevice");
                       })()}
                     </span>
                   </>
@@ -718,25 +719,25 @@ export default function BatchGroupsSection({
                     className={btnGhost}
                     title={
                       !calibDoneNow
-                        ? "Selesaikan 2 tahap kalibrasi dulu untuk rekam langsung"
-                        : "Mulai rekam langsung (live countdown)"
+                        ? t("detail.new.needCalibration")
+                        : t("detail.new.live")
                     }
                   >
-                    Start Tahap {tahapOf(g, nextTahapCode)}
+                    {t("detail.new.start", { n: tahapOf(g, nextTahapCode) })}
                   </button>
                   <button
                     onClick={() => void handleCreateSession(g, "time_range")}
                     disabled={busy}
                     className="px-3 py-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs font-mono font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-                    title="Ambil data telemetri sensor berdasarkan rentang waktu tertentu"
+                    title={t("detail.new.rangeTitle")}
                   >
-                    ⏱️ Ambil Data Waktu
+                    ⏱️ {t("detail.new.range")}
                   </button>
                 </div>
                 <p className="w-full text-[11px] font-mono text-white/45">
                   {(chSel[g.groupId] ?? g.chamberId)
-                    ? "Sensor chamber ditautkan ke sesi sesuai rentang pengujian."
-                    : "Pilih chamber sebelum membuat sesi pengujian."}
+                    ? t("detail.new.linked")
+                    : t("detail.new.pickFirst")}
                 </p>
               </div>
             )}

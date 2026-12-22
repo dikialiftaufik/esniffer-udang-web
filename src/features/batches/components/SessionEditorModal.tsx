@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import type { useSessionModal } from "../hooks/useSessionModal.ts";
 
 import {
@@ -17,7 +19,7 @@ import type { DeviceItem, GroupItem } from "../model/view-types.ts";
 import {
   DEFAULT_DURATION_MINS,
   EM_DASH,
-  dtFmt,
+  formatWhen,
 } from "./detail-presentation.tsx";
 import ObservationTempFields from "./ObservationTempFields";
 import {
@@ -66,6 +68,7 @@ export default function SessionEditorModal({
     dataCheckResult,
     handleSessionModalSubmit,
   } = session;
+  const { t, locale } = useI18n();
 
   return (
     <>
@@ -89,7 +92,7 @@ export default function SessionEditorModal({
               id="pre-session-title"
               className="text-base font-mono font-bold text-white"
             >
-              {sessionModal.mode === "edit" ? "Edit Tahap" : "Tahap"}{" "}
+              {t(sessionModal.mode === "edit" ? "detail.modal.editStage" : "detail.col.stage")}{" "}
               {modalGroup
                 ? tahapOf(modalGroup, sessionModal.timepointCode)
                 : ""}
@@ -109,7 +112,7 @@ export default function SessionEditorModal({
                       : "text-white/60 hover:text-white/90"
                   }`}
                 >
-                  🔴 Rekam Langsung (Live)
+                  🔴 {t("detail.modal.live")}
                 </button>
                 <button
                   type="button"
@@ -124,7 +127,7 @@ export default function SessionEditorModal({
                       : "text-white/60 hover:text-white/90"
                   }`}
                 >
-                  ⏱️ Rentang Waktu (Jam Tertentu)
+                  ⏱️ {t("detail.modal.range")}
                 </button>
               </div>
             )}
@@ -133,7 +136,7 @@ export default function SessionEditorModal({
                 role="alert"
                 className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-mono"
               >
-                {sessionModal.err}
+                {errorText(locale, sessionModal.err)}
               </p>
             )}
             <div className="space-y-3">
@@ -145,7 +148,7 @@ export default function SessionEditorModal({
                       htmlFor="pre-start-time"
                       className="block text-[12px] font-mono text-cyan-200 font-semibold mb-1"
                     >
-                      Waktu Mulai Pengujian (WIB)
+                      {t("detail.modal.start")}
                     </label>
                     <input
                       id="pre-start-time"
@@ -159,8 +162,7 @@ export default function SessionEditorModal({
                       className="w-full px-3 py-2 rounded-xl bg-black/30 border border-cyan-400/30 text-white text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                     />
                     <p className="text-[11px] font-mono text-cyan-200/60 mt-1">
-                      Format WIB (UTC+7). Masukkan tanggal dan jam mulai
-                      pengambilan data sensor.
+                      {t("detail.modal.startHint")}
                     </p>
                   </div>
 
@@ -169,7 +171,7 @@ export default function SessionEditorModal({
                       htmlFor="pre-dur-range"
                       className="block text-[12px] font-mono text-cyan-200 font-semibold mb-1"
                     >
-                      Periode / Durasi Pengujian (menit)
+                      {t("detail.modal.period")}
                     </label>
                     <input
                       id="pre-dur-range"
@@ -193,7 +195,7 @@ export default function SessionEditorModal({
                       className="w-full px-3 py-2 rounded-xl bg-black/30 border border-cyan-400/30 text-white text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                     />
                     <p className="text-[11px] font-mono text-cyan-200/60 mt-1">
-                      Default 15 menit (1 s/d 120 menit).
+                      {t("detail.modal.periodHint")}
                     </p>
                   </div>
 
@@ -205,7 +207,7 @@ export default function SessionEditorModal({
                           htmlFor="modal-chamber-select"
                           className="block text-[12px] font-mono text-cyan-200 font-semibold mb-1"
                         >
-                          Pilih Chamber Pengujian{" "}
+                          {t("detail.modal.chamber")}{" "}
                           <span className="text-rose-400">*</span>
                         </label>
                         <select
@@ -224,7 +226,7 @@ export default function SessionEditorModal({
                           className="w-full px-3 py-2 rounded-xl bg-black/30 border border-cyan-400/40 text-white text-xs font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
                         >
                           <option value="" className="bg-slate-900">
-                            -- Pilih Chamber --
+                            {t("detail.modal.pick")}
                           </option>
                           {chambers.map((c) => (
                             <option
@@ -242,8 +244,8 @@ export default function SessionEditorModal({
                               sessionModal.chamberId || null,
                             );
                             return dev
-                              ? `Device terhubung: ${dev.mqttDeviceId} (${dev.name})`
-                              : "Pilih chamber agar data telemetri sensor dapat ditarik";
+                              ? t("detail.modal.device", { id: dev.mqttDeviceId, name: dev.name })
+                              : t("detail.modal.needChamber");
                           })()}
                         </p>
                       </div>
@@ -260,7 +262,7 @@ export default function SessionEditorModal({
                       parsed.date.getTime() +
                         sessionModal.durationMinutes * 60_000,
                     );
-                    const startWibStr = dtFmt.format(parsed.date);
+                    const startWibStr = formatWhen(locale, parsed.date);
                     const endHourStr = new Intl.DateTimeFormat("id-ID", {
                       hour: "2-digit",
                       minute: "2-digit",
@@ -269,7 +271,7 @@ export default function SessionEditorModal({
 
                     const chamberCode = sessionModal.chamberId
                       ? chamberName(sessionModal.chamberId)
-                      : "⚠️ Chamber Belum Dipilih";
+                      : t("detail.modal.noChamber");
 
                     const startUtcIso = parsed.date
                       .toISOString()
@@ -293,7 +295,7 @@ export default function SessionEditorModal({
                         if (!res.ok) {
                           setDataCheckResult({
                             ok: false,
-                            msg: `Gagal memeriksa database (${res.status}).`,
+                            msg: t("detail.modal.checkFailed", { status: res.status }),
                           });
                           return;
                         }
@@ -301,12 +303,12 @@ export default function SessionEditorModal({
                         if (Array.isArray(json?.data) && json.data.length > 0) {
                           setDataCheckResult({
                             ok: true,
-                            msg: "✅ Data sensor ditemukan di database pada rentang waktu ini dan siap ditarik!",
+                            msg: t("detail.modal.found"),
                           });
                         } else {
                           setDataCheckResult({
                             ok: false,
-                            msg: "⚠️ Belum ada pembacaan sensor pada rentang waktu ini di chamber tersebut. Periksa apakah jam WIB atau tanggal sudah sesuai dengan waktu pengiriman data ESP32.",
+                            msg: t("detail.modal.notFound"),
                           });
                         }
                       } catch (checkErr) {
@@ -315,7 +317,7 @@ export default function SessionEditorModal({
                           msg:
                             checkErr instanceof Error
                               ? checkErr.message
-                              : "Gagal menghubungi server.",
+                              : t("detail.modal.noServer"),
                         });
                       } finally {
                         setCheckingData(false);
@@ -327,19 +329,18 @@ export default function SessionEditorModal({
                         <div>
                           <p className="text-white/80">
                             <span className="text-cyan-300 font-semibold">
-                              Rentang Waktu:
+                              {t("detail.modal.rangeLabel")}
                             </span>{" "}
                             {startWibStr} – {endHourStr} WIB (
-                            {sessionModal.durationMinutes} menit)
+                            {t("detail.modal.minutes", { n: sessionModal.durationMinutes })})
                           </p>
                           <p className="text-[10px] text-white/40">
-                            (Waktu UTC server: {startUtcIso} s/d {endUtcIso}{" "}
-                            UTC)
+                            ({t("detail.modal.utc", { from: startUtcIso, to: endUtcIso })})
                           </p>
                         </div>
                         <p className="text-white/60">
                           <span className="text-white/80 font-semibold">
-                            Target Chamber:
+                            {t("detail.modal.target")}
                           </span>{" "}
                           <span
                             className={
@@ -360,8 +361,8 @@ export default function SessionEditorModal({
                               className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 text-[11px] font-mono transition-colors disabled:opacity-50"
                             >
                               {checkingData
-                                ? "⏳ Memeriksa ke database…"
-                                : "🔍 Periksa Ketersediaan Data di Chamber Ini"}
+                                ? t("detail.modal.checking")
+                                : t("detail.modal.check")}
                             </button>
                             {dataCheckResult && (
                               <p
@@ -377,8 +378,7 @@ export default function SessionEditorModal({
                           </div>
                         )}
                         <p className="text-white/40 text-[10px]">
-                          Data sensor pada rentang waktu ini akan otomatis
-                          diambil dan dikaitkan ke tahap pengujian ini.
+                          {t("detail.modal.autoLink")}
                         </p>
                       </div>
                     );
@@ -390,14 +390,14 @@ export default function SessionEditorModal({
                     htmlFor="pre-dur"
                     className="block text-[12px] font-mono text-white/75 mb-1"
                   >
-                    Durasi pengujian (menit)
+                    {t("detail.modal.duration")}
                   </label>
                   <input
                     id="pre-dur"
                     type="number"
                     min="1"
                     max="120"
-                    aria-label="Durasi pengujian sensor dalam menit (1 - 120 menit)"
+                    aria-label={t("detail.modal.durationLabel")}
                     value={sessionModal.durationMinutes}
                     onChange={(e) =>
                       setSessionModal((m) =>
@@ -415,10 +415,7 @@ export default function SessionEditorModal({
                     className="w-full px-3 py-2.5 rounded-xl bg-black/25 border border-white/10 text-white text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   />
                   <p className="text-[11px] font-mono text-white/45 mt-1">
-                    Default {DEFAULT_DURATION_MINS} menit (1–120). Angka ini
-                    menjadi durasi sesi yang tersimpan dan rentang jam di kolom
-                    Tahap. Grafik hasil pengujian sensor akan otomatis
-                    ditampilkan saat pengujian selesai.
+                    {t("detail.modal.durationHint", { n: DEFAULT_DURATION_MINS })}
                   </p>
                 </div>
               ) : null}
@@ -431,11 +428,7 @@ export default function SessionEditorModal({
                   htmlFor="pre-sample-count"
                   className="block text-[12px] font-mono text-white/75 mb-1"
                 >
-                  Jumlah udang per sesi{" "}
-                  {modalGroup?.storageCondition === "cold"
-                    ? "suhu dingin (SD)"
-                    : "suhu ruang (SR)"}{" "}
-                  (ekor)
+                  {t(modalGroup?.storageCondition === "cold" ? "detail.modal.countCold" : "detail.modal.countRoom")}
                 </label>
                 <input
                   id="pre-sample-count"
@@ -443,7 +436,7 @@ export default function SessionEditorModal({
                   disabled
                   value={
                     modalGroup
-                      ? `${modalGroup.sampleShrimpCount} ekor`
+                      ? t("detail.count", { count: modalGroup.sampleShrimpCount })
                       : EM_DASH
                   }
                   aria-describedby="pre-sample-count-hint"
@@ -453,14 +446,12 @@ export default function SessionEditorModal({
                   id="pre-sample-count-hint"
                   className="text-[11px] font-mono text-white/45 mt-1"
                 >
-                  Dari pengelompokan batch. Untuk mengubahnya, koreksi
-                  pengelompokan lewat ikon pensil.
+                  {t("detail.modal.countHint")}
                 </p>
               </div>
               {sessionModal.mode === "create" && (
                 <p className="text-[11px] font-mono text-cyan-100/70">
-                  Isi hasil pengukuran saat chamber dibuka (tahap 2 kalibrasi):
-                  suhu tiap udang dan berat totalnya.
+                  {t("detail.modal.measureHint")}
                 </p>
               )}
               {sessionModal.mode === "create" ? (
@@ -472,8 +463,8 @@ export default function SessionEditorModal({
                       m
                         ? {
                             ...m,
-                            shrimpTemps: m.shrimpTemps.map((t, i) =>
-                              i === index ? value : t,
+                            shrimpTemps: m.shrimpTemps.map((old, i) =>
+                              i === index ? value : old,
                             ),
                           }
                         : null,
@@ -486,7 +477,7 @@ export default function SessionEditorModal({
                     htmlFor="pre-temp"
                     className="block text-[12px] font-mono text-white/75 mb-1"
                   >
-                    Suhu udang (°C)
+                    {t("detail.obs.temp")}
                   </label>
                   <input
                     id="pre-temp"
@@ -494,19 +485,18 @@ export default function SessionEditorModal({
                     step="any"
                     lang="en"
                     inputMode="decimal"
-                    aria-label="Suhu udang dalam derajat Celsius, titik desimal pakai titik"
+                    aria-label={t("detail.modal.tempLabel")}
                     value={sessionModal.shrimpTemps[0] ?? ""}
                     onChange={(e) =>
                       setSessionModal((m) =>
                         m ? { ...m, shrimpTemps: [e.target.value] } : null,
                       )
                     }
-                    placeholder="Contoh: 28.5"
+                    placeholder={t("detail.modal.tempExample")}
                     className="w-full px-3 py-2.5 rounded-xl bg-black/25 border border-white/10 text-white text-sm font-mono placeholder:text-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   />
                   <p className="text-[11px] font-mono text-white/45 mt-1">
-                    Angka desimal menggunakan titik, mis. 28.5 (tanpa batas
-                    rentang). Kosongkan untuk menghapus nilai tahap ini.
+                    {t("detail.modal.tempHint")}
                   </p>
                 </div>
               )}
@@ -515,29 +505,29 @@ export default function SessionEditorModal({
                   htmlFor="pre-weight"
                   className="block text-[12px] font-mono text-white/75 mb-1"
                 >
-                  Berat total udang (g)
+                  {t("detail.modal.weight")}
                 </label>
                 <input
                   id="pre-weight"
                   type="number"
                   step="0.1"
-                  aria-label="Berat total udang dalam gram, titik desimal pakai titik"
+                  aria-label={t("detail.modal.weightLabel")}
                   value={sessionModal.shrimpWeightG}
                   onChange={(e) =>
                     setSessionModal((m) =>
                       m ? { ...m, shrimpWeightG: e.target.value } : null,
                     )
                   }
-                  placeholder="Contoh: 478.5"
+                  placeholder={t("detail.modal.weightExample")}
                   className="w-full px-3 py-2.5 rounded-xl bg-black/25 border border-white/10 text-white text-sm font-mono placeholder:text-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 />
                 <p className="text-[11px] font-mono text-white/45 mt-1">
-                  Angka desimal menggunakan titik, mis. 478.5
+                  {t("detail.modal.weightHint")}
                 </p>
               </div>
               <div className="space-y-1.5">
                 <p className="block text-[12px] font-mono text-white/75">
-                  Foto dokumentasi
+                  {t("detail.modal.photos")}
                 </p>
                 <CaptionGuide />
                 <PhotoSourcePicker
@@ -556,7 +546,7 @@ export default function SessionEditorModal({
                           m
                             ? {
                                 ...m,
-                                err: `File dilewati: wajib JPG/JPEG/PNG, maksimal ${formatPhotoSize(PHOTO_MAX_BYTES)}.`,
+                                err: t("detail.modal.skipped", { size: formatPhotoSize(PHOTO_MAX_BYTES) }),
                               }
                             : null,
                         );
@@ -582,7 +572,7 @@ export default function SessionEditorModal({
                             err:
                               usable.length === incoming.length
                                 ? null
-                                : `Beberapa file dilewati: wajib JPG/JPEG/PNG, maksimal ${formatPhotoSize(PHOTO_MAX_BYTES)}.`,
+                                : t("detail.modal.someSkipped", { size: formatPhotoSize(PHOTO_MAX_BYTES) }),
                           }
                         : null,
                     );
@@ -593,12 +583,9 @@ export default function SessionEditorModal({
                     className="text-[11px] font-mono text-white/55"
                     role="status"
                   >
-                    {sessionModal.photos.length} foto siap dilampirkan ke tahap
-                    ini
-                    {sessionModal.photoCaptions.some((c) => c.trim() === "")
-                      ? " · isi caption sebelum menyimpan tahap"
-                      : ""}
-                    . Foto baru ditambahkan, tidak menggantikan yang lama.
+                    {t("detail.modal.attached", { count: sessionModal.photos.length })}
+                    {sessionModal.photoCaptions.some((c) => c.trim() === "") ? ` · ${t("detail.modal.needCaption")}` : ""}
+                    . {t("detail.photos.appended")}
                   </p>
                 )}
                 {sessionModal.photoPreviews.length > 0 && (
@@ -611,7 +598,7 @@ export default function SessionEditorModal({
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={src}
-                            alt={`Pratinjau foto ${i + 1}`}
+                            alt={t("detail.photos.preview", { n: i + 1 })}
                             className="w-full h-20 object-cover rounded-lg border border-white/10"
                           />
                           <p
@@ -620,14 +607,14 @@ export default function SessionEditorModal({
                           >
                             {formatPhotoSize(size)}
                             {oversize
-                              ? ` · > ${formatPhotoSize(PHOTO_WARN_BYTES)}, tetap bisa diunggah`
+                              ? ` · ${t("detail.photos.large", { size: formatPhotoSize(PHOTO_WARN_BYTES) })}`
                               : ""}
                           </p>
                           <input
                             type="text"
                             maxLength={MAX_PHOTO_CAPTION_LENGTH}
                             autoComplete="off"
-                            aria-label={`Caption foto ${i + 1}`}
+                            aria-label={t("detail.photos.captionOf", { n: i + 1 })}
                             value={sessionModal.photoCaptions[i] ?? ""}
                             onChange={(e) =>
                               setSessionModal((m) =>
@@ -666,7 +653,7 @@ export default function SessionEditorModal({
                                   : null,
                               );
                             }}
-                            aria-label={`Hapus foto ${i + 1} dari pilihan`}
+                            aria-label={t("detail.photos.unpick", { n: i + 1 })}
                             className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-rose-500/90 text-white text-[12px] font-bold leading-none flex items-center justify-center hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200"
                           >
                             ×
@@ -684,7 +671,7 @@ export default function SessionEditorModal({
                 disabled={sessionModal.busy}
                 className="flex-1 py-2.5 rounded-xl bg-transparent hover:bg-white/10 border border-white/15 text-white/80 text-sm font-mono font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
               >
-                Batal
+                {t("detail.cancel")}
               </button>
               <button
                 onClick={() => void handleSessionModalSubmit()}
@@ -698,12 +685,12 @@ export default function SessionEditorModal({
                 }`}
               >
                 {sessionModal.busy
-                  ? "Memproses…"
+                  ? t("detail.processing")
                   : sessionModal.mode === "edit"
-                    ? "Simpan Perubahan"
+                    ? t("detail.modal.save")
                     : sessionModal.captureMode === "time_range"
-                      ? "Ambil Data Sesi"
-                      : "Mulai Sesi (Live)"}
+                      ? t("detail.modal.fetch")
+                      : t("detail.modal.startLive")}
               </button>
             </div>
           </div>

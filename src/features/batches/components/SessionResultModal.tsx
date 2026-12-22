@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useEffect, useState } from "react";
 import {
   CartesianGrid,
@@ -74,6 +76,7 @@ export default function SessionResultModal({
   onClose,
 }: SessionResultModalProps) {
   const { apiFetch } = useAuth();
+  const { t, locale } = useI18n();
   const [data, setData] = useState<SessionData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +106,7 @@ export default function SessionResultModal({
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Gagal mengunduh CSV");
+      alert(errorText(locale, err instanceof Error ? err.message : "Gagal mengunduh CSV"));
     } finally {
       setIsDownloadingCsv(false);
     }
@@ -198,7 +201,7 @@ export default function SessionResultModal({
                 {session?.timepointCode ?? "Timepoint"}
               </span>
               <span className="text-xs font-mono text-white/50">
-                ({session?.elapsedHours ?? 0} jam)
+                ({t("detail.hours", { n: session?.elapsedHours ?? 0 })})
               </span>
               <span
                 className={`text-[10px] px-2 py-0.5 rounded font-mono uppercase font-bold border ${
@@ -214,7 +217,7 @@ export default function SessionResultModal({
               id="session-result-title"
               className="text-lg sm:text-xl font-mono font-bold text-white mt-1"
             >
-              Hasil Pengujian Sensor — {session?.groupId}
+              {t("detail.result.title")} — {session?.groupId}
             </h2>
             <p className="text-xs font-mono text-white/60">
               Chamber: {session?.chamber?.name ?? "—"} • Device:{" "}
@@ -227,13 +230,13 @@ export default function SessionResultModal({
               onClick={() => void handleDownloadCsv()}
               disabled={isDownloadingCsv || isLoading || !readings.length}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-xs font-mono font-bold transition-all disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              title="Unduh seluruh data pembacaan sensor tahap ini sebagai file CSV"
+              title={t("detail.result.csvTitle")}
             >
-              <span>📥</span> {isDownloadingCsv ? "Mengunduh…" : "Unduh CSV"}
+              <span>📥</span> {t(isDownloadingCsv ? "detail.result.downloading" : "detail.result.csv")}
             </button>
             <button
               onClick={onClose}
-              aria-label="Tutup modal hasil pengujian"
+              aria-label={t("detail.result.closeLabel")}
               className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/70 hover:text-white transition-colors"
             >
               ✕
@@ -245,12 +248,12 @@ export default function SessionResultModal({
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-cyan-300">
             <div className="w-8 h-8 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin" />
             <p className="text-xs font-mono">
-              Memuat deret data pengujian sensor…
+              {t("detail.result.loading")}
             </p>
           </div>
         ) : error ? (
           <div className="p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-200 text-xs font-mono">
-            {error}
+            {errorText(locale, error)}
           </div>
         ) : (
           <>
@@ -258,7 +261,7 @@ export default function SessionResultModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-1">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-white/50">
-                  Durasi Pengujian
+                  {t("detail.modal.durationShort")}
                 </p>
                 <p className="text-base font-mono font-bold text-cyan-300">
                   {formatSeconds(session?.durationSeconds)}
@@ -271,7 +274,7 @@ export default function SessionResultModal({
 
               <div className="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-1">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-white/50">
-                  Berat Udang
+                  {t("detail.result.weight")}
                 </p>
                 <p className="text-base font-mono font-bold text-emerald-300">
                   {session?.sampleWeightG !== null &&
@@ -280,13 +283,13 @@ export default function SessionResultModal({
                     : "—"}
                 </p>
                 <p className="text-[10px] font-mono text-white/40">
-                  Timbangan timepoint
+                  {t("detail.result.weightNote")}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-1">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-white/50">
-                  Suhu Udang
+                  {t("detail.result.temp")}
                 </p>
                 <p className="text-base font-mono font-bold text-amber-300">
                   {session?.sampleTempC !== null &&
@@ -295,20 +298,19 @@ export default function SessionResultModal({
                     : "—"}
                 </p>
                 <p className="text-[10px] font-mono text-white/40">
-                  Suhu sampel laboratorium
+                  {t("detail.result.tempNote")}
                 </p>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-1">
                 <p className="text-[10px] font-mono uppercase tracking-wider text-white/50">
-                  Total Pembacaan
+                  {t("detail.result.total")}
                 </p>
                 <p className="text-base font-mono font-bold text-purple-300">
-                  {metrics?.totalReadings ?? 0} titik
+                  {t("detail.result.points", { n: metrics?.totalReadings ?? 0 })}
                 </p>
                 <p className="text-[10px] font-mono text-white/40">
-                  {metrics?.baselineCount ?? 0} baseline •{" "}
-                  {metrics?.sampleCount ?? 0} sampel
+                  {t("detail.result.split", { baseline: metrics?.baselineCount ?? 0, sample: metrics?.sampleCount ?? 0 })}
                 </p>
               </div>
             </div>
@@ -326,7 +328,7 @@ export default function SessionResultModal({
                         : "bg-white/5 hover:bg-white/10 text-white/60"
                     }`}
                   >
-                    Sensor Gas (MQ-137, MQ-136, MQ-4)
+                    {t("detail.result.gasTab")}
                   </button>
                   <button
                     type="button"
@@ -337,12 +339,12 @@ export default function SessionResultModal({
                         : "bg-white/5 hover:bg-white/10 text-white/60"
                     }`}
                   >
-                    Suhu & Kelembaban (DHT-22)
+                    {t("detail.result.climateTab")}
                   </button>
                 </div>
                 <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono text-white/50">
                   <span className="w-2.5 h-2.5 rounded bg-cyan-500/30 border border-cyan-400/40 inline-block" />
-                  <span>Area Arsiran: Fase Baseline (120 dtk awal)</span>
+                  <span>{t("detail.result.shaded")}</span>
                 </div>
               </div>
 
@@ -350,8 +352,7 @@ export default function SessionResultModal({
               {readings.length === 0 ? (
                 <div className="py-16 text-center rounded-2xl bg-black/20 border border-white/10">
                   <p className="text-xs font-mono text-white/50">
-                    Tidak ada pembacaan sensor yang terekam pada rentang waktu
-                    sesi ini.
+                    {t("detail.result.empty")}
                   </p>
                 </div>
               ) : (
@@ -386,7 +387,7 @@ export default function SessionResultModal({
                           color: "#fff",
                         }}
                         labelFormatter={(sec) =>
-                          `Detik ke-${sec} (${formatSeconds(Number(sec))})`
+                          t("detail.result.second", { sec: String(sec), time: formatSeconds(Number(sec)) })
                         }
                       />
                       <Legend
@@ -410,7 +411,7 @@ export default function SessionResultModal({
                           <Line
                             type="monotone"
                             dataKey="mq137"
-                            name="MQ-137 (Amonia/Busuk)"
+                            name={t("detail.result.mq137")}
                             stroke="#38bdf8"
                             dot={false}
                             strokeWidth={2}
@@ -426,7 +427,7 @@ export default function SessionResultModal({
                           <Line
                             type="monotone"
                             dataKey="mq4"
-                            name="MQ-4 (Metana)"
+                            name={t("detail.result.mq4")}
                             stroke="#34d399"
                             dot={false}
                             strokeWidth={2}
@@ -437,7 +438,7 @@ export default function SessionResultModal({
                           <Line
                             type="monotone"
                             dataKey="temperature"
-                            name="Suhu DHT-22 (°C)"
+                            name={t("detail.result.dhtTemp")}
                             stroke="#f59e0b"
                             dot={false}
                             strokeWidth={2}
@@ -445,7 +446,7 @@ export default function SessionResultModal({
                           <Line
                             type="monotone"
                             dataKey="humidity"
-                            name="Kelembaban DHT-22 (%)"
+                            name={t("detail.result.dhtHumidity")}
                             stroke="#60a5fa"
                             dot={false}
                             strokeWidth={2}
@@ -461,16 +462,16 @@ export default function SessionResultModal({
             {/* Analisis Statistik Respon Sensor (Baseline vs Peak vs Delta) */}
             <div className="space-y-2">
               <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-300/80">
-                Analisis Respon Gas Sensor
+                {t("detail.result.analysis")}
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-2xl bg-black/20 border border-cyan-500/20 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono font-bold text-cyan-300">
-                      MQ-137 (Amonia)
+                      {t("detail.result.ammonia")}
                     </span>
                     <span className="text-[10px] font-mono text-cyan-400/60">
-                      Aroma Busuk
+                      {t("detail.result.smell")}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1 text-[11px] font-mono">
@@ -481,7 +482,7 @@ export default function SessionResultModal({
                       </p>
                     </div>
                     <div>
-                      <p className="text-white/40 text-[9px]">Puncak</p>
+                      <p className="text-white/40 text-[9px]">{t("detail.result.peak")}</p>
                       <p className="text-white/80">
                         {metrics?.peak.mq137 ?? "—"}
                       </p>
@@ -506,7 +507,7 @@ export default function SessionResultModal({
                       MQ-136 (H₂S)
                     </span>
                     <span className="text-[10px] font-mono text-purple-400/60">
-                      Sulfida
+                      {t("detail.result.sulfide")}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1 text-[11px] font-mono">
@@ -517,7 +518,7 @@ export default function SessionResultModal({
                       </p>
                     </div>
                     <div>
-                      <p className="text-white/40 text-[9px]">Puncak</p>
+                      <p className="text-white/40 text-[9px]">{t("detail.result.peak")}</p>
                       <p className="text-white/80">
                         {metrics?.peak.mq136 ?? "—"}
                       </p>
@@ -539,10 +540,10 @@ export default function SessionResultModal({
                 <div className="p-3.5 rounded-2xl bg-black/20 border border-emerald-500/20 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-mono font-bold text-emerald-300">
-                      MQ-4 (Metana)
+                      {t("detail.result.mq4")}
                     </span>
                     <span className="text-[10px] font-mono text-emerald-400/60">
-                      Hidrokarbon
+                      {t("detail.result.hydrocarbon")}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-1 text-[11px] font-mono">
@@ -553,7 +554,7 @@ export default function SessionResultModal({
                       </p>
                     </div>
                     <div>
-                      <p className="text-white/40 text-[9px]">Puncak</p>
+                      <p className="text-white/40 text-[9px]">{t("detail.result.peak")}</p>
                       <p className="text-white/80">
                         {metrics?.peak.mq4 ?? "—"}
                       </p>
@@ -578,7 +579,7 @@ export default function SessionResultModal({
             {session?.photos && session.photos.length > 0 && (
               <div className="space-y-2 border-t border-white/10 pt-3">
                 <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-white/70">
-                  Dokumentasi Foto Udang ({session.photos.length})
+                  {t("detail.result.photos", { count: session.photos.length })}
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {session.photos.map((p) => (
@@ -589,7 +590,7 @@ export default function SessionResultModal({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={`/${p.url}`}
-                        alt={p.caption || "Foto udang"}
+                        alt={p.caption || t("detail.result.photoAlt")}
                         className="w-full h-24 object-cover"
                       />
                       {p.caption && (
@@ -609,7 +610,7 @@ export default function SessionResultModal({
           <div>
             {readings.length > 0 && (
               <span className="text-[11px] font-mono text-white/50">
-                {readings.length} titik pembacaan sensor siap diekspor ke CSV.
+                {t("detail.result.ready", { n: readings.length })}
               </span>
             )}
           </div>
@@ -622,15 +623,15 @@ export default function SessionResultModal({
             >
               <span>📥</span>{" "}
               {isDownloadingCsv
-                ? "Memproses Ekspor CSV…"
-                : `Unduh CSV Hasil (${session?.timepointCode ?? "Tahap"})`}
+                ? t("detail.result.exporting")
+                : t("detail.result.csvOf", { code: session?.timepointCode ?? t("detail.col.stage") })}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-mono text-xs font-bold transition-colors"
             >
-              Tutup
+              {t("detail.close")}
             </button>
           </div>
         </div>

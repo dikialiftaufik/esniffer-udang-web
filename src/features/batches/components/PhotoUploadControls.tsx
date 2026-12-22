@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
 import { CameraIcon, GalleryIcon } from "../../../components/ui/icons";
 import { PHOTO_ACCEPT } from "../../../shared/dataset/dataset.ts";
 
@@ -31,6 +32,7 @@ export function PhotoSourcePicker({
   onFiles: (list: FileList | null, input: HTMLInputElement) => void;
   multiple?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <input
@@ -48,7 +50,7 @@ export function PhotoSourcePicker({
       />
       <label htmlFor={`${id}-gallery`} className={sourceBtnCls}>
         <GalleryIcon className="w-4 h-4" />
-        Pilih dari galeri
+        {t("detail.picker.gallery")}
       </label>
       <input
         id={`${id}-camera`}
@@ -66,7 +68,7 @@ export function PhotoSourcePicker({
       />
       <label htmlFor={`${id}-camera`} className={`${sourceBtnCls} md:hidden`}>
         <CameraIcon className="w-4 h-4" />
-        Ambil dari kamera
+        {t("detail.picker.camera")}
       </label>
     </div>
   );
@@ -76,23 +78,22 @@ const codeCls = "px-1 py-0.5 rounded bg-black/35 text-cyan-200 font-mono";
 const guideTextCls = "text-[11px] font-mono text-white/70 leading-relaxed";
 
 export function CaptionGuide() {
+  const { t } = useI18n();
   return (
     <div className="rounded-xl bg-cyan-950/30 border border-cyan-400/25 px-3 py-2 space-y-1">
       <p className="text-[11px] font-mono text-cyan-100">
-        Format caption:{" "}
+        {t("detail.guide.format")}{" "}
         <code className={codeCls}>
           kegiatan-udang&lt;no&gt;-tahap&lt;no&gt;-sr/sd
         </code>
       </p>
       <p className={guideTextCls}>
-        Contoh: <code className={codeCls}>suhu-udang1-tahap1-sr</code> —
-        kegiatan suhu, udang no. 1, tahap 1, simpan suhu ruang.
+        {t("detail.guide.example")} <code className={codeCls}>suhu-udang1-tahap1-sr</code> — {t("detail.guide.meaning")}
       </p>
       <p className={guideTextCls}>
-        <strong className="text-white/85">sr</strong> = suhu ruang,{" "}
-        <strong className="text-white/85">sd</strong> = suhu dingin. Foto tanpa
-        tahap (kondisi awal, pengelompokan) cukup{" "}
-        <code className={codeCls}>kegiatan-udang&lt;no&gt;</code>, mis.{" "}
+        <strong className="text-white/85">sr</strong> = {t("detail.guide.sr")},{" "}
+        <strong className="text-white/85">sd</strong> = {t("detail.guide.sd")}. {t("detail.guide.noStage")}{" "}
+        <code className={codeCls}>kegiatan-udang&lt;no&gt;</code>, {t("detail.guide.eg")}{" "}
         <code className={codeCls}>berat-udang1</code>.
       </p>
     </div>

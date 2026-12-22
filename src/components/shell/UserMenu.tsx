@@ -1,5 +1,7 @@
 "use client";
 
+import { errorText } from "../../client/i18n/error-text.ts";
+import { useI18n } from "../../client/i18n/I18nProvider";
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import {
@@ -18,6 +20,7 @@ const menuItemClass =
 
 /** Menu akun: identitas operator, jalan pintas ADMIN, pencatatan, dan logout. */
 export default function UserMenu({ user, onAddChamber }: UserMenuProps) {
+  const { t, locale } = useI18n();
   const { logout } = useAuth();
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -110,7 +113,7 @@ export default function UserMenu({ user, onAddChamber }: UserMenuProps) {
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-controls="profile-menu"
-        aria-label="Menu pengguna"
+        aria-label={t("detail.shell.userMenu")}
         className="flex items-center gap-2.5 min-h-[44px] px-2 pr-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
       >
         <span className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-mono font-black text-white text-sm">
@@ -148,16 +151,16 @@ export default function UserMenu({ user, onAddChamber }: UserMenuProps) {
         <span
           role="alert"
           className="absolute right-0 top-full mt-1 text-[9px] font-mono text-rose-300 max-w-[180px] truncate"
-          title={logoutError}
+          title={errorText(locale, logoutError)}
         >
-          {logoutError}
+          {errorText(locale, logoutError)}
         </span>
       )}
       {menuOpen && (
         <div
           role="menu"
           id="profile-menu"
-          aria-label="Menu akun"
+          aria-label={t("detail.shell.accountMenu")}
           style={{
             background: "linear-gradient(180deg, #24407f 0%, #16295c 100%)",
             boxShadow: "0 20px 60px -10px rgba(0,0,0,0.7)",
@@ -208,7 +211,7 @@ export default function UserMenu({ user, onAddChamber }: UserMenuProps) {
                     />
                   </svg>
                 </span>
-                Tambah Chamber
+                {t("detail.shell.addChamber")}
               </button>
             )}
             <Link
@@ -237,7 +240,7 @@ export default function UserMenu({ user, onAddChamber }: UserMenuProps) {
                   />
                 </svg>
               </span>
-              Pencatatan
+              {t("detail.shell.records")}
             </Link>
             <button
               role="menuitem"
@@ -269,7 +272,7 @@ export default function UserMenu({ user, onAddChamber }: UserMenuProps) {
                   />
                 </svg>
               </span>
-              {isLoggingOut ? "Keluar…" : "Keluar"}
+              {t(isLoggingOut ? "detail.shell.loggingOut" : "detail.shell.logout")}
             </button>
           </div>
         </div>

@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  busyLabel?: string;
   tone?: "danger" | "primary";
   busy?: boolean;
   error?: string | null;
@@ -26,6 +27,7 @@ export default function ConfirmDialog({
   message,
   confirmLabel = "Ya, lanjutkan",
   cancelLabel = "Batal",
+  busyLabel = "Memproses…",
   tone = "danger",
   busy = false,
   error = null,
@@ -105,7 +107,7 @@ export default function ConfirmDialog({
             disabled={busy}
             className={`flex-1 py-2.5 rounded-xl border text-sm font-mono font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 ${confirmCls}`}
           >
-            {busy ? "Memproses…" : confirmLabel}
+            {busy ? busyLabel : confirmLabel}
           </button>
         </div>
       </div>

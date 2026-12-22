@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
 import type { useBatchPhotos } from "../hooks/useBatchPhotos.ts";
 
 import {
@@ -60,12 +61,13 @@ export default function BatchPhotoSection({
     setFileCaptions,
     removePhoto,
   } = photos;
+  const { t } = useI18n();
 
   return (
     <>
       <div className={cardCls}>
         <h3 className="text-sm font-mono font-bold text-white tracking-widest">
-          FOTO DOKUMENTASI ({batch.photos.length})
+          {t("detail.photos.title", { count: batch.photos.length })}
         </h3>
         {isAdmin && !locked && <CaptionGuide />}
         {batch.photos.length > 0 && (
@@ -75,12 +77,12 @@ export default function BatchPhotoSection({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={`/${p.url}`}
-                  alt={p.caption || `Dokumentasi batch ${i + 1}`}
+                  alt={p.caption || t("detail.photos.alt", { n: i + 1 })}
                   className="w-full h-20 object-cover rounded-lg border border-white/10"
                 />
                 {p.groupId ? (
                   <span
-                    aria-label={`Foto grup ${p.groupId.slice(-2)}`}
+                    aria-label={t("detail.photos.group", { code: p.groupId.slice(-2) })}
                     className="absolute top-1 left-1 z-10 px-1.5 py-0.5 rounded-md bg-cyan-500/30 border border-cyan-300/40 text-cyan-100 text-[9px] font-mono font-bold"
                   >
                     {p.groupId.slice(-2)}
@@ -94,7 +96,7 @@ export default function BatchPhotoSection({
                       autoComplete="off"
                       value={captionEdits[p.url] ?? p.caption}
                       aria-required="true"
-                      aria-label={`Caption foto ${i + 1}`}
+                      aria-label={t("detail.photos.captionOf", { n: i + 1 })}
                       onChange={(e) =>
                         setCaptionEdits((prev) => ({
                           ...prev,
@@ -128,12 +130,12 @@ export default function BatchPhotoSection({
                     onClick={() =>
                       setConfirmPhoto({
                         photoUrl: p.url,
-                        message: `Hapus foto ${i + 1} dari batch ini? File dihapus permanen.`,
+                        message: t("detail.photos.deleteMessage", { n: i + 1 }),
                       })
                     }
                     disabled={busy}
-                    aria-label={`Hapus foto ${i + 1}`}
-                    title={`Hapus foto ${i + 1}`}
+                    aria-label={t("detail.photos.delete", { n: i + 1 })}
+                    title={t("detail.photos.delete", { n: i + 1 })}
                     className="absolute top-1 right-1 w-8 h-8 rounded-full bg-black/60 hover:bg-rose-500/80 border border-white/20 text-white text-xs font-bold leading-none flex items-center justify-center transition-colors disabled:opacity-50"
                   >
                     ×
@@ -152,7 +154,8 @@ export default function BatchPhotoSection({
                 disabled={busy || photoReadyCount === 0}
                 className={btnPrimary}
               >
-                Upload{photoReadyCount > 0 ? ` (${photoReadyCount})` : ""}
+                {t("detail.photos.uploadAll")}
+                {photoReadyCount > 0 ? ` (${photoReadyCount})` : ""}
               </button>
             </div>
             {files.length > 0 && (
@@ -161,12 +164,11 @@ export default function BatchPhotoSection({
                   className="text-[11px] font-mono text-white/55"
                   role="status"
                 >
-                  {files.length} foto di daftar · {photoReadyCount} siap
-                  diunggah
+                  {t("detail.photos.listed", { count: files.length, ready: photoReadyCount })}
                   {files.length > photoReadyCount
-                    ? ` · ${files.length - photoReadyCount} menunggu caption`
+                    ? ` · ${t("detail.photos.waiting", { count: files.length - photoReadyCount })}`
                     : ""}
-                  . Foto baru ditambahkan, tidak menggantikan yang lama.
+                  . {t("detail.photos.appended")}
                 </p>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {filePreviews.map((src, i) => {
@@ -177,7 +179,7 @@ export default function BatchPhotoSection({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={src}
-                          alt={`Pratinjau foto ${i + 1}`}
+                          alt={t("detail.photos.preview", { n: i + 1 })}
                           className="w-full h-20 object-cover rounded-lg border border-white/10"
                         />
                         {/* Ukuran selalu tampil: >5 MB memicu peringatan, bukan penolakan. */}
@@ -187,14 +189,14 @@ export default function BatchPhotoSection({
                         >
                           {formatPhotoSize(size)}
                           {oversize
-                            ? ` · > ${formatPhotoSize(PHOTO_WARN_BYTES)}, tetap bisa diunggah`
+                            ? ` · ${t("detail.photos.large", { size: formatPhotoSize(PHOTO_WARN_BYTES) })}`
                             : ""}
                         </p>
                         <label
                           className="flex items-center gap-1 text-[11px] font-mono font-semibold text-white/85"
                           htmlFor={`upload-caption-${i}`}
                         >
-                          Caption{" "}
+                          {t("detail.photos.caption")}{" "}
                           <span aria-hidden="true" className="text-rose-400">
                             *
                           </span>
@@ -223,16 +225,16 @@ export default function BatchPhotoSection({
                           disabled={
                             busy || (fileCaptions[i] ?? "").trim() === ""
                           }
-                          aria-label={`Unggah foto ${i + 1} sekarang`}
-                          title="Unggah foto ini saja, tanpa menunggu foto lain bercaption"
+                          aria-label={t("detail.photos.uploadNow", { n: i + 1 })}
+                          title={t("detail.photos.uploadOne")}
                           className="w-full px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-[11px] font-mono font-bold transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                         >
-                          Unggah
+                          {t("detail.photos.upload")}
                         </button>
                         <button
                           type="button"
                           onClick={() => removePhoto(i)}
-                          aria-label={`Hapus foto ${i + 1} dari pilihan`}
+                          aria-label={t("detail.photos.unpick", { n: i + 1 })}
                           className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-rose-500/90 text-white text-[12px] font-bold leading-none flex items-center justify-center hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200"
                         >
                           ×

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "../../../client/i18n/error-text.ts";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useSuccessNotice } from "../../../components/ui/SuccessNotice";
@@ -158,7 +159,7 @@ export function useBatchDetail() {
   const handleLock = async () => {
     if (
       !window.confirm(
-        `Kunci batch ${batchId}? Setelah terkunci tidak bisa diubah.`,
+        errorText(globalThis.document?.documentElement.lang ?? "id", `Kunci batch ${batchId}? Setelah terkunci tidak bisa diubah.`),
       )
     ) {
       return;

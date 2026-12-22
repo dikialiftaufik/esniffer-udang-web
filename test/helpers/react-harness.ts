@@ -1,3 +1,4 @@
+import { translate, type MessageKey } from "../../src/client/i18n/translate.ts";
 import { errorText } from "../../src/client/i18n/error-text.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -106,6 +107,15 @@ export function createReactHarness() {
     const require = (name: string) => {
       if (name === "react") return react;
       if (name.endsWith("/client/i18n/error-text.ts")) return { errorText };
+      // Tes yang tidak peduli bahasa mendapat kamus Indonesia.
+      if (name.endsWith("/client/i18n/I18nProvider") && !(name in modules))
+        return {
+          useI18n: () => ({
+            locale: "id",
+            setLocale() {},
+            t: (key: MessageKey, params?: Record<string, string | number>) => translate("id", key, params),
+          }),
+        };
       assert.ok(name in modules, `Impor tak terduga di ${file}: ${name}`);
       return modules[name];
     };

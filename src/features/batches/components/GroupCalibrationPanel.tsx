@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { errorText } from "../../../client/i18n/error-text.ts";
 import {
   CALIBRATION_MAX_MINS,
   CALIBRATION_MIN_MINS,
@@ -44,11 +46,12 @@ export default function GroupCalibrationPanel({
   calibDoneCount,
   resetCalibration,
 }: Props) {
+  const { t, locale } = useI18n();
   return (
     <>
       <div className="w-full space-y-2 pt-1">
         <p className="text-[11px] font-mono font-bold tracking-widest uppercase text-amber-200/80">
-          Kalibrasi sensor · 2 tahap
+          {t("detail.calib.title")}
         </p>
         <ol className="space-y-2">
           {CALIBRATION_STEPS.map((step, i) => {
@@ -75,7 +78,7 @@ export default function GroupCalibrationPanel({
                         : "text-white/85"
                     }`}
                   >
-                    {step.label}
+                    {errorText(locale, step.label)}
                   </span>
                   <div className="flex items-center">
                     <input
@@ -86,7 +89,7 @@ export default function GroupCalibrationPanel({
                       step={1}
                       inputMode="numeric"
                       disabled={stepState !== "idle"}
-                      aria-label={`Durasi ${step.label} dalam menit`}
+                      aria-label={t("detail.calib.minutesOf", { step: errorText(locale, step.label) })}
                       value={calibMinsFor(g, i)}
                       onChange={(e) => setCalibStepMins(g, i, e.target.value)}
                       // Angka lama langsung terpilih saat fokus: mengetik
@@ -95,7 +98,7 @@ export default function GroupCalibrationPanel({
                       className="w-16 px-2 py-1.5 rounded-l-xl bg-black/25 border border-white/10 text-xs font-mono text-white text-center focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-300 disabled:opacity-60"
                     />
                     <span className="px-2 py-1.5 rounded-r-xl bg-white/10 border-y border-r border-white/10 text-[11px] font-mono text-white/60">
-                      mnt
+                      {t("detail.min")}
                     </span>
                   </div>
                   {stepState === "running" ? (
@@ -114,7 +117,7 @@ export default function GroupCalibrationPanel({
                       role="status"
                       className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-[11px] font-mono font-bold text-emerald-200"
                     >
-                      <span aria-hidden="true">✓</span> selesai
+                      <span aria-hidden="true">✓</span> {t("detail.calib.done")}
                     </span>
                   ) : canStart ? (
                     <button
@@ -126,22 +129,22 @@ export default function GroupCalibrationPanel({
                       }
                       disabled={busy || calibBusy === g.groupId}
                       className="px-3 py-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-[11px] font-mono font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                      title={`Mulai hitungan ${step.label}`}
+                      title={t("detail.calib.startCount", { step: errorText(locale, step.label) })}
                     >
                       {calibBusy === g.groupId
-                        ? "Menyimpan…"
+                        ? t("detail.saving")
                         : i === 0
-                          ? "Mulai kalibrasi"
-                          : "Mulai langkah"}
+                          ? t("detail.calib.start")
+                          : t("detail.calib.startStep")}
                     </button>
                   ) : (
                     <span className="text-[10px] font-mono text-white/35">
-                      menunggu langkah sebelumnya
+                      {t("detail.calib.waiting")}
                     </span>
                   )}
                 </div>
                 <p className="text-[10px] font-mono text-white/45">
-                  {step.instruction}
+                  {errorText(locale, step.instruction)}
                 </p>
               </li>
             );
@@ -149,7 +152,7 @@ export default function GroupCalibrationPanel({
         </ol>
         {calibMetaText(calibWire[g.groupId] ?? null) && (
           <p className="text-[10px] font-mono text-white/40">
-            {calibMetaText(calibWire[g.groupId] ?? null)}
+            {errorText(locale, calibMetaText(calibWire[g.groupId] ?? null) ?? "")}
           </p>
         )}
         <div className="flex w-full flex-wrap items-center gap-2">
@@ -166,10 +169,10 @@ export default function GroupCalibrationPanel({
               className={`w-1.5 h-1.5 rounded-full ${calibDoneNow ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`}
             />
             {calibDoneNow
-              ? "Kalibrasi selesai"
+              ? t("detail.calib.complete")
               : calibRunOf
-                ? `Kalibrasi ${calibDoneCount}/${CALIBRATION_STEPS.length} langkah`
-                : "Kalibrasi belum dimulai"}
+                ? t("detail.calib.progress", { done: calibDoneCount, total: CALIBRATION_STEPS.length })
+                : t("detail.calib.notStarted")}
           </span>
           {calibRunOf !== null && (
             <button
@@ -179,11 +182,11 @@ export default function GroupCalibrationPanel({
               className="px-2.5 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-white/70 text-[11px] font-mono transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
               title={
                 calibDoneNow
-                  ? "Ulangi kalibrasi dari langkah 1"
-                  : "Batalkan kalibrasi"
+                  ? t("detail.calib.redoTitle")
+                  : t("detail.calib.cancelTitle")
               }
             >
-              {calibDoneNow ? "Ulangi" : "Batalkan"}
+              {t(calibDoneNow ? "detail.calib.redo" : "detail.calib.cancel")}
             </button>
           )}
           <p
@@ -191,10 +194,10 @@ export default function GroupCalibrationPanel({
             className="w-full text-[11px] font-mono text-white/45"
           >
             {calibDoneNow
-              ? "Kalibrasi selesai — Start Tahap terbuka. Kalibrasi diulang untuk tahap berikutnya."
+              ? t("detail.calib.hintDone")
               : calibRunOf
-                ? 'Tekan "Mulai langkah" hanya setelah langkah sebelumnya selesai. Start Tahap terkunci sampai 2 tahap kalibrasi habis.'
-                : "Isi durasi tiap langkah lalu mulai. Start Tahap terkunci sampai 2 tahap kalibrasi habis."}
+                ? t("detail.calib.hintRunning")
+                : t("detail.calib.hintIdle")}
           </p>
         </div>
       </div>
