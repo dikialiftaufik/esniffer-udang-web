@@ -296,6 +296,10 @@ model CollectionBatch {
   operatorLabel     String?              @map("operator_label") @db.VarChar(80)
   createdByDevice   String?              @map("created_by_device") @db.VarChar(80)
   lockedAt          DateTime?            @map("locked_at") @db.Timestamptz(3)
+  departureLocation String?              @map("departure_location") @db.VarChar(100)
+  buyerName         String?              @map("buyer_name") @db.VarChar(100)
+  // Data pribadi: hanya dikirim ke ADMIN dan tidak masuk CSV.
+  buyerEmail        String?              @map("buyer_email") @db.VarChar(254)
   createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   operator          User                 @relation("BatchOperator", fields: [operatorId], references: [id], onDelete: Restrict)
   sampleGroups      SampleGroup[]
@@ -305,6 +309,8 @@ model CollectionBatch {
   notifications     Notification[]
   calibrations      GroupCalibration[]
   drafts            BatchDraft[]
+  shrimpMeasurements BatchShrimpMeasurement[]
+  revisions         BatchRevision[]
 
   @@map("collection_batches")
 }
@@ -409,6 +415,7 @@ model MeasurementSession {
   readings      SensorReading[]
   notifications Notification[]
   photos        BatchPhoto[]
+  shrimpMeasurements SessionShrimpMeasurement[]
 
   @@unique([groupId, timepointCode])
   @@index([chamberId, startedAtUtc])
@@ -532,4 +539,48 @@ model BatchDraft {
 
   @@index([ownerId, status, updatedAt])
   @@map("batch_drafts")
+}
+
+// Data per udang saat kedatangan (suhu, panjang, temuan visual).
+model BatchShrimpMeasurement {
+  id          String          @id @default(uuid()) @db.Uuid
+  batchId     String          @map("batch_id") @db.VarChar(16)
+  shrimpNo    Int             @map("shrimp_no")
+  tempC       Decimal?        @map("temp_c") @db.Decimal(5, 2)
+  lengthCm    Decimal?        @map("length_cm") @db.Decimal(5, 2)
+  visualCheck VisualCheck     @map("visual_check")
+  batch       CollectionBatch @relation(fields: [batchId], references: [batchId], onDelete: Cascade)
+
+  @@unique([batchId, shrimpNo])
+  @@map("batch_shrimp_measurements")
+}
+
+// Suhu per udang pada satu tahap pengujian.
+model SessionShrimpMeasurement {
+  id        String             @id @default(uuid()) @db.Uuid
+  sessionId String             @map("session_id") @db.VarChar(32)
+  shrimpNo  Int                @map("shrimp_no")
+  tempC     Decimal            @map("temp_c") @db.Decimal(5, 2)
+  session   MeasurementSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+
+  @@unique([sessionId, shrimpNo])
+  @@map("session_shrimp_measurements")
+}
+
+// Jejak perubahan data pencatatan (nilai sebelum dan sesudah).
+model BatchRevision {
+  id        String          @id @default(uuid()) @db.Uuid
+  batchId   String          @map("batch_id") @db.VarChar(16)
+  entity    String          @db.VarChar(16)
+  entityId  String          @map("entity_id") @db.VarChar(32)
+  before    Json
+  after     Json
+  reason    String?         @db.VarChar(300)
+  operator  String          @db.VarChar(80)
+  device    String          @db.VarChar(80)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  batch     CollectionBatch @relation(fields: [batchId], references: [batchId], onDelete: Cascade)
+
+  @@index([batchId, createdAt])
+  @@map("batch_revisions")
 }
