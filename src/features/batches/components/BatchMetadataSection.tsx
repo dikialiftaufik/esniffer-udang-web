@@ -1,12 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { PencilIcon } from "../../../components/ui/icons";
 import {
   coolerTempWarning,
   shrimpCountWarning,
 } from "../model/batch-wizard.ts";
 import type { BatchDetail } from "../model/view-types.ts";
-import BatchEditForm from "./BatchEditForm";
 import {
   CONDITION_LABEL,
   DataPair,
@@ -21,31 +21,18 @@ import {
 } from "./detail-presentation.tsx";
 interface Props {
   isAdmin: boolean;
-  locked: boolean;
-  editOpen: boolean;
-  startEdit: () => void;
   batch: BatchDetail;
-  savingEdit: boolean;
-  editError: string | null;
-  saveEdit: (payload: Record<string, unknown>) => Promise<void>;
-  closeEdit: () => void;
   sampleCountWarning: string | null;
   sampleCountText: string;
 }
 
 export default function BatchMetadataSection({
   isAdmin,
-  locked,
-  editOpen,
-  startEdit,
   batch,
-  savingEdit,
-  editError,
-  saveEdit,
-  closeEdit,
   sampleCountWarning,
   sampleCountText,
 }: Props) {
+  const shrimp = batch.shrimpMeasurements ?? [];
   return (
     <>
       <div className={cardCls}>
@@ -57,26 +44,15 @@ export default function BatchMetadataSection({
             <p className="text-[11px] font-mono text-white/45">
               Unduh metadata bersifat opsional — data form tampil di sini.
             </p>
-            {isAdmin && !locked && !editOpen && (
-              <button type="button" onClick={startEdit} className={btnGhost}>
+            {isAdmin && (
+              <Link href={`/batches/${encodeURIComponent(batch.batchId)}/edit`} className={btnGhost}>
                 <PencilIcon className="w-3.5 h-3.5" aria-hidden="true" />
                 Edit data
-              </button>
+              </Link>
             )}
           </div>
         </div>
 
-        {editOpen && (
-          <BatchEditForm
-            batch={batch}
-            saving={savingEdit}
-            error={editError}
-            onSave={saveEdit}
-            onCancel={closeEdit}
-          />
-        )}
-
-        {!editOpen && (
           <>
             <div>
               <p className="text-[11px] font-mono font-bold tracking-widest uppercase text-cyan-300/80">
@@ -103,6 +79,9 @@ export default function BatchMetadataSection({
                   value={SOURCE_LABEL[batch.sourceType] ?? batch.sourceType}
                 />
                 <DataPair label="Lokasi pembelian" value={batch.marketSource} />
+                <DataPair label="Lokasi awal" value={batch.departureLocation || "—"} />
+                <DataPair label="Pembeli" value={batch.buyerName || "—"} />
+                {isAdmin && <DataPair label="Email pembeli" value={batch.buyerEmail || "—"} />}
               </dl>
             </div>
 
@@ -218,8 +197,34 @@ export default function BatchMetadataSection({
                 />
               </dl>
             </div>
+            {shrimp.length > 0 && (
+              <div className="overflow-x-auto" role="region" aria-label="Data per udang" tabIndex={0}>
+                <table className="w-full min-w-[24rem] text-left text-xs font-mono text-white/85">
+                  <caption className="text-left text-[11px] font-bold tracking-widest uppercase text-cyan-300/80 pb-1">
+                    Data per udang
+                  </caption>
+                  <thead className="text-white/55">
+                    <tr>
+                      <th scope="col" className="py-1">No.</th>
+                      <th scope="col">Suhu (°C)</th>
+                      <th scope="col">Panjang (cm)</th>
+                      <th scope="col">Temuan visual</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shrimp.map((row) => (
+                      <tr key={row.no} className="border-t border-white/10">
+                        <th scope="row" className="py-1 font-semibold">{row.no}</th>
+                        <td>{num(row.tempC)}</td>
+                        <td>{num(row.lengthCm)}</td>
+                        <td>{VISUAL_LABEL[row.visualCheck] ?? row.visualCheck}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
-        )}
       </div>
     </>
   );

@@ -38,6 +38,10 @@ function setup(options: { failUploads?: number; query?: string } = {}) {
     "../model/batch-payload.ts": payload,
     "../model/batch-wizard.ts": wizard,
     "../model/wizard-state.ts": wizardState,
+    "./useStageValues.ts": harness.load("src/features/batches/hooks/useStageValues.ts", {
+      "../model/batch-wizard.ts": wizard,
+      "../model/wizard-state.ts": wizardState,
+    }),
     "./useBatchDraft.ts": {
       useBatchDraft: (given: typeof draftOptions) => {
         draftOptions = given;

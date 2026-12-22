@@ -40,9 +40,6 @@ export default function BatchDetailPage() {
     setColdChamberErrors,
     chambers,
     refreshKey,
-    editOpen,
-    savingEdit,
-    editError,
     notice,
     dismiss,
     handleSaveColdChamber,
@@ -50,9 +47,6 @@ export default function BatchDetailPage() {
     chamberName,
     deviceLabel,
     handleLock,
-    startEdit,
-    closeEdit,
-    saveEdit,
     calibration,
     photos,
     sessions,
@@ -223,19 +217,7 @@ export default function BatchDetailPage() {
       <SuccessNotice message={notice} onDismiss={dismiss} />
 
       <BatchMetadataSection
-        {...{
-          isAdmin,
-          locked,
-          editOpen,
-          startEdit,
-          batch,
-          savingEdit,
-          editError,
-          saveEdit,
-          closeEdit,
-          sampleCountWarning,
-          sampleCountText,
-        }}
+        {...{ isAdmin, batch, sampleCountWarning, sampleCountText }}
       />
 
       <BatchQualityPanel

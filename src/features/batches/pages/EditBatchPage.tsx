@@ -1,0 +1,180 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { Icon } from "../../../components/shell/dashboard/icons";
+import PageHeader from "../../../components/shell/dashboard/PageHeader";
+import { BUTTON, BUTTON_ACTION, CONTROL_ICON } from "../../../components/ui/controls";
+import { useAuth } from "../../auth/client/AuthProvider";
+import type { ApiFetch } from "../client/batch-draft.ts";
+import ArrivalStage from "../components/wizard/ArrivalStage";
+import DepartureStage from "../components/wizard/DepartureStage";
+import PurchaseStage from "../components/wizard/PurchaseStage";
+import SessionObservationEditor from "../components/wizard/SessionObservationEditor";
+import StageStepper, { STAGE_KEYS } from "../components/wizard/StageStepper";
+import { CARD, ERROR, HINT, INPUT, LABEL, NOTE, PANEL, TITLE, WARNING } from "../components/wizard/styles.ts";
+import { useBatchEdit } from "../hooks/useBatchEdit.ts";
+import { stepOfField } from "../model/batch-wizard.ts";
+import { formStageStatus, testStageStatus } from "../model/wizard-view.ts";
+
+const STAGES = [DepartureStage, PurchaseStage, ArrivalStage];
+const FORM_ID = "edit-form";
+
+export default function EditBatchPage() {
+  const router = useRouter();
+  const { t } = useI18n();
+  const { batchId } = useParams<{ batchId: string }>();
+  const { user, isLoading, apiFetch } = useAuth();
+  useEffect(() => {
+    if (!isLoading && !user) router.replace("/login");
+  }, [isLoading, router, user]);
+  if (!user) return <p role="status" className={NOTE}>{t("batchList.loading")}</p>;
+  if (user.role !== "ADMIN") return <p role="alert" className={NOTE}>{t("wizard.edit.adminOnly")}</p>;
+  return <BatchEditor batchId={batchId} apiFetch={apiFetch} />;
+}
+
+function BatchEditor({ batchId, apiFetch }: { batchId: string; apiFetch: ApiFetch }) {
+  const { t } = useI18n();
+  const edit = useBatchEdit(apiFetch, batchId);
+  const { batch, values, errors, status, step, dirty } = edit;
+  const detail = `/batches/${encodeURIComponent(batchId)}`;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const group = (stage: number) =>
+    batch?.sampleGroups.find((g) => g.storageCondition === (stage === 4 ? "cold" : "room_temp"));
+  const failed = Object.keys(errors).map(stepOfField);
+  const statuses = STAGE_KEYS.map((_, i) =>
+    i < 3
+      ? formStageStatus({ touched: false, errors: failed.filter((s) => s === i).length, current: step === i, passed: true })
+      : testStageStatus(group(i)?.sessions ?? [], step === i),
+  );
+  const Stage = STAGES[Math.min(step, 2)];
+  const testing = step >= 3 ? group(step) : undefined;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <PageHeader
+        title={t("wizard.edit.title")}
+        subtitle={batchId}
+        action={
+          <Link
+            href={detail}
+            className={BUTTON}
+            onClick={(e) => {
+              if (dirty && !window.confirm(t("wizard.edit.leave"))) e.preventDefault();
+            }}
+          >
+            <Icon name="arrowLeft" size={CONTROL_ICON} />
+            {t("wizard.edit.back")}
+          </Link>
+        }
+      />
+      {!batch ? (
+        <p role={edit.error ? "alert" : "status"} className={NOTE}>{edit.error || t("batchList.loading")}</p>
+      ) : (
+        <>
+          <StageStepper statuses={statuses} current={step} locked={() => false} onSelect={edit.setStep} />
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_336px]">
+            <div className="flex min-w-0 flex-col gap-3">
+              {batch.lockedAt && <p className={NOTE}>{t("wizard.edit.locked")}</p>}
+              {step < 3 ? (
+                <form
+                  id={FORM_ID}
+                  noValidate
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void edit.save();
+                  }}
+                >
+                  <fieldset disabled={status === "saving"} className={`${CARD} m-0 min-w-0`}>
+                    <legend className="sr-only">{t(STAGE_KEYS[step])}</legend>
+                    <Stage
+                      values={values}
+                      errors={errors}
+                      change={edit.change}
+                      setCount={edit.setCount}
+                      setRow={edit.setRow}
+                      mode="edit"
+                    />
+                    <p className={HINT}>{t("wizard.edit.photos")}</p>
+                  </fieldset>
+                </form>
+              ) : (
+                <div className={CARD}>
+                  <h2 className={TITLE}>{t(STAGE_KEYS[step])}</h2>
+                  {testing?.sessions.length ? (
+                    testing.sessions.map((session) => (
+                      <SessionObservationEditor
+                        key={session.sessionId}
+                        session={session}
+                        shrimpCount={testing.sampleShrimpCount}
+                        locked={Boolean(batch.lockedAt) || session.status === "locked"}
+                        apiFetch={apiFetch}
+                        onSaved={() => void edit.refresh()}
+                      />
+                    ))
+                  ) : (
+                    <p className={HINT}>{t("wizard.edit.noSessions")}</p>
+                  )}
+                </div>
+              )}
+            </div>
+            {step < 3 && (
+              <aside className={PANEL}>
+                {batch.lockedAt && (
+                  <label className="flex flex-col gap-2" htmlFor="correctionReason">
+                    <span className={LABEL}>{t("wizard.edit.reason")}</span>
+                    <input
+                      id="correctionReason"
+                      type="text"
+                      maxLength={300}
+                      value={edit.reason}
+                      onChange={(e) => edit.setReason(e.target.value)}
+                      className={INPUT}
+                    />
+                  </label>
+                )}
+                <button type="submit" form={FORM_ID} disabled={status === "saving"} className={`${BUTTON_ACTION} w-full`}>
+                  {status === "saving" ? t("wizard.saving") : t("wizard.edit.save")}
+                </button>
+                {status === "needsReason" && <p role="alert" className={ERROR}>{t("wizard.edit.reasonRequired")}</p>}
+                {status === "nothing" && <p role="status" className={HINT}>{t("wizard.edit.nothing")}</p>}
+                {status === "saved" && <p role="status" className={HINT}>{t("wizard.edit.saved")}</p>}
+                {edit.error && <p role="alert" className={ERROR}>{edit.error}</p>}
+                {status === "conflict" && (
+                  <div className="flex flex-col gap-2">
+                    <p className={WARNING}>{t("wizard.edit.conflict")}</p>
+                    <button type="button" className={BUTTON} onClick={() => void edit.reload()}>
+                      {t("wizard.draft.reload")}
+                    </button>
+                  </div>
+                )}
+                {status === "confirmShrink" && (
+                  <div role="alertdialog" aria-labelledby="shrink-title" className="flex flex-col gap-2 rounded-lg border border-[var(--wbd)] bg-[var(--wbg)] p-3">
+                    <p id="shrink-title" className={WARNING}>
+                      {t("wizard.edit.shrink", { from: batch.shrimpCount, to: values.shrimpCount })}
+                    </p>
+                    <button type="button" className={BUTTON_ACTION} onClick={() => void edit.save(true)}>
+                      {t("wizard.edit.shrinkConfirm")}
+                    </button>
+                    <button type="button" className={BUTTON} onClick={edit.cancelShrink}>
+                      {t("wizard.chamber.keep")}
+                    </button>
+                  </div>
+                )}
+              </aside>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,109 @@
+/** Koreksi kelompok yang sudah ada: isian dari data server, dan hanya beda yang dikirim. */
+import { wibDateTimeLocal } from "../../../shared/dataset/dataset.ts";
+import { wibInputToUtcIso } from "../../../shared/time/wib-input.ts";
+import { SHRIMP_ROW_FIELD_PATTERN, shrimpRowCount, validateStepA, validateStepB, validateStepC, type WizardErrors } from "./batch-wizard.ts";
+import type { BatchDetail } from "./view-types.ts";
+import type { FormValues } from "./wizard-state.ts";
+
+const text = (value: unknown): string => (value === null || value === undefined ? "" : String(value));
+const time = (iso: string | null): string => (iso ? wibDateTimeLocal(new Date(iso)) : "");
+
+export function batchToFormValues(batch: BatchDetail): FormValues {
+  const group = (storage: string) => batch.sampleGroups.find((g) => g.storageCondition === storage);
+  const rows = batch.shrimpMeasurements ?? [];
+  return {
+    departedAt: time(batch.departedAtUtc),
+    procuredAt: time(batch.procuredAtUtc),
+    arrivedAt: time(batch.arrivedAtUtc),
+    departureLocation: text(batch.departureLocation),
+    buyerName: text(batch.buyerName),
+    buyerEmail: text(batch.buyerEmail),
+    coolerDeparture: text(batch.coolerTempDepartureC),
+    coolerMarket: text(batch.coolerTempMarketC),
+    coolerLab: text(batch.coolerTempLabC),
+    marketSource: batch.marketSource,
+    sourceType: batch.sourceType,
+    shrimpType: text(batch.shrimpType),
+    shrimpCount: text(batch.shrimpCount),
+    totalWeightG: text(batch.totalWeightG),
+    initialCondition: batch.initialCondition,
+    visualCheck: batch.sampleGroups[0]?.visualCheck ?? "normal",
+    deviationAck: false,
+    sampleShrimpCountRoomTemp: text(group("room_temp")?.sampleShrimpCount),
+    sampleShrimpCountCold: text(group("cold")?.sampleShrimpCount),
+    shrimpTemperatures: rows.map((r) => text(r.tempC)),
+    shrimpLengths: rows.map((r) => text(r.lengthCm)),
+    shrimpVisuals: rows.map((r) => r.visualCheck),
+  };
+}
+
+const rowsOf = (v: FormValues) => {
+  const count = shrimpRowCount(v.shrimpCount);
+  return Array.from({ length: count }, (_, i) => [
+    v.shrimpTemperatures[i] ?? "",
+    v.shrimpLengths[i] ?? "",
+    v.shrimpVisuals[i] || v.visualCheck,
+  ]);
+};
+
+const rowsChanged = (a: FormValues, b: FormValues) =>
+  [a.shrimpTemperatures, a.shrimpLengths, a.shrimpVisuals].join("|") !==
+    [b.shrimpTemperatures, b.shrimpLengths, b.shrimpVisuals].join("|") ||
+  (a.shrimpTemperatures.length > 0 && a.shrimpCount !== b.shrimpCount);
+
+const number = (value: string) => (value.trim() === "" ? null : Number(value));
+const trimmed = (value: string) => value.trim() || null;
+const instant = (value: string) => (value ? wibInputToUtcIso(value) : null);
+
+const FIELDS: ReadonlyArray<[keyof FormValues, string, (value: string) => unknown]> = [
+  ["departedAt", "departedAtUtc", instant],
+  ["procuredAt", "procuredAtUtc", instant],
+  ["arrivedAt", "arrivedAtUtc", instant],
+  ["departureLocation", "departureLocation", trimmed],
+  ["buyerName", "buyerName", trimmed],
+  ["buyerEmail", "buyerEmail", trimmed],
+  ["marketSource", "marketSource", (v) => v.trim()],
+  ["sourceType", "sourceType", (v) => v],
+  ["shrimpType", "shrimpType", trimmed],
+  ["shrimpCount", "shrimpCount", number],
+  ["totalWeightG", "totalWeightG", number],
+  ["initialCondition", "initialCondition", (v) => v],
+  ["coolerDeparture", "coolerTempDepartureC", number],
+  ["coolerMarket", "coolerTempMarketC", number],
+  ["coolerLab", "coolerTempLabC", number],
+];
+
+/** Body `PATCH`: field yang tidak diubah tidak dikirim, jadi nilai lama utuh. */
+export function buildPatch(initial: FormValues, values: FormValues): Record<string, unknown> {
+  const patch: Record<string, unknown> = {};
+  for (const [field, key, convert] of FIELDS)
+    if (initial[field] !== values[field]) patch[key] = convert(String(values[field]));
+  if (patch.departedAtUtc !== undefined || patch.procuredAtUtc !== undefined || patch.arrivedAtUtc !== undefined)
+    patch.deviationAcknowledged = values.deviationAck;
+  if (rowsChanged(initial, values))
+    patch.shrimpMeasurements = rowsOf(values).map(([temp, length, visual], i) => ({
+      no: i + 1,
+      tempC: number(temp),
+      lengthCm: number(length),
+      visualCheck: visual,
+    }));
+  const grouping: Record<string, number | null> = {};
+  for (const key of ["sampleShrimpCountRoomTemp", "sampleShrimpCountCold"] as const)
+    if (initial[key] !== values[key]) grouping[key] = number(values[key]);
+  if (Object.keys(grouping).length) patch.grouping = grouping;
+  return patch;
+}
+
+/** Hanya galat untuk yang diubah: baris lama boleh tetap kosong. */
+export function editErrors(initial: FormValues, values: FormValues): WizardErrors {
+  const all = { ...validateStepA(values), ...validateStepB(values), ...validateStepC(values) };
+  const rows = rowsChanged(initial, values);
+  const times = initial.arrivedAt !== values.arrivedAt || initial.departedAt !== values.departedAt || initial.procuredAt !== values.procuredAt;
+  return Object.fromEntries(
+    Object.entries(all).filter(([key]) => {
+      if (SHRIMP_ROW_FIELD_PATTERN.test(key)) return rows;
+      if (key === "arrivedAt" || key === "procuredAt" || key === "departedAt") return times;
+      return initial[key as keyof FormValues] !== values[key as keyof FormValues];
+    }),
+  );
+}

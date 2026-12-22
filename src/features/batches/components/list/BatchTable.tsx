@@ -105,7 +105,12 @@ export default function BatchTable({ items, state, isAdmin, onSort }: BatchTable
                     {t(active ? "batchList.active" : "batchList.done")}
                   </span>
                 </td>
-                <td className={`${CELL} text-right`}>
+                <td className={`${CELL} whitespace-nowrap text-right`}>
+                  {isAdmin && !active && (
+                    <Link href={`/batches/${encodeURIComponent(item.batchId)}/edit`} className={`${BUTTON} mr-2`}>
+                      {t("batchList.edit")}
+                    </Link>
+                  )}
                   <Link
                     href={`/batches/${encodeURIComponent(item.batchId)}`}
                     className={resume ? BUTTON_PRIMARY : BUTTON}

@@ -1,0 +1,116 @@
+"use client";
+
+import { useState } from "react";
+import { useI18n } from "../../../../client/i18n/I18nProvider";
+import { BUTTON_PRIMARY } from "../../../../components/ui/controls";
+import type { ApiFetch } from "../../client/batch-draft.ts";
+import { observationRowCount } from "../../model/batch-wizard.ts";
+import type { SessionItem } from "../../model/view-types.ts";
+import { BOX, ERROR, HINT, INPUT, LABEL, SUBTITLE, WARNING } from "./styles.ts";
+
+/** Koreksi suhu per udang dan berat satu sesi. Foto dikelola di detail kelompok. */
+export default function SessionObservationEditor({
+  session,
+  shrimpCount,
+  locked,
+  apiFetch,
+  onSaved,
+}: {
+  session: SessionItem;
+  shrimpCount: number;
+  /** Kelompok atau sesi terkunci: koreksi wajib beralasan. */
+  locked: boolean;
+  apiFetch: ApiFetch;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const rows = observationRowCount(shrimpCount);
+  const stored = session.shrimpTemps ?? [];
+  const [initialTemps] = useState(() => Array.from({ length: rows }, (_, i) => (stored[i] === undefined ? "" : String(stored[i]))));
+  const [initialWeight] = useState(() => (session.shrimpWeightG === null ? "" : String(session.shrimpWeightG)));
+  const [temps, setTemps] = useState(initialTemps);
+  const [weight, setWeight] = useState(initialWeight);
+  const [reason, setReason] = useState("");
+  const [message, setMessage] = useState<{ tone: "error" | "ok"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const id = `session-${session.sessionId}`;
+
+  const save = async () => {
+    const tempsChanged = temps.join("|") !== initialTemps.join("|");
+    const weightChanged = weight !== initialWeight;
+    const fail = (text: string) => setMessage({ tone: "error", text });
+    if (!tempsChanged && !weightChanged) return fail(t("wizard.edit.nothing"));
+    if (tempsChanged && temps.some((v) => v.trim() === "")) return fail(t("wizard.edit.allTemps"));
+    if (locked && !reason.trim()) return fail(t("wizard.edit.reasonRequired"));
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await apiFetch(`/api/v1/sessions/${encodeURIComponent(session.sessionId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(tempsChanged ? { shrimpTemps: temps.map(Number) } : {}),
+          ...(weightChanged ? { shrimpWeightG: weight.trim() === "" ? null : Number(weight) } : {}),
+          ...(locked ? { correctionReason: reason.trim() } : {}),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return fail(body.error?.message ?? `HTTP ${res.status}`);
+      setMessage({ tone: "ok", text: t("wizard.edit.saved") });
+      onSaved();
+    } catch (err) {
+      fail(err instanceof Error ? err.message : "Gagal menyimpan.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const number = (label: string, value: string, onChange: (value: string) => void, key: string) => (
+    <label key={key} className="flex min-w-0 flex-col gap-2">
+      <span className={LABEL}>{label}</span>
+      <input type="number" step="any" lang="en" inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} className={INPUT} />
+    </label>
+  );
+
+  return (
+    <form
+      className={BOX}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <h3 className={SUBTITLE}>{t("wizard.session.heading", { code: session.timepointCode })}</h3>
+      {!stored.length && session.shrimpTempC !== null && (
+        <p className={HINT}>{t("wizard.edit.legacyMean", { value: session.shrimpTempC })}</p>
+      )}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {temps.map((value, i) =>
+          number(
+            t("wizard.row.temp", { n: i + 1 }),
+            value,
+            (next) => setTemps((all) => all.map((x, j) => (j === i ? next : x))),
+            `${id}-${i}`,
+          ),
+        )}
+        {number(t("wizard.field.totalWeight"), weight, setWeight, `${id}-weight`)}
+      </div>
+      {locked && (
+        <label className="flex flex-col gap-2">
+          <span className={LABEL}>{t("wizard.edit.reason")}</span>
+          <input type="text" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={INPUT} />
+          <span className={WARNING}>{t("wizard.edit.locked")}</span>
+        </label>
+      )}
+      {message && (
+        <p role={message.tone === "error" ? "alert" : "status"} className={message.tone === "error" ? ERROR : HINT}>
+          {message.text}
+        </p>
+      )}
+      <button type="submit" disabled={busy} className={`${BUTTON_PRIMARY} self-start`}>
+        {busy ? t("wizard.saving") : t("wizard.edit.saveSession", { code: session.timepointCode })}
+      </button>
+    </form>
+  );
+}
