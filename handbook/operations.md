@@ -106,6 +106,10 @@ Salin backup dan checksum ke penyimpanan off-host terenkripsi sesuai RPO/retensi
 
 ## 4. Migration satu kali dan start
 
+Gunakan hanya `prisma migrate deploy` (layanan `migrate`) pada database berisi data. Jangan menjalankan `prisma migrate reset`, dan jangan menerima tawaran reset dari `prisma migrate dev`: keduanya menghapus dataset.
+
+Migration `20261222000000_batch_origin_buyer_shrimp_rows` hanya menambah kolom kosong dan tiga tabel. Sebelum dan sesudahnya, bandingkan jumlah baris `collection_batches`, `sample_groups`, `measurement_sessions`, `batch_photos`, dan `sensor_readings`.
+
 ```sh
 docker compose --env-file deploy/.env.production -f deploy/compose.production.yml up -d postgres mosquitto
 docker compose --env-file deploy/.env.production -f deploy/compose.production.yml ps

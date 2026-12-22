@@ -191,7 +191,7 @@ Nama seperti _surface utama_, _teks sekunder_, dan _aksi pencatatan_ di bagian b
 
 ### 4.3 Token dashboard v2
 
-Dashboard chamber (`/chamber/[chamberId]`) dan daftar Kelompok (`/batches`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/`, `/batches/new`, `/batches/[batchId]`, dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
+Dashboard chamber (`/chamber/[chamberId]`), daftar Kelompok (`/batches`), Kelompok baru (`/batches/new`), dan Edit kelompok (`/batches/[batchId]/edit`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/`, `/batches/[batchId]`, dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
 
 | Kelompok | Token | Pemakaian |
 | --- | --- | --- |
@@ -881,9 +881,19 @@ Catatan wizard setelah revisi langkah “Kondisi Udang”:
 - Aksi utama memakai label tujuan langkah, misalnya “Lanjut ke Kondisi Udang”.
 - Tombol bawah wizard berada dalam action bar sticky dengan latar `slate-900/85`, blur, border, dan radius 16px.
 
-Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–08:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
+Aturan bisnis seperti rentang suhu, urutan keberangkatan–pembelian–kedatangan, dan jendela 05:00–12:00 WIB berasal dari `src/features/batches/model/batch-wizard.ts` dan `src/shared/dataset/dataset.ts`. Durasi perjalanan dihitung dari jam berangkat sampai jam tiba. Jangan menduplikasi aturan ini sebagai nilai desain yang terpisah.
 
-Draf dipulihkan dari penyimpanan browser. Banner cyan menjelaskan bahwa foto tidak ikut tersimpan dan perlu dipilih ulang. Tombol “Isi otomatis (data tes)” masih diaktifkan oleh `AUTO_FILL_ENABLED = true`; ini adalah alat bantu pengujian yang terlihat saat analisis, bukan fondasi desain produk.
+Draf disimpan otomatis di server; foto tidak ikut tersimpan dan dipilih ulang.
+
+### 12.4 Wizard kelompok v2
+
+`/batches/new` dan `/batches/[batchId]/edit` memakai lima tahap: Keberangkatan, Pembelian, Kedatangan, Pengujian suhu ruang, Pengujian suhu dingin. Komponennya ada di `src/features/batches/components/wizard/`; kelas kartu, input, dan teks dipusatkan di `wizard/styles.ts`.
+
+- **Susunan:** `PageHeader` → status draf → `StageStepper` (2 kolom, 3 pada `md`, 5 pada `xl`) → kartu tahap dengan panel aksi dan legenda di samping pada `xl`.
+- **Status tahap** selalu nomor + teks: Belum diisi, Sedang diisi, Terisi, Perlu dilengkapi.
+- **Tahap pengujian dibuka berurutan:** ruang deteksi → kalibrasi tahap 1 → kalibrasi tahap 2 → sesi dan hasil. Bagian yang belum boleh diisi dibungkus `<fieldset disabled>` dengan pemberitahuan gembok; tombol utama tetap aktif dan menjelaskan alasannya saat diklik.
+- **Foto:** JPG atau PNG. Batas ukuran hanya disebut bila terlampaui.
+- **Koreksi:** mode edit hanya mengirim field yang berubah. Kelompok terkunci mewajibkan alasan, dan setiap koreksi dicatat di `batch_revisions`.
 
 ## 13. Visualisasi data dan aturan penyajian angka
 
@@ -994,7 +1004,8 @@ Hasil keberhasilan mutasi, seluruh error, dan notifikasi otomatis tidak dipicu s
 | `/login`               | Logo, judul “Masuk”, email, kata sandi/toggle, “Ingat saya”, petunjuk “Lupa kata sandi?”, error autentikasi, tombol penuh, footer; video dekoratif di desktop |
 | `/chamber/[chamberId]` | Status chamber → banner kondisi → metrik/grafik/ekspor → empat kartu sensor → footer                                                                    |
 | `/batches`             | Heading + "Kelompok baru" → tab status → pencarian, tanggal pembelian, per halaman → tabel → paginasi (§11.5.1)                                        |
-| `/batches/new`         | Heading/progres → banner draf bila ada → tab tiga langkah → form aktif → action bar sticky                                                              |
+| `/batches/new` | Heading → status draf → lima tahap → form aktif + panel aksi (§12.4) |
+| `/batches/[batchId]/edit` | Heading → lima tahap bebas dipilih → form atau koreksi sesi (§12.4) |
 | `/batches/[batchId]`   | Heading/status/aksi → data pencatatan/edit → foto → kartu grup → tabel riwayat sesi → aksi sesi dan dialog terkait                                      |
 
 ### 15.1 Alur monitoring
@@ -1261,6 +1272,8 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [SuccessNotice.tsx](../src/components/ui/SuccessNotice.tsx)                                           | Toast, live region, timer 5 detik                    |
 | [icons.tsx](../src/components/ui/icons.tsx)                                                           | Ikon pensil, ulangi, kamera                          |
 | [src/features/batches/model/batch-wizard.ts](../src/features/batches/model/batch-wizard.ts)           | Aturan validasi wizard                               |
+| [src/features/batches/model/wizard-view.ts](../src/features/batches/model/wizard-view.ts) | Status tahap dan urutan persiapan sesi |
+| [src/features/batches/components/wizard/](../src/features/batches/components/wizard/) | Komponen lima tahap kelompok |
 | [src/features/batches/client/batch-draft.ts](../src/features/batches/client/batch-draft.ts)           | Penyimpanan dan pemulihan draf                       |
 | [src/shared/telemetry/units.ts](../src/shared/telemetry/units.ts)                                                         | Metadata sensor dan unit raw ADC                     |
 | [src/shared/dataset/dataset.ts](../src/shared/dataset/dataset.ts)                                                     | Aturan dataset dan formatter WIB                     |
@@ -1285,3 +1298,4 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.8   | 14 Desember 2026 | Daftar Kelompok (`/batches`) pindah ke v2: tabel dengan tab status, pencarian, filter tanggal, urut, dan paginasi server (§11.5.1); progress tahap dinamis; token pil "Aktif" `--act*` (§4.3); mode tanggal pada DateRangePicker (§11.4.3); primitif bersama pindah ke `src/components/ui/`; hapus massal dihilangkan dari daftar |
 | 1.9   | 14 Desember 2026 | Kepala halaman bersama `PageHeader` untuk `/chamber/[chamberId]` dan `/batches`: subjudul di baris bawah judul, konten selebar shell (§11.4.5); subjudul Kelompok menyebut suhu ruang dan suhu dingin; filter tanggal Kelompok memakai kolom "Tanggal mulai" dan "Tanggal selesai" (§11.4.3) |
 | 1.10  | 16 Desember 2026 | Daftar Kelompok: kolom Nama lokasi diawali jenis sumber (Pasar/Supermarket/Tambak), pencarian dan urutan mengikuti teks yang tampil (§11.5.1) |
+| 1.11  | 22 Desember 2026 | Kelompok baru dan Edit kelompok pindah ke v2 dengan lima tahap, urutan ruang deteksi → kalibrasi → sesi, temuan visual per udang, dan jendela 05:00–12:00 WIB (§4.3, §12.4, §15) |

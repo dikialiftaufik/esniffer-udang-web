@@ -6,6 +6,12 @@ Istilah pengadaan dan pengujian udang untuk pengumpulan dataset.
 
 **Batch**: Sekumpulan udang dari satu kegiatan pembelian, dengan satu jenis udang dan lokasi pembelian yang sama.
 
+**Lokasi awal**: Tempat keberangkatan sebelum membeli udang, mis. laboratorium. Berbeda dari lokasi pembelian.
+
+**Pembeli**: Orang yang membeli udang pada kegiatan itu; emailnya opsional dan hanya terlihat oleh ADMIN.
+
+**Koreksi**: Perubahan data yang sudah tersimpan. Dicatat beserta nilai lama; pada data terkunci wajib beralasan.
+
 **Grup SR/SD**: Pembagian sampel batch berdasarkan penyimpanan suhu ruang (SR) atau suhu dingin (SD). Keduanya diuji menggunakan chamber.
 
 **Tahap pengukuran**: Observasi pada waktu tertentu, misalnya H0 atau H6, yang memiliki pengukuran berat dan suhu udang tersendiri. Suhu diukur per ekor pada sampel grup (acuan 1–10 ekor, di luar itu tetap dicatat dengan peringatan); yang disimpan sebagai suhu tahap adalah rata-ratanya.

@@ -10,11 +10,11 @@ Berkas ini dibaca agen AI (Claude Code, Codex, Cursor, dll.) sebelum mengubah re
 | Letak kode dan batas import | [handbook/structure.md](handbook/structure.md) |
 | Arsitektur data, MQTT, waktu | [handbook/architecture.md](handbook/architecture.md) |
 | Pengujian | [handbook/testing.md](handbook/testing.md) |
-| UI, token, komponen | [handbook/design-system.md](handbook/design-system.md) — untuk dashboard v2 terutama §4.3–§4.4, §5.5, §8.5, §11.3–§11.5.1, §19.4 |
+| UI, token, komponen | [handbook/design-system.md](handbook/design-system.md) — untuk dashboard v2 terutama §4.3–§4.4, §5.5, §8.5, §11.3–§11.5.1, §12.4, §19.4 |
 
 Next.js di repo ini (v16) bisa berbeda dari data latih: periksa `node_modules/next/dist/docs/` sebelum memakai API Next yang tidak pasti.
 
-## Aturan UI dashboard v2 (`/chamber/[chamberId]`, `/batches`)
+## Aturan UI dashboard v2 (`/chamber/[chamberId]`, `/batches`, `/batches/new`, `/batches/[batchId]/edit`)
 
 1. **Cari dulu, jangan buat baru.**
    - Tombol, select, chip, segmen → `src/components/ui/controls.ts` (`BUTTON`, `BUTTON_PRIMARY`, `BUTTON_ACTION`, `BUTTON_ICON`, `SELECT`, `CHIP`, `SEGMENT_*`, `CONTROL_ICON`). Tambah variasi di belakang konstanta (`${BUTTON} w-full sm:w-auto`), jangan salin kelasnya.

@@ -282,6 +282,9 @@ erDiagram
     SAMPLE_GROUP ||--o{ MEASUREMENT_SESSION : diamati_dalam
     COLLECTION_BATCH ||--o{ BATCH_PHOTO : didokumentasikan
     SAMPLE_GROUP ||--o| GROUP_CALIBRATION : mempunyai
+    COLLECTION_BATCH ||--o{ BATCH_SHRIMP_MEASUREMENT : diukur_per_ekor
+    MEASUREMENT_SESSION ||--o{ SESSION_SHRIMP_MEASUREMENT : diukur_per_ekor
+    COLLECTION_BATCH ||--o{ BATCH_REVISION : dikoreksi
     USER ||--o{ BATCH_DRAFT : menyimpan
     DEVICE ||--o{ DEVICE_ASSIGNMENT : ditempatkan
     CHAMBER ||--o{ DEVICE_ASSIGNMENT : menerima
@@ -300,6 +303,8 @@ Diagram menampilkan relasi utama; foreign key tambahan dan aturan penghapusan me
 | Alat dan chamber       | `Device`, `Chamber`, `DeviceAssignment`                     | Identitas alat, status koneksi, dan penempatan alat dengan rentang waktu       |
 | Telemetri              | `SensorReading`, `DeviceTimeReference`                      | Nilai sensor, kualitas nilai/waktu, payload JSONB, hash, dan provenance        |
 | Pengumpulan dataset    | `CollectionBatch`, `SampleGroup`, `MeasurementSession`      | Asal sampel, kondisi penyimpanan, timepoint, pengukuran, dan hasil pencatatan  |
+| Data per udang         | `BatchShrimpMeasurement`, `SessionShrimpMeasurement`        | Suhu, panjang, dan temuan visual per ekor saat pembelian; suhu per ekor tiap sesi |
+| Jejak koreksi          | `BatchRevision`                                             | Nilai lama dan baru, alasan, serta operator setiap koreksi                     |
 | State lintas perangkat | `GroupCalibration`, `BatchDraft`                            | Langkah kalibrasi, waktu mulai absolut, isian draf, dan versi                  |
 | Dokumentasi            | `BatchPhoto`                                                | Path foto, caption, dan keterkaitan batch/grup/sesi                            |
 | Operasional            | `Notification`, `IngestOutcome`, `HistorySequenceWatermark` | Notifikasi, agregat hasil ingestion per jam, dan urutan riwayat                |
@@ -313,6 +318,9 @@ Prinsip integritas data yang terlihat pada implementasi:
 - Riwayat menggunakan urutan dan snapshot untuk menjaga konsistensi pagination/ekspor. Index mencakup chamber/device dan waktu pengukuran.
 - Draf memakai optimistic concurrency berbasis `version` untuk menolak penyimpanan versi basi. Kalibrasi menyimpan waktu absolut di server agar HP dan laptop menghitung kemajuan dari acuan yang sama.
 - File foto disimpan pada filesystem; database menyimpan metadata dan relasinya.
+- Kelompok menyimpan lokasi awal, pembeli, dan email pembeli (email hanya dikirim ke ADMIN). Kolom baru boleh kosong pada baris lama.
+- Jendela keberangkatan, pembelian, dan kedatangan 05:00–12:00 WIB; durasi perjalanan dihitung dari jam berangkat.
+- `PATCH` kelompok hanya menulis field yang berubah dan menolak `baseRevisionId` basi (409). Kelompok atau sesi terkunci hanya bisa dikoreksi dengan `correctionReason`; status terkuncinya tidak berubah.
 
 ### 6.1. Mengapa ERD dipisah menjadi entitas-entitas tersebut?
 
