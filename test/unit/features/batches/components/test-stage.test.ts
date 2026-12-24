@@ -46,7 +46,9 @@ const disabledAround = (tree: Element, name: string) =>
 
 test("tanpa ruang deteksi: kalibrasi, sesi, dan hasil terkunci dengan pemberitahuan", () => {
   const tree = render({ chamber: "todo", calib1: "locked", calib2: "locked", sessionEnabled: false });
-  assert.equal(disabledAround(tree, "CalibrationStep"), true);
+  // Kalibrasi dikunci per kartu, bukan lewat fieldset, agar tombol info tetap bisa diketuk.
+  const cards = findByType(tree, "CalibrationStep")!.props.cards as { state: string }[];
+  assert.ok(cards.every((card) => card.state === "locked"));
   assert.equal(disabledAround(tree, "CaptureSection"), true);
   assert.equal(disabledAround(tree, "MeasurementRows"), true);
   assert.match(textOf(tree), /Selesaikan kedua kalibrasi/);
@@ -70,6 +72,7 @@ test("kalibrasi: tombol hanya aktif pada tahap yang siap, tahap 2 menunggu", () 
   const harness = createReactHarness();
   const component = harness.load<{ default: (p: unknown) => Element }>(`${DIR}/CalibrationStep.tsx`, {
     ...common,
+    "../../../../components/ui/InfoPopover": stubComponent("InfoPopover"),
     "./ChamberStep": { STEP_NUMBER: "" },
   }).default;
   const card = (state: string) => ({ state, minutes: "30", remaining: "", onMinutes() {}, onStart() {}, onRestart() {} });

@@ -18,6 +18,7 @@ const PATHS = {
   zoomIn: "m21 21-5.2-5.2M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM10.5 7.5v6m3-3h-6",
   zoomOut: "m21 21-5.2-5.2M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM13.5 10.5h-6",
   expand: "M15 3.75h5.25V9m0-5.25L14.25 9.75M9 20.25H3.75V15m0 5.25 6-6",
+  pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
   trash: "m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0",
   arrowLeft: "M19 12H5M11 6l-6 6 6 6",
   upload: "M12 16V4m0 0L7 9m5-5 5 5M4 20h16",
@@ -35,6 +36,11 @@ const PATHS = {
   arrowUp: "M12 19V5M5 12l7-7 7 7",
   arrowDown: "M12 5v14M19 12l-7 7-7-7",
   chart: "M3 3v18h18M7 15l4-5 3 3 5-7",
+  stopCircle: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 9h6v6H9z",
+  database: "M21 5c0 1.7-4 3-9 3S3 6.7 3 5s4-3 9-3 9 1.3 9 3M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3",
+  send: "M22 2 11 13M22 2l-7 20-4-9-9-4z",
+  timer: "M10 2h4M12 14l3-3M20 14a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+  activity: "M22 12h-4l-3 9L9 3l-3 9H2",
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2",
   table: "M3 5h18v14H3zM3 10h18M3 15h18M9 5v14",
   chevronLeft: "m15 18-6-6 6-6",
@@ -74,7 +80,8 @@ export function Icon({
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className={className}
+      /* Ikon tidak pernah tergencet oleh teks panjang di sampingnya. */
+      className={className ? `shrink-0 ${className}` : "shrink-0"}
     >
       <path d={PATHS[name]} />
     </svg>

@@ -25,6 +25,7 @@ export default function DepartureStage({ values, errors, change, photos }: Stage
         <WizardField
           {...field("coolerDeparture")}
           type="number"
+          example="3.5"
           label={t("wizard.field.coolerDeparture")}
           warning={coolerTempWarning(values.coolerDeparture) ? t("wizard.warn.cooler") : null}
         />

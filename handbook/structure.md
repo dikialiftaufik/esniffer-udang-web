@@ -34,7 +34,7 @@ src/
 │   ├── auth/{client,pages}/            # AuthProvider, LoginPage
 │   ├── batches/
 │   │   ├── pages/                       # halaman fitur
-│   │   ├── batch/server/                # service CRUD batch + lock
+│   │   ├── batch/server/                # service CRUD batch
 │   │   ├── group/server/                # service grup, kalibrasi, sesi grup
 │   │   ├── session/server/              # service sesi + ekspor sesi
 │   │   ├── calibration/server/          # service stream kalibrasi batch

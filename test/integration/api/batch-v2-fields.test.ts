@@ -181,21 +181,22 @@ describe("HTTP API v1: field v2, per udang, koreksi", () => {
     assert.strictEqual((await patch(data.batchId, { grouping: { sampleShrimpCountCold: 2 } })).status, 422);
   });
 
-  it("batch terkunci hanya bisa dikoreksi dengan alasan dan tetap terkunci", async () => {
+  it("locked_at lama tidak mewajibkan alasan; alasan yang dikirim tetap dicatat", async () => {
     const { data } = await create();
     await prisma.collectionBatch.update({ where: { batchId: data.batchId }, data: { lockedAt: new Date() } });
-    assert.strictEqual((await patch(data.batchId, { buyerName: "Budi" })).status, 409);
+    assert.strictEqual((await patch(data.batchId, { buyerName: "Ani" })).status, 200);
     const res = await patch(data.batchId, { buyerName: "Budi", correctionReason: "salah ketik" });
     assert.strictEqual(res.status, 200, JSON.stringify(res));
     assert.ok((await detail(data.batchId)).lockedAt);
-    const [revision] = await prisma.batchRevision.findMany({ where: { batchId: data.batchId } });
-    assert.strictEqual(revision.reason, "salah ketik");
+    const revisions = await prisma.batchRevision.findMany({ where: { batchId: data.batchId } });
+    assert.deepStrictEqual(revisions.map((r) => r.reason).sort(), ["salah ketik", null].sort());
   });
 
   it("CSV metadata menambah kolom di akhir dan tidak memuat email", async () => {
     const { data } = await create();
     const res = await exportCsv(request("GET", "ADMIN", undefined, `/${data.batchId}/export?format=metadata`), ctx(data.batchId));
     const [header, first] = (await res.text()).replace("﻿", "").split("\r\n");
+    assert.ok(header.split(",").includes("locked_at_wib"));
     assert.deepStrictEqual(DATASET_METADATA_CSV_HEADERS.slice(-7, -6), ["shrimp_weight_g"]);
     assert.ok(header.endsWith("shrimp_weight_g,departure_location,buyer_name,shrimp_temps_c,shrimp_lengths_cm,shrimp_visual_checks,session_shrimp_temps_c"));
     assert.ok(first.endsWith("Lab Sensor,Sari,2;3;4,10;11;12,normal;melanosis;normal,"), first);

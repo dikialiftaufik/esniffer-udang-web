@@ -37,7 +37,8 @@ export function areaOf(file) {
   if (/^features\/(?:[^/]+\/)+server\//.test(file)) return "feature-server";
   if (file.startsWith("shared/")) return "shared";
   if (file.startsWith("worker/")) return "worker";
-  if (file.startsWith("app/")) return "app";
+  // proxy.ts berjalan di server, sama seperti route di app/.
+  if (file.startsWith("app/") || file === "proxy.ts") return "app";
   return "browser";
 }
 

@@ -142,10 +142,10 @@ describe("HTTP API v1: suhu per udang pada sesi", () => {
     assert.deepStrictEqual(session.shrimpTemps, []);
   });
 
-  it("batch terkunci: koreksi sesi wajib beralasan", async () => {
+  it("locked_at dan status LOCKED lama: koreksi tanpa alasan diterima, status tetap", async () => {
     await prisma.collectionBatch.update({ where: { batchId }, data: { lockedAt: new Date() } });
     await prisma.measurementSession.update({ where: { sessionId }, data: { status: "LOCKED" } });
-    assert.strictEqual((await patch({ shrimpWeightG: 41 })).status, 409);
+    assert.strictEqual((await patch({ shrimpWeightG: 41 })).status, 200);
     assert.strictEqual((await patch({ shrimpTemps: [4, 4], correctionReason: "salah catat" })).status, 200);
     assert.strictEqual((await firstSession()).status, "locked");
   });

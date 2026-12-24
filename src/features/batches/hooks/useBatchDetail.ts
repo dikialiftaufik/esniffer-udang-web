@@ -12,7 +12,8 @@ import type {
 import { useBatchCalibration } from "./useBatchCalibration.ts";
 import { useBatchPhotos } from "./useBatchPhotos.ts";
 import { useEndTesting } from "./useEndTesting.ts";
-import { useSessionModal } from "./useSessionModal.ts";
+import { peekResultFlash, setResultFlash } from "../client/result-flash.ts";
+import { useStageLifecycle } from "./useStageLifecycle.ts";
 
 export function useBatchDetail() {
   const params = useParams();
@@ -26,6 +27,10 @@ export function useBatchDetail() {
   const [batch, setBatch] = useState<BatchDetail | null>(null);
 
   const [loading, setLoading] = useState(true);
+
+  // Galat muat dan galat aksi dipisah: muat ulang latar (polling, sesudah aksi)
+  // hanya boleh menghapus galat muat, bukan alasan aksi yang baru saja gagal.
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -73,9 +78,10 @@ export function useBatchDetail() {
 
   const refreshRef = React.useRef(refresh);
 
-  const handleSaveColdChamber = async (group: GroupItem) => {
-    const chamberId = coldChamberDraft[group.groupId] ?? group.chamberId ?? "";
-    if (!chamberId) return;
+  /** `chosen` dipakai saat pilihan langsung disimpan (sebelum draf ter-render). */
+  const handleSaveColdChamber = async (group: GroupItem, chosen?: string): Promise<boolean> => {
+    const chamberId = chosen ?? coldChamberDraft[group.groupId] ?? group.chamberId ?? "";
+    if (!chamberId) return false;
     setSavingColdChamber(group.groupId);
     setColdChamberErrors((prev) => ({ ...prev, [group.groupId]: null }));
     try {
@@ -91,7 +97,7 @@ export function useBatchDetail() {
       if (!res.ok)
         throw new Error(
           body.error?.message ||
-            `Gagal menyimpan chamber (kode ${res.status}).`,
+            `Gagal menyimpan ruang deteksi (kode ${res.status}).`,
         );
       setBatch((current) =>
         current
@@ -103,19 +109,20 @@ export function useBatchDetail() {
             }
           : current,
       );
-      setChSel((prev) => ({ ...prev, [group.groupId]: chamberId }));
       setColdChamberDraft((prev) => {
         const next = { ...prev };
         delete next[group.groupId];
         return next;
       });
-      notify("Chamber pengujian berhasil disimpan.");
+      notify("Ruang deteksi berhasil disimpan.");
+      return true;
     } catch (err) {
       setColdChamberErrors((prev) => ({
         ...prev,
         [group.groupId]:
-          err instanceof Error ? err.message : "Gagal menyimpan chamber.",
+          err instanceof Error ? err.message : "Gagal menyimpan ruang deteksi.",
       }));
+      return false;
     } finally {
       setSavingColdChamber(null);
     }
@@ -129,12 +136,6 @@ export function useBatchDetail() {
   const chamberName = (chamberId: string | null): string => {
     if (!chamberId) return "";
     return chambers.find((c) => c.id === chamberId)?.name ?? chamberId;
-  };
-
-  /** Label device untuk sesi yang sudah tertaut (butir 4). */
-  const deviceLabel = (deviceId: string | null): string | null => {
-    if (!deviceId) return null;
-    return devices.find((d) => d.id === deviceId)?.mqttDeviceId ?? null;
   };
 
   const callJson = async (url: string, payload: unknown) => {
@@ -155,21 +156,6 @@ export function useBatchDetail() {
       : body.data;
   };
 
-  const handleLock = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await callJson(`/api/v1/batches/${encodeURIComponent(batchId)}/lock`, {});
-      refresh();
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengunci batch");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const ending = useEndTesting({ batchId, callJson, refresh });
 
   const calibration = useBatchCalibration({
@@ -179,7 +165,7 @@ export function useBatchDetail() {
     setError,
     apiFetch,
   });
-  const { calibRun, nowMs, isCalibrated, resetCalibration } = calibration;
+  const { nowMs } = calibration;
   const photos = useBatchPhotos({
     setError,
     setBusy,
@@ -189,22 +175,30 @@ export function useBatchDetail() {
     refresh,
   });
 
-  const sessions = useSessionModal({
+  const sessions = useStageLifecycle({
     batch,
     setBusy,
     setError,
     callJson,
     notify,
     refresh,
-    isCalibrated,
-    chambers,
     apiFetch,
-    calibRun,
     nowMs,
-    batchId,
-    resetCalibration,
+    isAdmin: user?.role === "ADMIN",
+    openResult: (sessionId, message) => {
+      setResultFlash(message);
+      router.push(`/batches/${encodeURIComponent(batchId)}/sessions/${encodeURIComponent(sessionId)}`);
+    },
   });
-  const { setChSel, sessionModal } = sessions;
+
+  // Pesan keberhasilan yang dibawa dari halaman Ambil data.
+  useEffect(() => {
+    const flash = peekResultFlash();
+    if (!flash) return;
+    setResultFlash(null);
+    notify(flash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hanya saat mount
+  }, []);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -230,12 +224,12 @@ export function useBatchDetail() {
       .then((data) => {
         if (cancelled) return;
         setBatch(data);
-        setError(null);
+        setLoadError(null);
         setLoading(false);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Gagal memuat batch");
+        setLoadError(err instanceof Error ? err.message : "Gagal memuat batch");
         setLoading(false);
       });
     return () => {
@@ -243,7 +237,7 @@ export function useBatchDetail() {
     };
   }, [user, apiFetch, batchId, refreshKey]);
 
-  canAutoRefreshRef.current = !sessionModal && !busy && !ending.open;
+  canAutoRefreshRef.current = !busy && !ending.open;
 
   refreshRef.current = refresh;
 
@@ -314,6 +308,12 @@ export function useBatchDetail() {
       })
       .catch(() => {});
   }, [user, apiFetch]);
+  /** "Coba lagi": buang galat yang tampil lalu muat ulang. */
+  const reload = () => {
+    setError(null);
+    refresh();
+  };
+
   return {
     batchId,
     user,
@@ -321,7 +321,7 @@ export function useBatchDetail() {
     apiFetch,
     batch,
     loading,
-    error,
+    error: error ?? loadError,
     busy,
     coldChamberDraft,
     setColdChamberDraft,
@@ -330,13 +330,12 @@ export function useBatchDetail() {
     setColdChamberErrors,
     chambers,
     refreshKey,
+    reload,
     notice,
     dismiss,
     handleSaveColdChamber,
     deviceForChamber,
     chamberName,
-    deviceLabel,
-    handleLock,
     calibration,
     photos,
     sessions,

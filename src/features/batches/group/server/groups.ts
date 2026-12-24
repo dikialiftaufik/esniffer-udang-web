@@ -1,5 +1,5 @@
 import { parseStorageCondition, serializeGroup } from "../../server/dataset.ts";
-import { assertGroupsFitPurchase, groupData, lockEditableBatch, parseGrouping } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, groupData, lockBatchRow, parseGrouping } from "../../server/groups.ts";
 import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { prisma } from "../../../../server/db/client.ts";
@@ -13,9 +13,6 @@ export async function createBatchGroup({ request, context }: ServiceEnv<{ batchI
   });
   if (!batch) {
     throw notFound(`Batch "${batchId}" not found`);
-  }
-  if (batch.lockedAt) {
-    throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
   }
 
   const body = await request.json();
@@ -31,7 +28,7 @@ export async function createBatchGroup({ request, context }: ServiceEnv<{ batchI
   }
 
   const created = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, batchId);
+    await lockBatchRow(tx, batchId);
     const results = [];
     for (const item of groupsInput) {
       const { api: storageApi, db: storageDb } = parseStorageCondition(

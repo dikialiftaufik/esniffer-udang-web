@@ -35,7 +35,11 @@ export function travelDuration(
 ): { hours: number; minutes: number } | null {
   const from = parseWibInput(departedAt).date;
   const to = parseWibInput(arrivedAt).date;
-  if (!from || !to) return null;
+  return from && to ? durationBetween(from, to) : null;
+}
+
+/** Selang dua waktu; `null` bila tidak maju. */
+export function durationBetween(from: Date, to: Date): { hours: number; minutes: number } | null {
   const minutes = Math.round(transportDurationMs(from, to) / 60_000);
   return minutes > 0 ? { hours: Math.floor(minutes / 60), minutes: minutes % 60 } : null;
 }
@@ -74,8 +78,9 @@ export function defaultCaption(
   kind: "suhu" | "berat",
   shrimpNo: number,
   storage: "room_temp" | "cold",
+  stage = 1,
 ): string {
-  return `${kind}-udang${shrimpNo}-tahap1-${storage === "cold" ? "sd" : "sr"}`;
+  return `${kind}-udang${shrimpNo}-tahap${stage}-${storage === "cold" ? "sd" : "sr"}`;
 }
 
 export function flattenSlots(slots: readonly { file: File | null; caption: string }[]): {

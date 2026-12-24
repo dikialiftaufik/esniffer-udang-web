@@ -1,14 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   MAX_PHOTO_CAPTION_LENGTH,
-  PHOTO_MAX_BYTES,
-  formatPhotoSize,
-  isPhotoFile,
-  isPhotoTooLarge,
 } from "../../../shared/dataset/dataset.ts";
-import { pickUploadCandidates } from "../client/photo-queue.ts";
+import { chunkPhotos, pickUploadCandidates } from "../client/photo-queue.ts";
+import type { PhotoCategory } from "../model/detail-view.ts";
 
 interface Options {
   setError: React.Dispatch<React.SetStateAction<string | null>>;
@@ -27,11 +24,20 @@ export function useBatchPhotos({
   notify,
   refresh,
 }: Options) {
-  const [files, setFiles] = useState<File[]>([]);
+  // Antrean unggah; pratinjaunya milik `BatchPhotoPicker`, yang dipasang ulang
+  // lewat `queueKey` sesudah sebagian antrean terkirim.
+  const [queue, setQueue] = useState<{ files: File[]; captions: string[] }>({
+    files: [],
+    captions: [],
+  });
+  const { files, captions: fileCaptions } = queue;
+  const [queueKey, setQueueKey] = useState(0);
 
-  const [filePreviews, setFilePreviews] = useState<string[]>([]);
-
-  const [fileCaptions, setFileCaptions] = useState<string[]>([]);
+  // Daftar terbaru untuk dibaca sesudah unggahan: foto bisa dihapus selagi terkirim.
+  const latest = useRef(queue);
+  useEffect(() => {
+    latest.current = queue;
+  });
 
   const [captionEdits, setCaptionEdits] = useState<Record<string, string>>({});
 
@@ -42,119 +48,88 @@ export function useBatchPhotos({
     photoUrl: string;
   } | null>(null);
 
-  // Penampil foto tahap: gambar + caption per sesi (tabel riwayat).
-  const [photoViewer, setPhotoViewer] = useState<{
-    title: string;
-    items: Array<{ url: string; caption: string; index: number }>;
-  } | null>(null);
+  // Kategori tiap foto antrean; disimpan di sini agar bertahan saat pindah tab.
+  const [photoCategories, setPhotoCategories] = useState(() => new Map<File, PhotoCategory>());
 
   /**
-   * Pilih foto: selalu DITAMBAH ke daftar, bukan menggantikan. Di ponsel kamera
-   * mengembalikan satu foto per pengambilan, jadi tanpa penambahan foto kedua
-   * akan menghapus foto pertama — persis keluhan "foto terganti versi terbaru".
-   *
-   * Ukuran tidak lagi menyaring apa pun: foto 10 MB ke atas tetap diterima, hanya
-   * diberi peringatan per foto di daftar. Yang dilewati cuma berkas bukan
-   * JPG/JPEG/PNG atau di atas pagar pengaman server.
+   * Unggah semua foto yang keterangannya sudah terisi, dikelompokkan per grup
+   * tujuan. Foto tanpa keterangan TIDAK ikut dikirim dan tetap di daftar.
    */
-  const handlePhotoSelect = (
-    list: FileList | null,
-    input: HTMLInputElement,
-  ) => {
-    const incoming = Array.from(list ?? []);
-    const accepted = incoming.filter(
-      (f) => isPhotoFile(f) && !isPhotoTooLarge(f.size),
-    );
-    const tooLarge = incoming.filter(
-      (f) => isPhotoFile(f) && isPhotoTooLarge(f.size),
-    );
-    if (tooLarge.length > 0) {
-      setError(
-        `${tooLarge.length} file dilewati karena melebihi batas pengaman ${formatPhotoSize(PHOTO_MAX_BYTES)}: ${tooLarge.map((f) => f.name).join(", ")}.`,
-      );
-    } else if (accepted.length < incoming.length) {
-      setError("Ada file yang dilewati: hanya JPG/JPEG/PNG.");
-    }
-    setFiles((prev) => [...prev, ...accepted]);
-    setFilePreviews((prev) => [
-      ...prev,
-      ...accepted.map((f) => URL.createObjectURL(f)),
-    ]);
-    setFileCaptions((prev) => [...prev, ...accepted.map(() => "")]);
-    input.value = "";
-  };
-
-  const removePhoto = (index: number) => {
-    URL.revokeObjectURL(filePreviews[index]);
-    setFiles((prev) => prev.filter((_, i) => i !== index));
-    setFilePreviews((prev) => prev.filter((_, i) => i !== index));
-    setFileCaptions((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  /**
-   * Unggah foto yang captionnya sudah terisi — semua sekaligus, atau satu foto
-   * lewat `onlyIndex`. Foto tanpa caption TIDAK ikut dikirim dan tetap di
-   * daftar, jadi operator bisa memotret dulu beberapa kali lalu mengunggah
-   * bertahap tanpa kehilangan foto yang belum diberi caption.
-   */
-  const handleUpload = async (onlyIndex?: number) => {
-    const ready = pickUploadCandidates(files, fileCaptions, onlyIndex);
+  const handleUpload = async (groupIdOf: (file: File) => string | undefined) => {
+    const ready = pickUploadCandidates(files, fileCaptions);
     const tooLong = ready.find(
       (item) => item.caption.length > MAX_PHOTO_CAPTION_LENGTH,
     );
     if (tooLong) {
       setError(
-        `Caption foto ke-${tooLong.index + 1} maksimal ${MAX_PHOTO_CAPTION_LENGTH} karakter.`,
+        `Keterangan foto ke-${tooLong.index + 1} maksimal ${MAX_PHOTO_CAPTION_LENGTH} karakter.`,
       );
       return;
     }
     if (ready.length === 0) {
-      setError(
-        onlyIndex === undefined
-          ? "Isi caption minimal satu foto. Foto yang captionnya masih kosong tetap menunggu di daftar."
-          : `Caption foto ke-${onlyIndex + 1} wajib diisi sebelum diunggah.`,
-      );
+      setError("Isi keterangan minimal satu foto. Foto yang keterangannya masih kosong tetap menunggu di daftar.");
       return;
     }
     setBusy(true);
     setError(null);
-    try {
-      const form = new FormData();
-      for (const item of ready) form.append("photos", item.file);
-      form.append(
-        "captions",
-        JSON.stringify(ready.map((item) => item.caption)),
-      );
-      const res = await apiFetch(
-        `/api/v1/batches/${encodeURIComponent(batchId)}/photos`,
-        {
-          method: "POST",
-          body: form,
-        },
-      );
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          body.error?.message ||
-            `Gagal mengunggah foto (kode ${res.status}). Periksa koneksi lalu coba lagi.`,
-        );
-      }
-      // Hanya yang terkirim yang dilepas dari daftar; sisanya tetap menunggu.
-      const uploaded = new Set(ready.map((item) => item.index));
-      filePreviews.forEach((src, i) => {
-        if (uploaded.has(i)) URL.revokeObjectURL(src);
+    const uploaded = new Set<File>();
+    // Hanya yang terkirim yang dilepas dari daftar; sisanya tetap menunggu.
+    const release = () => {
+      if (uploaded.size === 0) return;
+      // Posisi dihitung dari daftar sekarang, bukan dari posisi saat unggah dimulai.
+      const current = latest.current;
+      const keep = (_: unknown, i: number) => !uploaded.has(current.files[i]);
+      setQueue({
+        files: current.files.filter(keep),
+        captions: current.captions.filter(keep),
       });
-      const restFiles = files.filter((_, i) => !uploaded.has(i));
-      setFiles(restFiles);
-      setFilePreviews((prev) => prev.filter((_, i) => !uploaded.has(i)));
-      setFileCaptions((prev) => prev.filter((_, i) => !uploaded.has(i)));
+      setQueueKey((key) => key + 1);
+      refresh();
+    };
+    try {
+      // Satu permintaan hanya punya satu grup, jadi foto dipisah per tujuan.
+      const byGroup = new Map<string | undefined, typeof ready>();
+      for (const item of ready) {
+        const groupId = groupIdOf(item.file);
+        byGroup.set(groupId, [...(byGroup.get(groupId) ?? []), item]);
+      }
+      const requests = [...byGroup].flatMap(([groupId, items]) =>
+        chunkPhotos(items).map((chunk) => ({ groupId, chunk })),
+      );
+      for (const { groupId, chunk } of requests) {
+        const form = new FormData();
+        for (const item of chunk) form.append("photos", item.file);
+        form.append(
+          "captions",
+          JSON.stringify(chunk.map((item) => item.caption)),
+        );
+        // Foto pengujian menempel ke grup suhunya; tanpa grup = foto perjalanan.
+        if (groupId) form.append("groupId", groupId);
+        const res = await apiFetch(
+          `/api/v1/batches/${encodeURIComponent(batchId)}/photos`,
+          {
+            method: "POST",
+            body: form,
+          },
+        );
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            body.error?.message ||
+              `Gagal mengunggah foto (kode ${res.status}). Periksa koneksi lalu coba lagi.`,
+          );
+        }
+        for (const item of chunk) uploaded.add(item.file);
+      }
+      const waiting = latest.current.files.filter((file) => !uploaded.has(file)).length;
+      release();
       notify(
-        restFiles.length > 0
-          ? `${ready.length} foto terunggah. ${restFiles.length} foto menunggu caption dan tetap di daftar.`
+        waiting > 0
+          ? `${ready.length} foto terunggah. ${waiting} foto menunggu keterangan dan tetap di daftar.`
           : `Berhasil mengunggah ${ready.length} foto.`,
       );
-      refresh();
     } catch (err) {
+      release();
       setError(err instanceof Error ? err.message : "Gagal upload foto");
     } finally {
       setBusy(false);
@@ -170,7 +145,7 @@ export function useBatchPhotos({
     const caption = (captionEdits[photoUrl] ?? "").trim();
     if (caption === "" || caption.length > MAX_PHOTO_CAPTION_LENGTH) {
       setError(
-        `Caption wajib diisi (maks ${MAX_PHOTO_CAPTION_LENGTH} karakter).`,
+        `Keterangan foto wajib diisi (maks ${MAX_PHOTO_CAPTION_LENGTH} karakter).`,
       );
       return;
     }
@@ -189,10 +164,10 @@ export function useBatchPhotos({
       if (!res.ok) {
         throw new Error(
           body.error?.message ||
-            `Gagal menyimpan caption (kode ${res.status}). Periksa koneksi lalu coba lagi.`,
+            `Gagal menyimpan keterangan foto (kode ${res.status}). Periksa koneksi lalu coba lagi.`,
         );
       }
-      notify("Caption foto berhasil disimpan.");
+      notify("Keterangan foto berhasil disimpan.");
       setCaptionEdits((prev) => {
         const next = { ...prev };
         delete next[photoUrl];
@@ -200,7 +175,7 @@ export function useBatchPhotos({
       });
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menyimpan caption");
+      setError(err instanceof Error ? err.message : "Gagal menyimpan keterangan foto");
     } finally {
       setSavingCaption(null);
     }
@@ -236,22 +211,18 @@ export function useBatchPhotos({
   };
   return {
     files,
-    setFiles,
-    filePreviews,
-    setFilePreviews,
     fileCaptions,
-    setFileCaptions,
+    queueKey,
+    setQueue,
     captionEdits,
     setCaptionEdits,
     savingCaption,
     setSavingCaption,
     confirmPhoto,
     setConfirmPhoto,
-    photoViewer,
-    setPhotoViewer,
-    handlePhotoSelect,
-    removePhoto,
     handleUpload,
+    photoCategories,
+    setPhotoCategories,
     photoReadyCount,
     handleSaveCaption,
     handleDeletePhoto,

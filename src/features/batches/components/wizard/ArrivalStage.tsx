@@ -35,12 +35,14 @@ export default function ArrivalStage({ values, errors, change, photos }: StagePr
         <WizardField
           {...field("coolerLab")}
           type="number"
+          example="3.5"
           label={t("wizard.field.coolerLab")}
           warning={coolerTempWarning(values.coolerLab) ? t("wizard.warn.cooler") : null}
         />
         <WizardField
           {...field("sampleShrimpCountRoomTemp")}
           type="number"
+          example="4"
           label={t("wizard.field.countRoom")}
           hint={boughtHint}
           warning={countWarning(values.sampleShrimpCountRoomTemp)}
@@ -48,6 +50,7 @@ export default function ArrivalStage({ values, errors, change, photos }: StagePr
         <WizardField
           {...field("sampleShrimpCountCold")}
           type="number"
+          example="4"
           label={t("wizard.field.countCold")}
           hint={boughtHint}
           warning={countWarning(values.sampleShrimpCountCold)}

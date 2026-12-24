@@ -40,6 +40,7 @@ export default function WizardField({
   error,
   warning,
   hint,
+  example,
   wide,
 }: {
   id: string;
@@ -54,6 +55,8 @@ export default function WizardField({
   error?: string;
   warning?: string | null;
   hint?: string;
+  /** Contoh angka untuk placeholder ("Contoh: 3.5"). */
+  example?: string;
   wide?: boolean;
 }) {
   const { t, locale } = useI18n();
@@ -103,6 +106,7 @@ export default function WizardField({
           step={type === "number" ? "any" : undefined}
           inputMode={type === "number" ? "decimal" : undefined}
           lang={type === "number" ? "en" : undefined}
+          placeholder={example && t("wizard.measure.example", { value: example })}
           onChange={(e) => onChange?.(e.target.value)}
         />
       )}

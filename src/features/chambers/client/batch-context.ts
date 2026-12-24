@@ -1,6 +1,7 @@
 import type { MessageKey } from "../../../client/i18n/translate.ts";
 import type { StorageKind } from "../../../shared/dataset/freshness-reference.ts";
 import type { ChamberContext } from "../../../shared/telemetry/context.ts";
+import type { TimeWindow } from "./ranges.ts";
 
 export interface StripGroup {
   storageCondition: StorageKind;
@@ -31,6 +32,15 @@ const GROUPS: Record<StorageKind, Pick<StripGroup, "badge" | "nameKey">> = {
 
 /** Suhu ruang lebih dulu, dingin kemudian. */
 const GROUP_ORDER: StorageKind[] = ["ROOM_TEMP", "COLD"];
+
+/**
+ * Waktu konteks strip; null = sekarang. Hanya mode riwayat yang memakai waktu
+ * lalu: jendela live yang berhenti di data terakhir tetap menilai sekarang,
+ * supaya sesi yang sudah selesai tidak tampil "sedang diuji".
+ */
+export function contextAtMs(window: TimeWindow): number | null {
+  return window.anchor === "pinned" ? window.toMs : null;
+}
 
 /**
  * Bentuk strip batch dari konteks chamber. Batch, lokasi, dan tahap hanya

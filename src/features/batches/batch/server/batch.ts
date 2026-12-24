@@ -5,7 +5,7 @@ import { latestRevisionId } from "../../server/revisions.ts";
 import { serializeShrimpRows } from "../../server/shrimp-measurements.ts";
 import { applyBatchUpdate } from "./update.ts";
 import { resolveAttribution } from "../../../../server/auth/attribution.ts";
-import { conflict, notFound } from "../../../../server/http/errors.ts";
+import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
@@ -78,9 +78,13 @@ export async function updateBatch({ request, context }: ServiceEnv<{ batchId: st
 
 export async function removeBatch({ request, context }: ServiceEnv<{ batchId: string }>): Promise<Response> {
   const { batchId } = await context.params;
-  const force = new URL(request.url).searchParams.get("force") === "true";
+  const query = new URL(request.url).searchParams;
+  const force = query.get("force") === "true";
+  // Hapus paksa memutus data sensor, jadi id kelompok harus disebut ulang.
+  if (force && query.get("confirm") !== batchId)
+    throw validationError(`Hapus paksa butuh confirm yang sama dengan id kelompok "${batchId}"`);
 
-  const result = await deleteBatch(batchId, force);
+  const result = await deleteBatch(batchId, force, resolveAttribution(request).operator);
   if (result.error?.includes("not found")) {
     throw notFound(result.error);
   }

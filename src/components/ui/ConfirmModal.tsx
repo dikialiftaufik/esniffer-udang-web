@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useI18n } from "../../client/i18n/I18nProvider";
 import { Icon, type IconName } from "../shell/dashboard/icons";
-import ModalShell from "./ModalShell";
+import ModalShell, { DIALOG_ACTIONS } from "./ModalShell";
 import { SuccessBody } from "./SuccessModal";
 import { BUTTON, BUTTON_DANGER, CONTROL_ICON } from "./controls";
 
@@ -27,8 +27,8 @@ export interface ConfirmModalProps {
 }
 
 /**
- * Konfirmasi aksi merusak: ikon peringatan, judul, pesan, lalu tombol bahaya di
- * atas tombol batal (fokus awal). Selama diproses dialog tidak bisa ditutup;
+ * Konfirmasi aksi merusak: ikon peringatan, judul, pesan, lalu tombol batal
+ * (fokus awal) dan tombol bahaya dalam satu baris. Selama diproses dialog tidak bisa ditutup;
  * setelah berhasil isinya menjadi centang animasi yang menutup sendiri.
  */
 export default function ConfirmModal({
@@ -66,19 +66,19 @@ export default function ConfirmModal({
             <Icon name="alert" size={24} />
           </span>
           <div className="flex flex-col gap-2">
-            <h2 id={titleId} className="m-0 text-lg font-bold leading-7">{title}</h2>
+            <h2 id={titleId} className="m-0 text-base font-bold leading-6 md:text-lg md:leading-7">{title}</h2>
             <p id={messageId} className="m-0 break-words text-sm leading-5 text-[var(--mu)]">{message}</p>
           </div>
           {phase === "failed" && error && (
             <p role="alert" className="m-0 text-sm font-semibold leading-5 text-[var(--danger)]">{error}</p>
           )}
-          <div className="flex w-full flex-col gap-2">
-            <button type="button" className={`${BUTTON_DANGER} w-full`} disabled={phase === "busy"} onClick={() => void confirm()}>
+          <div className={DIALOG_ACTIONS}>
+            <button type="button" autoFocus className={`${BUTTON} shrink-0`} disabled={phase === "busy"} onClick={onCancel}>
+              {cancelLabel}
+            </button>
+            <button type="button" className={`${BUTTON_DANGER} flex-1`} disabled={phase === "busy"} onClick={() => void confirm()}>
               <Icon name={confirmIcon} size={CONTROL_ICON} />
               {phase === "busy" ? t("confirm.busy") : confirmLabel}
-            </button>
-            <button type="button" autoFocus className={`${BUTTON} w-full`} disabled={phase === "busy"} onClick={onCancel}>
-              {cancelLabel}
             </button>
           </div>
         </>

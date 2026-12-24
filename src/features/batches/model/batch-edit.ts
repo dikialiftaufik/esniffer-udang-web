@@ -1,5 +1,6 @@
 /** Koreksi kelompok yang sudah ada: isian dari data server, dan hanya beda yang dikirim. */
 import { wibDateTimeLocal } from "../../../shared/dataset/dataset.ts";
+import { purchaseAfterStage } from "../../../shared/dataset/stage-order.ts";
 import { wibInputToUtcIso } from "../../../shared/time/wib-input.ts";
 import { SHRIMP_ROW_FIELD_PATTERN, shrimpRowCount, validateStepA, validateStepB, validateStepC, type WizardErrors } from "./batch-wizard.ts";
 import type { BatchDetail } from "./view-types.ts";
@@ -101,6 +102,17 @@ export function buildPatch(initial: FormValues, values: FormValues): Record<stri
 }
 
 const allErrors = (v: FormValues): WizardErrors => ({ ...validateStepA(v), ...validateStepB(v), ...validateStepC(v) });
+
+/** Jam pembelian yang diubah tidak boleh melewati tahap pengujian yang sudah tercatat. */
+export function purchaseTimeError(batch: BatchDetail, initial: FormValues, values: FormValues): WizardErrors {
+  if (initial.procuredAt === values.procuredAt || !values.procuredAt) return {};
+  const procured = Date.parse(wibInputToUtcIso(values.procuredAt) ?? "");
+  const early = batch.sampleGroups
+    .flatMap((g) => g.sessions ?? [])
+    .filter((s) => s.startedAtUtc && Date.parse(s.startedAtUtc) < procured)
+    .sort((a, b) => Date.parse(a.startedAtUtc!) - Date.parse(b.startedAtUtc!))[0];
+  return early ? { procuredAt: purchaseAfterStage(early.timepointCode) } : {};
+}
 
 /** Galat yang sudah ada sebelum diubah tidak menghalangi: data lama boleh tetap kosong. */
 export function editErrors(initial: FormValues, values: FormValues): WizardErrors {

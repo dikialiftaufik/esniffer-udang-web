@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stripView } from "../../../../../src/features/chambers/client/batch-context.ts";
+import { contextAtMs, stripView } from "../../../../../src/features/chambers/client/batch-context.ts";
 import type { ChamberContext } from "../../../../../src/shared/telemetry/context.ts";
 
 const context = (over: Partial<ChamberContext> = {}): ChamberContext => ({
-  batch: { batchId: "BT-1", marketSource: "Pasar A", locked: false },
+  batch: { batchId: "BT-1", marketSource: "Pasar A" },
   groups: [],
   activeSession: {
     sessionId: "S-1",
@@ -22,7 +22,7 @@ test("tanpa batch: tampilan kosong", () => {
 test("tanpa sesi berjalan: tidak ada pengujian, batch terakhir tidak ditampilkan", () => {
   assert.deepEqual(stripView(context({ activeSession: null })), { kind: "none" });
   assert.deepEqual(
-    stripView(context({ activeSession: null, batch: { batchId: "BT-1", marketSource: "P", locked: true } })),
+    stripView(context({ activeSession: null, batch: { batchId: "BT-1", marketSource: "P" } })),
     { kind: "none" },
   );
 });
@@ -38,14 +38,14 @@ test("sesi berjalan: batch, lokasi, dan tautan detail", () => {
 
 test("ID batch di tautan di-encode", () => {
   const view = stripView(
-    context({ batch: { batchId: "BT 1/2#x", marketSource: "P", locked: false } }),
+    context({ batch: { batchId: "BT 1/2#x", marketSource: "P" } }),
   );
   assert.equal(view.kind === "batch" && view.href, "/batches/BT%201%2F2%23x");
 });
 
 test("lokasi kosong tampil sebagai garis, tidak mengarang teks", () => {
   const view = stripView(
-    context({ batch: { batchId: "BT-1", marketSource: "  ", locked: false } }),
+    context({ batch: { batchId: "BT-1", marketSource: "  " } }),
   );
   assert.equal(view.kind === "batch" && view.marketSource, null);
 });
@@ -82,4 +82,13 @@ test("hanya satu grup: hanya satu kotak", () => {
 test("tanpa grup bertahap: batch tetap tampil dengan daftar grup kosong", () => {
   const view = stripView(context());
   assert.deepEqual(view.kind === "batch" && view.groups, []);
+});
+
+test("konteks hanya dipatok ke waktu lalu pada mode riwayat", () => {
+  const toMs = Date.parse("2026-12-21T00:00:00.000Z");
+  const window = (anchor: "now" | "last-data" | "pinned") => ({ fromMs: toMs - 1000, toMs, anchor });
+  assert.equal(contextAtMs(window("now")), null);
+  // Alat berhenti mengirim data: strip tetap menilai sekarang, bukan data terakhir.
+  assert.equal(contextAtMs(window("last-data")), null);
+  assert.equal(contextAtMs(window("pinned")), toMs);
 });

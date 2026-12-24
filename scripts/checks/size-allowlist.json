@@ -7,34 +7,6 @@
     "review": "2026-12-31"
   },
   {
-    "path": "features/batches/components/BatchGroupsSection.tsx",
-    "max": 800,
-    "reason": "Tabel grup + form grup + panel kalibrasi masih kohesif; kandidat dipecah menjadi GroupList/GroupCard/GroupForm.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
-    "path": "features/batches/components/SessionEditorModal.tsx",
-    "max": 750,
-    "reason": "Modal editor sesi; dekomposisi terhalang hook useSessionModal yang juga besar, direncanakan bersamaan.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
-    "path": "features/batches/components/SessionResultModal.tsx",
-    "max": 700,
-    "reason": "Modal hasil sesi dengan banyak cabang presentasi; belum ada test komponen yang melindungi pemecahan.",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
-    "path": "features/batches/hooks/useSessionModal.ts",
-    "max": 650,
-    "reason": "Orkestrasi submit/validasi modal sesi; memuat beberapa sub-hook yang bisa dipisah (form, foto, kalibrasi).",
-    "owner": "Maintainer E-Sniffer",
-    "review": "2026-12-31"
-  },
-  {
     "path": "features/batches/model/batch-wizard.ts",
     "max": 600,
     "reason": "Aturan validasi wizard per langkah dalam satu modul murni; sudah diuji unit, pemecahan per langkah direncanakan.",

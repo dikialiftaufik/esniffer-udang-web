@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { photoExtension } from "../../photo/server/photos.ts";
+import { sniffImageType } from "../../photo/server/photos.ts";
 import { conflict, notFound, payloadTooLarge, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { prisma } from "../../../../server/db/client.ts";
@@ -47,26 +47,26 @@ export async function addDraftPhoto({ request, context, auth }: ServiceEnv<{ dra
   if (!(file instanceof File)) {
     throw validationError('Body harus multipart/form-data dengan field "photo"');
   }
-  const extension = photoExtension(file);
-  if (!extension) throw validationError(`File "${file.name}" harus jpg, jpeg, atau png`);
   if (file.size === 0) throw validationError(`File "${file.name}" kosong`);
   if (file.size > PHOTO_MAX_BYTES) {
     throw payloadTooLarge(`File "${file.name}" melebihi batas pengaman server.`);
   }
+  const extension = sniffImageType(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+  if (!extension) throw validationError(`File "${file.name}" harus jpg, jpeg, atau png`);
   if ((await prisma.batchDraftPhoto.count({ where: { draftId } })) >= DRAFT_MAX_PHOTOS) {
     throw conflict(`Satu draf menyimpan paling banyak ${DRAFT_MAX_PHOTOS} foto.`);
   }
 
   const url = `uploads/drafts/${draftId}/${randomUUID()}${extension}`;
-  await mkdir(path.dirname(absolute(url)), { recursive: true });
-  await writeFile(absolute(url), Buffer.from(await file.arrayBuffer()));
   try {
+    await mkdir(path.dirname(absolute(url)), { recursive: true });
+    await writeFile(absolute(url), Buffer.from(await file.arrayBuffer()));
     const photo = await prisma.batchDraftPhoto.create({
       data: { draftId, url, name: file.name.slice(-160) },
     });
     return jsonResponse({ id: photo.id, name: photo.name }, undefined, 201);
   } catch (err) {
-    await rm(absolute(url), { force: true });
+    await rm(absolute(url), { force: true }).catch(() => {});
     throw err;
   }
 }

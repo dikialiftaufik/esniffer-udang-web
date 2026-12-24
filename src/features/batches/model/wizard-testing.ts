@@ -19,7 +19,7 @@ export interface TestForm {
   slots: PhotoSlot[];
 }
 
-export function newTestForm(group: GroupItem): TestForm {
+export function newTestForm(group: GroupItem, stage = 1): TestForm {
   const rows = observationRowCount(group.sampleShrimpCount);
   const storage = group.storageCondition === "cold" ? "cold" : "room_temp";
   const slot = (caption: string): PhotoSlot => ({ file: null, caption, preview: "" });
@@ -30,20 +30,24 @@ export function newTestForm(group: GroupItem): TestForm {
     temps: Array.from({ length: rows }, () => ""),
     weight: "",
     slots: [
-      ...Array.from({ length: rows }, (_, i) => slot(defaultCaption("suhu", i + 1, storage))),
-      slot(defaultCaption("berat", 1, storage)),
+      ...Array.from({ length: rows }, (_, i) => slot(defaultCaption("suhu", i + 1, storage, stage))),
+      slot(defaultCaption("berat", 1, storage, stage)),
     ],
   };
 }
 
-export function toSessionForm(form: TestForm, group: GroupItem, chamberId: string): SessionModalState {
+export function toSessionForm(
+  form: TestForm,
+  group: GroupItem,
+  chamberId: string,
+  timepointCode = "H0",
+): SessionModalState {
   return {
-    mode: "create",
     captureMode: form.captureMode,
     startTimeWib: form.startTimeWib,
     groupId: group.groupId,
     chamberId,
-    timepointCode: "H0",
+    timepointCode,
     durationMinutes: Number(form.durationMinutes),
     shrimpTemps: form.temps,
     shrimpWeightG: form.weight,

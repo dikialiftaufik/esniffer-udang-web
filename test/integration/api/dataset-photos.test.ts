@@ -3,7 +3,6 @@ import { rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { POST as createGroups } from "../../../src/app/api/v1/batches/[batchId]/groups/route.ts";
-import { POST as lockBatch } from "../../../src/app/api/v1/batches/[batchId]/lock/route.ts";
 import {
   DELETE as deletePhotos,
   PATCH as patchPhotos,
@@ -190,7 +189,9 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
 
       const segments = url.replace(/^uploads\//, "").split("/");
       const serveRes = await getUpload(
-        new Request(`http://localhost:3000/${url}`),
+        new Request(`http://localhost:3000/${url}`, {
+          headers: authHeaders(viewerCookie),
+        }),
         {
           params: Promise.resolve({ path: segments }),
         },
@@ -202,10 +203,13 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
       );
       assert.strictEqual(
         serveRes.headers.get("Cache-Control"),
-        "public, max-age=31536000, immutable",
+        "private, max-age=86400",
       );
       const headRes = await headUpload(
-        new Request(`http://localhost:3000/${url}`, { method: "HEAD" }),
+        new Request(`http://localhost:3000/${url}`, {
+          method: "HEAD",
+          headers: authHeaders(viewerCookie),
+        }),
         {
           params: Promise.resolve({ path: segments }),
         },
@@ -222,7 +226,9 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     assert.strictEqual(traversal.status, 400);
 
     const notFound = await getUpload(
-      new Request("http://localhost:3000/uploads/missing.jpg"),
+      new Request("http://localhost:3000/uploads/missing.jpg", {
+        headers: authHeaders(viewerCookie),
+      }),
       {
         params: Promise.resolve({ path: ["missing.jpg"] }),
       },
@@ -241,13 +247,13 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     assert.strictEqual(res.status, 422);
   });
 
-  it("3. Foto besar diterima (5 MB hanya peringatan); jumlah foto tidak dibatasi", async () => {
+  it("3. Foto besar diterima (5 MB hanya peringatan); total foto tidak dibatasi", async () => {
     // 6 MB: di atas ambang peringatan, di bawah pagar pengaman server.
     const big = await photoReq(batchId, adminCookie, [
       {
         name: "besar.jpg",
         type: "image/jpeg",
-        bytes: new Uint8Array(6 * 1024 * 1024),
+        bytes: Object.assign(new Uint8Array(6 * 1024 * 1024), JPG.bytes),
       },
     ]);
     assert.strictEqual(
@@ -257,9 +263,9 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     );
     assert.strictEqual((await big.json()).data.photos.length, 3);
 
-    // Sebagian ponsel mengirim MIME kosong untuk .jpeg: ekstensi jadi cadangan.
+    // MIME kosong tidak masalah: tipe dibaca dari isi berkas.
     const noMime = await photoReq(batchId, adminCookie, [
-      { name: "lanjutan.JPEG", type: "", bytes: PNG.bytes },
+      { name: "lanjutan.JPEG", type: "", bytes: JPG.bytes },
     ]);
     assert.strictEqual(noMime.status, 201);
     const noMimePhotos = (await noMime.json()).data.photos as Array<{
@@ -274,6 +280,29 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     const over = await photoReq(batchId, adminCookie, many); // 4 + 9 = 13 foto: tetap diterima
     assert.strictEqual(over.status, 201);
     assert.strictEqual((await over.json()).data.photos.length, 13);
+  });
+
+  it("3b. Tipe dari isi berkas: teks berekstensi .jpg ditolak, PNG bernama .jpg disimpan .png", async () => {
+    const fake = await photoReq(batchId, adminCookie, [
+      { name: "palsu.jpg", type: "image/jpeg", bytes: new TextEncoder().encode("bukan foto") },
+    ]);
+    assert.strictEqual(fake.status, 422);
+
+    const png = await photoReq(batchId, adminCookie, [{ ...PNG, name: "asli.jpg", type: "image/jpeg" }]);
+    assert.strictEqual(png.status, 201);
+    const photos = (await png.json()).data.photos as Array<{ url: string }>;
+    assert.match(photos[photos.length - 1].url, /\.png$/);
+  });
+
+  it("3c. Lebih dari 20 berkas per permintaan ditolak (422) tanpa menyimpan apa pun", async () => {
+    const before = await prisma.batchPhoto.count({ where: { batchId } });
+    const res = await photoReq(
+      batchId,
+      adminCookie,
+      Array.from({ length: 21 }, (_, i) => ({ ...JPG, name: `b${i}.jpg` })),
+    );
+    assert.strictEqual(res.status, 422);
+    assert.strictEqual(await prisma.batchPhoto.count({ where: { batchId } }), before);
   });
 
   it("4. Tanpa file, tanpa auth, dan VIEWER ditolak (422/401/403)", async () => {
@@ -369,7 +398,7 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     assert.strictEqual((await mk(`${batchNoPhoto}-SR`)).status, 404);
   });
 
-  it("5. Batch tidak ada 404, batch terkunci 409", async () => {
+  it("5. Batch tidak ada 404; locked_at lama tidak menahan unggah", async () => {
     assert.strictEqual(
       (await photoReq("BT-20990303-99", adminCookie, [JPG])).status,
       404,
@@ -381,87 +410,8 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     });
     assert.strictEqual(
       (await photoReq(batchNoPhoto, adminCookie, [JPG])).status,
-      409,
-    );
-    await prisma.collectionBatch.update({
-      where: { batchId: batchNoPhoto },
-      data: { lockedAt: null },
-    });
-  });
-
-  it("6. Lock menolak batch tanpa foto, menerima setelah upload", async () => {
-    const call = async <P extends object>(
-      handler: (req: Request, ctx: { params: Promise<P> }) => Promise<Response>,
-      url: string,
-      params: P,
-      payload: unknown,
-    ) =>
-      handler(
-        new Request(url, {
-          method: "POST",
-          headers: {
-            ...authHeaders(adminCookie),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        }),
-        { params: Promise.resolve(params) },
-      );
-
-    await call(
-      createGroups,
-      `http://localhost:3000/api/v1/batches/${batchNoPhoto}/groups`,
-      { batchId: batchNoPhoto },
-      {
-        groups: [
-          {
-            storageCondition: "room_temp",
-            labTempC: 6.5,
-            visualCheck: "normal",
-            labWeightBeforeG: 482,
-            labWeightAfterG: 478.5,
-            sampleShrimpCount: 4,
-          },
-        ],
-      },
-    );
-    const groupId = `${batchNoPhoto}-SR`;
-    // A completed historical session is sufficient for the photo-lock contract;
-    // sensor eligibility is covered by the dedicated quality integration suite.
-    await prisma.measurementSession.create({
-      data: {
-        sessionId: `SES-20990303-02-H0-SR`,
-        groupId,
-        batchId: batchNoPhoto,
-        timepointCode: "H0",
-        elapsedHours: 0,
-        startedAtUtc: new Date("2099-03-03T06:00:00Z"),
-        endedAtUtc: new Date("2099-03-03T06:15:00Z"),
-        status: "COMPLETE",
-        warmupDone: true,
-        cleaningDone: true,
-      },
-    });
-
-    const noPhoto = await call(
-      lockBatch,
-      `http://localhost:3000/api/v1/batches/${batchNoPhoto}/lock`,
-      { batchId: batchNoPhoto },
-      {},
-    );
-    assert.strictEqual(noPhoto.status, 422);
-
-    assert.strictEqual(
-      (await photoReq(batchNoPhoto, adminCookie, [JPG])).status,
       201,
     );
-    const locked = await call(
-      lockBatch,
-      `http://localhost:3000/api/v1/batches/${batchNoPhoto}/lock`,
-      { batchId: batchNoPhoto },
-      {},
-    );
-    assert.strictEqual(locked.status, 200);
   });
 
   it("7. DELETE foto menghapus file + baris caption", async () => {
@@ -521,7 +471,9 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
     await assert.rejects(stat(path.join(process.cwd(), "public", target)));
 
     const deletedServeRes = await getUpload(
-      new Request(`http://localhost:3000/${target}`),
+      new Request(`http://localhost:3000/${target}`, {
+        headers: authHeaders(adminCookie),
+      }),
       {
         params: Promise.resolve({
           path: target.replace(/^uploads\//, "").split("/"),
@@ -629,10 +581,12 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
       ),
       { params: Promise.resolve({ batchId: batchNoPhoto }) },
     );
-    assert.strictEqual(lockedPatch.status, 409);
+    // Foto milik batch lain tetap ditolak.
+    assert.strictEqual(lockedPatch.status, 422);
   });
 
-  it("8. DELETE foto pada batch terkunci ditolak 409", async () => {
+  it("8. locked_at lama tidak menahan DELETE foto", async () => {
+    const photo = await prisma.batchPhoto.findFirstOrThrow({ where: { batchId: batchNoPhoto } });
     const res = await deletePhotos(
       new Request(
         `http://localhost:3000/api/v1/batches/${batchNoPhoto}/photos`,
@@ -642,11 +596,11 @@ describe("HTTP API v1: Dataset Batch Photos Upload (Fase 4)", () => {
             ...authHeaders(adminCookie),
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ photoUrls: ["uploads/x.jpg"] }),
+          body: JSON.stringify({ photoUrls: [photo.url] }),
         },
       ),
       { params: Promise.resolve({ batchId: batchNoPhoto }) },
     );
-    assert.strictEqual(res.status, 409);
+    assert.strictEqual(res.status, 200);
   });
 });

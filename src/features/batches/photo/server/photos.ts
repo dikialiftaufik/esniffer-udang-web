@@ -2,27 +2,25 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parsePhotoCaption } from "../../server/dataset.ts";
-import { lockEditableBatch } from "../../server/groups.ts";
-import { conflict, notFound, payloadTooLarge, validationError } from "../../../../server/http/errors.ts";
+import { lockBatchRow } from "../../server/groups.ts";
+import { notFound, payloadTooLarge, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import { logger } from "../../../../server/logging/logger.ts";
-import { PHOTO_MAX_BYTES } from "../../../../shared/dataset/dataset.ts";
+import {
+  hasStorageSuffix,
+  JOURNEY_SUFFIX_MESSAGE,
+  PHOTO_MAX_BYTES,
+  PHOTO_MAX_FILES_PER_REQUEST,
+} from "../../../../shared/dataset/dataset.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 
-const ALLOWED_TYPES: Record<string, string> = {
-  "image/jpeg": ".jpg",
-
-  "image/jpg": ".jpg",
-  "image/png": ".png",
-};
-
-export function photoExtension(file: File): string | null {
-  const byMime = ALLOWED_TYPES[file.type.toLowerCase()];
-  if (byMime) return byMime;
-  const match = /\.(jpe?g|png)$/i.exec(file.name);
-  if (!match) return null;
-  return match[1].toLowerCase() === "png" ? ".png" : ".jpg";
+/** Ekstensi dari isi berkas; MIME dan nama kiriman klien tidak dipercaya. */
+export function sniffImageType(bytes: Uint8Array): ".jpg" | ".png" | null {
+  const startsWith = (...magic: number[]) => magic.every((byte, i) => bytes[i] === byte);
+  if (startsWith(0xff, 0xd8, 0xff)) return ".jpg";
+  if (startsWith(0x89, 0x50, 0x4e, 0x47)) return ".png";
+  return null;
 }
 
 function buildFileName(
@@ -76,9 +74,6 @@ export async function addBatchPhotos({ request, context }: ServiceEnv<{ batchId:
   if (!batch) {
     throw notFound(`Batch "${batchId}" not found`);
   }
-  if (batch.lockedAt) {
-    throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
-  }
 
   let form: FormData;
   try {
@@ -96,6 +91,9 @@ export async function addBatchPhotos({ request, context }: ServiceEnv<{ batchId:
       'Field "photos" wajib berisi minimal 1 file jpg/png',
     );
   }
+  if (files.length > PHOTO_MAX_FILES_PER_REQUEST) {
+    throw validationError(`Satu unggahan paling banyak ${PHOTO_MAX_FILES_PER_REQUEST} foto.`);
+  }
   const captionsRaw = form.get("captions");
   let captions: unknown = [];
   if (typeof captionsRaw === "string" && captionsRaw !== "") {
@@ -109,7 +107,7 @@ export async function addBatchPhotos({ request, context }: ServiceEnv<{ batchId:
   }
   if (!Array.isArray(captions) || captions.length !== files.length) {
     throw validationError(
-      'Field "captions" wajib array sejumlah file foto (satu caption per foto)',
+      'Field "captions" wajib array sejumlah file foto (satu keterangan per foto)',
     );
   }
   const parsedCaptions = captions.map((c, i) => parsePhotoCaption(c, i));
@@ -138,24 +136,28 @@ export async function addBatchPhotos({ request, context }: ServiceEnv<{ batchId:
   if (typeof sessionIdRaw === "string" && sessionIdRaw.trim() !== "") {
     const session = await prisma.measurementSession.findFirst({
       where: { sessionId: sessionIdRaw.trim(), batchId },
-      select: { sessionId: true },
+      select: { sessionId: true, groupId: true },
     });
     if (!session) {
       throw notFound(
         `Sesi "${sessionIdRaw.trim()}" tidak ada di batch "${batchId}"`,
       );
     }
+    if (groupId !== null && groupId !== session.groupId) {
+      throw validationError(`Sesi "${session.sessionId}" bukan milik grup "${groupId}".`);
+    }
     sessionId = session.sessionId;
+    groupId = session.groupId;
+  }
+
+  if (groupId === null && sessionId === null && parsedCaptions.some(hasStorageSuffix)) {
+    throw validationError(JOURNEY_SUFFIX_MESSAGE);
   }
 
   // Offset penomoran file agar tidak tabrakan dengan foto yang sudah ada.
   const existing = await prisma.batchPhoto.count({ where: { batchId } });
   const extensions: string[] = [];
   for (const file of files) {
-    const extension = photoExtension(file);
-    if (!extension) {
-      throw validationError(`File "${file.name}" harus jpg, jpeg, atau png`);
-    }
     if (file.size === 0) {
       throw validationError(`File "${file.name}" kosong`);
     }
@@ -165,12 +167,14 @@ export async function addBatchPhotos({ request, context }: ServiceEnv<{ batchId:
         `File "${file.name}" melebihi batas pengaman ${limitMb} MB. Perkecil foto atau naikkan PHOTO_MAX_BYTES di shared/dataset/dataset.ts.`,
       );
     }
+    const extension = sniffImageType(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
+    if (!extension) {
+      throw validationError(`File "${file.name}" harus jpg, jpeg, atau png`);
+    }
     extensions.push(extension);
   }
 
   const dir = path.join(process.cwd(), "public", "uploads", batchId);
-  await mkdir(dir, { recursive: true });
-
   const rows: Array<{
     batchId: string;
     url: string;
@@ -179,28 +183,31 @@ export async function addBatchPhotos({ request, context }: ServiceEnv<{ batchId:
     groupId: string | null;
     sessionId: string | null;
   }> = [];
-  for (let i = 0; i < files.length; i += 1) {
-    const fileName = buildFileName(batchId, existing + i, extensions[i]);
-    const buffer = Buffer.from(await files[i].arrayBuffer());
-    await writeFile(path.join(dir, fileName), buffer);
-    rows.push({
-      batchId,
-      url: `uploads/${batchId}/${fileName}`,
-      caption: parsedCaptions[i],
-      sortOrder: existing + i,
-      groupId,
-      sessionId,
-    });
-  }
+  // Tulis berkas dan baris dalam satu `try`: gagal di mana pun, tidak ada yang tertinggal.
   try {
+    await mkdir(dir, { recursive: true });
+    for (let i = 0; i < files.length; i += 1) {
+      const fileName = buildFileName(batchId, existing + i, extensions[i]);
+      // Didaftarkan sebelum ditulis supaya berkas yang terpotong ikut dihapus.
+      rows.push({
+        batchId,
+        url: `uploads/${batchId}/${fileName}`,
+        caption: parsedCaptions[i],
+        sortOrder: existing + i,
+        groupId,
+        sessionId,
+      });
+      await writeFile(path.join(dir, fileName), Buffer.from(await files[i].arrayBuffer()));
+    }
     await prisma.$transaction(async (tx) => {
-      await lockEditableBatch(tx, batchId);
+      await lockBatchRow(tx, batchId);
       await tx.batchPhoto.createMany({ data: rows });
     });
   } catch (err) {
     await Promise.all(
       rows.map((row) =>
-        rm(path.join(process.cwd(), "public", row.url), { force: true }),
+        // Gagal bersih-bersih tidak boleh menutupi galat aslinya.
+        rm(path.join(process.cwd(), "public", row.url), { force: true }).catch(() => {}),
       ),
     );
     throw err;
@@ -222,9 +229,6 @@ export async function updateBatchPhoto({ request, context }: ServiceEnv<{ batchI
   if (!batch) {
     throw notFound(`Batch "${batchId}" not found`);
   }
-  if (batch.lockedAt) {
-    throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
-  }
 
   const body = await request.json().catch(() => ({}));
   const items = body?.photos;
@@ -236,20 +240,25 @@ export async function updateBatchPhoto({ request, context }: ServiceEnv<{ batchI
   const prefix = `uploads/${batchId}/`;
   const owned = await prisma.batchPhoto.findMany({
     where: { batchId },
-    select: { url: true },
+    select: { url: true, caption: true, groupId: true, sessionId: true },
   });
-  const ownedUrls = new Set(owned.map((r) => r.url));
+  const ownedByUrl = new Map(owned.map((r) => [r.url, r]));
   const updates = items.map((item: unknown, i: number) => {
     const record = (item ?? {}) as { url?: unknown; caption?: unknown };
     const url = assertOwnedUrl(record.url, prefix, batchId);
-    if (!ownedUrls.has(url)) {
+    const photo = ownedByUrl.get(url);
+    if (!photo) {
       throw notFound(`Foto tidak terdaftar di batch "${batchId}": ${url}`);
     }
-    return { url, caption: parsePhotoCaption(record.caption, i) };
+    const caption = parsePhotoCaption(record.caption, i);
+    // Foto lama yang sudah berakhiran -sr/-sd (pengujian tanpa grup) tetap bisa disunting.
+    const journey = !photo.groupId && !photo.sessionId && !hasStorageSuffix(photo.caption ?? "");
+    if (journey && hasStorageSuffix(caption)) throw validationError(JOURNEY_SUFFIX_MESSAGE);
+    return { url, caption };
   });
 
   await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, batchId);
+    await lockBatchRow(tx, batchId);
     for (const update of updates)
       await tx.batchPhoto.update({
         where: { batchId_url: { batchId, url: update.url } },
@@ -268,9 +277,6 @@ export async function deleteBatchPhoto({ request, context }: ServiceEnv<{ batchI
   });
   if (!batch) {
     throw notFound(`Batch "${batchId}" not found`);
-  }
-  if (batch.lockedAt) {
-    throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
   }
 
   const body = await request.json().catch(() => ({}));
@@ -297,7 +303,7 @@ export async function deleteBatchPhoto({ request, context }: ServiceEnv<{ batchI
   }
 
   await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, batchId);
+    await lockBatchRow(tx, batchId);
     await tx.batchPhoto.deleteMany({
       where: { batchId, url: { in: targets } },
     });

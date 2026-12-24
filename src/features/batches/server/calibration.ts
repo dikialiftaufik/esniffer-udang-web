@@ -12,7 +12,7 @@
  *   `completedAtUtc` sebagai bukti prasyarat yang bisa diaudit.
  * - Semua perangkat membaca baris yang sama, jadi sisa waktu selalu sama.
  *
- * Penulisan diserialkan lewat `lockEditableBatch` (SELECT ... FOR UPDATE pada
+ * Penulisan diserialkan lewat `lockBatchRow` (SELECT ... FOR UPDATE pada
  * baris batch), primitif yang sudah dipakai seluruh mutasi dataset lain.
  */
 
@@ -37,7 +37,7 @@ import {
   type CalibrationRun,
   type CalibrationWire,
 } from "../../../shared/calibration/calibration.ts";
-import { lockEditableBatch } from "./groups.ts";
+import { lockBatchRow } from "./groups.ts";
 
 /** Siapa (operator & perangkat) yang mengubah kalibrasi — akun dipakai bersama. */
 export interface ActorAttribution {
@@ -162,7 +162,7 @@ export async function applyCalibrationAction(input: {
     // Serialisasi per batch: aksi kalibrasi tidak bisa balapan dengan mutasi
     // dataset lain, dan dua perangkat yang menekan tombol bersamaan diproses
     // berurutan (yang kedua melihat state yang sudah diperbarui).
-    await lockEditableBatch(tx, batchId);
+    await lockBatchRow(tx, batchId);
 
     const existing = await tx.groupCalibration.findUnique({
       where: { groupId: input.groupId },
@@ -272,18 +272,22 @@ export async function applyCalibrationAction(input: {
 /**
  * Gerbang server untuk sesi rekam langsung: kalibrasi dua tahap harus benar-
  * benar selesai menurut jam server. Dipakai POST /groups/:groupId/sessions
- * menggantikan klaim `warmupDone: true` dari klien.
+ * menggantikan klaim `warmupDone: true` dari klien. Pembuatan sesi memanggilnya
+ * dengan `client` transaksinya, lalu menghapus barisnya (kalibrasi sekali pakai).
  */
-export async function requireCompletedCalibration(groupId: string): Promise<{
+export async function requireCompletedCalibration(
+  groupId: string,
+  client: DbClient = prisma,
+): Promise<{
   wire: CalibrationWire;
   run: CalibrationRun;
   completedAtUtc: Date;
   version: number;
 }> {
-  const row = await prisma.groupCalibration.findUnique({ where: { groupId } });
+  const row = await client.groupCalibration.findUnique({ where: { groupId } });
   if (!row) {
     throw validationError(
-      "Kalibrasi dua tahap belum dimulai. Mulai kalibrasi (chamber tertutup lalu dibuka) sebelum merekam langsung.",
+      "Kalibrasi dua tahap belum dimulai. Mulai kalibrasi (ruang deteksi ditutup lalu dibuka) sebelum merekam langsung.",
     );
   }
   const run = runFromStoredSteps(row.steps);

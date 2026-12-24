@@ -7,7 +7,7 @@ import type { StorageKind } from "../dataset/freshness-reference.ts";
 
 export interface ChamberContext {
   /** Batch yang terakhir memakai chamber ini; null bila belum pernah ada. */
-  batch: { batchId: string; marketSource: string; locked: boolean } | null;
+  batch: { batchId: string; marketSource: string } | null;
   /** Grup batch itu yang sudah punya tahap; suhu ruang lebih dulu. */
   groups: {
     storageCondition: StorageKind;

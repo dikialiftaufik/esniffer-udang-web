@@ -13,7 +13,7 @@ type Call = { url: string; respond: (body: ChamberContext) => void };
 
 const AT = Date.parse("2026-12-09T03:00:00.000Z");
 const contextOf = (batchId: string): ChamberContext => ({
-  batch: { batchId, marketSource: "Pasar", locked: false },
+  batch: { batchId, marketSource: "Pasar" },
   groups: [],
   activeSession: null,
 });

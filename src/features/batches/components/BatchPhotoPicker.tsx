@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   MAX_PHOTO_CAPTION_LENGTH,
   PHOTO_ACCEPT,
@@ -14,7 +14,7 @@ import { errorText } from "../../../client/i18n/error-text.ts";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { Icon } from "../../../components/shell/dashboard/icons";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
-import { BUTTON, BUTTON_ICON, CONTROL_ICON } from "../../../components/ui/controls";
+import { BUTTON, BUTTON_DANGER, BUTTON_ICON, CONTROL_ICON } from "../../../components/ui/controls";
 import PhotoViewer from "../../../components/ui/PhotoViewer";
 import { useFileDrop } from "../../../components/ui/useFileDrop";
 import { ERROR, HINT, INPUT, LABEL, WARNING } from "./wizard/styles.ts";
@@ -41,6 +41,9 @@ export default function PhotosBlock({
   initialCaptions = [],
   initialFiles = [],
   onChange,
+  captionPlaceholder,
+  renderExtra,
+  inputRef,
 }: {
   prefix: string;
   title: string;
@@ -49,7 +52,16 @@ export default function PhotosBlock({
   initialCaptions?: string[];
   initialFiles?: File[];
   onChange: (photos: PhotoGroup) => void;
+  captionPlaceholder?: string | ((index: number) => string);
+  /** Isi tambahan di bawah kolom caption tiap foto, mis. tombol unggah. */
+  renderExtra?: (index: number) => ReactNode;
+  /**
+   * Bila diisi, induk membuka pemilih berkas lewat tombolnya sendiri: judul,
+   * petunjuk, dan area unggah tidak dirender, hanya foto terpilih dan peringatan.
+   */
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
+  const compact = inputRef !== undefined;
   const previewRef = useRef<string[]>([]);
   const [files, setFiles] = useState<File[]>(initialFiles);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -118,24 +130,34 @@ export default function PhotosBlock({
 
   const fileInput = (capture: boolean) => (
     <input
+      ref={capture ? undefined : inputRef}
       type="file"
       accept={PHOTO_ACCEPT}
       multiple={!capture}
       capture={capture ? "environment" : undefined}
       className="sr-only"
+      tabIndex={compact ? -1 : undefined}
       onChange={(e) => select(e.target.files, e.target)}
     />
   );
 
   return (
-    <fieldset {...drop.handlers} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-      <legend className={`${LABEL} mb-2 p-0`}>{title}</legend>
-      <div className="flex items-center justify-between gap-2">
-        <p className={HINT}>{hint}</p>
-        <span className={HINT}>{t("wizard.photo.count", { count: files.length })}</span>
-      </div>
+    <fieldset
+      {...drop.handlers}
+      className={`m-0 min-w-0 flex-col gap-2 border-0 p-0 ${compact && !previews.length && !note && !error ? "hidden" : "flex"}`}
+    >
+      <legend className={compact ? "sr-only" : `${LABEL} mb-2 p-0`}>{title}</legend>
+      {compact ? (
+        fileInput(false)
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <p className={HINT}>{hint}</p>
+          <span className={HINT}>{t("wizard.photo.count", { count: files.length })}</span>
+        </div>
+      )}
       {note && !error && <p className={WARNING} role="status">{note}</p>}
       {error && <p className={ERROR} role="alert">{errorText(locale, error)}</p>}
+      <div className={compact ? "grid grid-cols-1 gap-4 xl:grid-cols-2" : "contents"}>
       {previews.map((src, i) => (
         /* Ponsel: miniatur dan aksi sebaris, caption selebar kartu. md: caption di kanan miniatur. */
         <div key={src} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-xl border border-[var(--bd)] bg-[var(--st)] p-4">
@@ -152,17 +174,30 @@ export default function PhotosBlock({
               <Icon name="expand" size={CONTROL_ICON} />
             </span>
           </button>
-          <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <span className={LABEL}>{t("wizard.photo.number", { n: i + 1 })}</span>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => setViewing(i)} aria-label={t("wizard.photo.zoom", { n: i + 1 })} title={t("wizard.photo.zoom", { n: i + 1 })} className={BUTTON_ICON}>
-                <Icon name="zoomIn" size={CONTROL_ICON} />
-              </button>
-              <button type="button" onClick={() => setRemoving(i)} aria-label={t("wizard.photo.remove", { n: i + 1 })} title={t("wizard.photo.remove", { n: i + 1 })} className={BUTTON_ICON}>
+          {compact ? (
+            /* Mode ringkas: miniatur sudah bisa diperbesar; hapus di kanan atas kartu. */
+            <div className="flex min-w-0 items-start justify-between gap-2 self-start">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className={LABEL}>{t("wizard.photo.number", { n: i + 1 })}</span>
+                <span className={HINT}>{formatPhotoSize(files[i]?.size ?? 0)}</span>
+              </div>
+              <button type="button" onClick={() => setRemoving(i)} aria-label={t("wizard.photo.remove", { n: i + 1 })} title={t("wizard.photo.remove", { n: i + 1 })} className={`${BUTTON_DANGER} w-10 shrink-0 px-0`}>
                 <Icon name="trash" size={CONTROL_ICON} />
               </button>
             </div>
-          </div>
+          ) : (
+            <div className="flex min-w-0 flex-col gap-2 md:flex-row md:items-center md:justify-between">
+              <span className={LABEL}>{t("wizard.photo.number", { n: i + 1 })}</span>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => setViewing(i)} aria-label={t("wizard.photo.zoom", { n: i + 1 })} title={t("wizard.photo.zoom", { n: i + 1 })} className={BUTTON_ICON}>
+                  <Icon name="zoomIn" size={CONTROL_ICON} />
+                </button>
+                <button type="button" onClick={() => setRemoving(i)} aria-label={t("wizard.photo.remove", { n: i + 1 })} title={t("wizard.photo.remove", { n: i + 1 })} className={BUTTON_ICON}>
+                  <Icon name="trash" size={CONTROL_ICON} />
+                </button>
+              </div>
+            </div>
+          )}
           <div className="col-span-2 flex min-w-0 flex-col gap-2 md:col-span-1 md:col-start-2">
             <label className={LABEL} htmlFor={`${prefix}-photo-caption-${i}`}>{t("wizard.photo.caption")}</label>
             <input
@@ -173,11 +208,14 @@ export default function PhotosBlock({
               value={captions[i] ?? ""}
               aria-required="true"
               onChange={(e) => setCaption(i, e.target.value)}
+              placeholder={typeof captionPlaceholder === "function" ? captionPlaceholder(i) : captionPlaceholder}
               className={INPUT}
             />
+            {renderExtra?.(i)}
           </div>
         </div>
       ))}
+      </div>
       {removing !== null && (
         <ConfirmModal
           title={t("confirm.title")}
@@ -196,20 +234,24 @@ export default function PhotosBlock({
           onClose={() => setViewing(null)}
         />
       )}
-      <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed p-4 text-center focus-within:ring-2 focus-within:ring-[var(--navontx)] ${
-          drop.over ? "border-[var(--navontx)] bg-[var(--st)]" : "border-[var(--ctl)] bg-[var(--inp)]"
-        }`}>
-        {fileInput(false)}
-        <Icon name="upload" size={20} />
-        <span className={LABEL}>{t(drop.over ? "wizard.photo.drop" : "wizard.photo.add")}</span>
-        <span className={HINT}>{t("wizard.photo.multiple")}</span>
-        <span className={`${HINT} hidden md:block`}>{t("wizard.photo.dragHint")}</span>
-      </label>
-      <label className={`${BUTTON} focus-within:ring-2 focus-within:ring-[var(--navontx)] md:hidden`}>
-        {fileInput(true)}
-        <Icon name="camera" size={CONTROL_ICON} />
-        {t("wizard.photo.camera")}
-      </label>
+      {!compact && (
+        <>
+          <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed p-4 text-center focus-within:ring-2 focus-within:ring-[var(--navontx)] ${
+              drop.over ? "border-[var(--navontx)] bg-[var(--st)]" : "border-[var(--ctl)] bg-[var(--inp)]"
+            }`}>
+            {fileInput(false)}
+            <Icon name="upload" size={20} />
+            <span className={LABEL}>{t(drop.over ? "wizard.photo.drop" : "wizard.photo.add")}</span>
+            <span className={HINT}>{t("wizard.photo.multiple")}</span>
+            <span className={`${HINT} hidden md:block`}>{t("wizard.photo.dragHint")}</span>
+          </label>
+          <label className={`${BUTTON} focus-within:ring-2 focus-within:ring-[var(--navontx)] md:hidden`}>
+            {fileInput(true)}
+            <Icon name="camera" size={CONTROL_ICON} />
+            {t("wizard.photo.camera")}
+          </label>
+        </>
+      )}
       {waiting.some((caption) => caption.trim()) && (
         <div className={HINT}>
           <p className="m-0">{t("wizard.photo.stored")}</p>

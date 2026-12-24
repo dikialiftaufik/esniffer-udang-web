@@ -6,9 +6,10 @@ import type { AuthUser } from "../../auth/client/AuthProvider";
 import type { ApiFetch } from "../client/batch-draft.ts";
 import { existingSession, newTestForm, toSessionForm, type TestForm } from "../model/wizard-testing.ts";
 import { prepState } from "../model/wizard-view.ts";
-import type { BatchDetail, DeviceItem, GroupItem } from "../model/view-types.ts";
+import type { BatchDetail, DeviceItem, GroupItem, SessionModalState } from "../model/view-types.ts";
 import { useBatchCalibration } from "./useBatchCalibration.ts";
 import { useSessionModal } from "./useSessionModal.ts";
+import { useStageLifecycle } from "./useStageLifecycle.ts";
 
 export interface Chamber {
   id: string;
@@ -16,7 +17,7 @@ export interface Chamber {
   name: string;
 }
 
-export type DataCheck = "checking" | "found" | "missing" | "failed" | null;
+export type DataCheck = "checking" | "found" | "missing" | "failed" | "room" | null;
 
 async function getData(apiFetch: ApiFetch, url: string) {
   const res = await apiFetch(url);
@@ -25,8 +26,22 @@ async function getData(apiFetch: ApiFetch, url: string) {
   return body.data;
 }
 
+/** Dipakai halaman Ambil data; wizard tidak mengisinya. */
+export interface WizardTestingOptions {
+  /** Nomor tahap untuk caption bawaan (wizard: selalu 1). */
+  stageFor?: (group: GroupItem) => number;
+  notify?: (message: string) => void;
+  openResult?: (sessionId: string, message: string) => void;
+  openEdit?: (sessionId: string, message: string) => void;
+}
+
 /** Data dan aksi tahap 4–5 untuk kelompok yang sudah tersimpan. */
-export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batchId: string | null) {
+export function useWizardTesting(
+  apiFetch: ApiFetch,
+  user: AuthUser | null,
+  batchId: string | null,
+  options: WizardTestingOptions = {},
+) {
   const [batch, setBatch] = useState<BatchDetail | null>(null);
   const [chambers, setChambers] = useState<Chamber[]>([]);
   const [devices, setDevices] = useState<DeviceItem[]>([]);
@@ -87,25 +102,37 @@ export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batc
     batchId: batchId ?? "",
     apiFetch,
     callJson,
-    chambers,
+    setError,
+    notify: options.notify ?? (() => {}),
+    refresh,
+    calibRun: calibration.calibRun,
+    nowMs: calibration.nowMs,
+    openResult: options.openResult,
+    openEdit: options.openEdit,
+  });
+  // Tahap yang durasinya habis diselesaikan juga dari halaman ini.
+  useStageLifecycle({
+    batch,
+    apiFetch,
+    callJson,
     setBusy,
     setError,
     notify: () => {},
     refresh,
-    isCalibrated: calibration.isCalibrated,
-    calibRun: calibration.calibRun,
     nowMs: calibration.nowMs,
-    resetCalibration: calibration.resetCalibration,
+    isAdmin: user?.role === "ADMIN",
   });
 
   const groupFor = (storage: "room_temp" | "cold"): GroupItem | null =>
     batch?.sampleGroups.find((g) => g.storageCondition === storage) ?? null;
 
-  const formFor = (group: GroupItem): TestForm => forms[group.groupId] ?? newTestForm(group);
+  const blank = (group: GroupItem) => newTestForm(group, options.stageFor?.(group));
+
+  const formFor = (group: GroupItem): TestForm => forms[group.groupId] ?? blank(group);
 
   const changeForm = (group: GroupItem, patch: (form: TestForm) => Partial<TestForm>) => {
     setForms((all) => {
-      const form = all[group.groupId] ?? newTestForm(group);
+      const form = all[group.groupId] ?? blank(group);
       return { ...all, [group.groupId]: { ...form, ...patch(form) } };
     });
     setDataCheck(null);
@@ -137,21 +164,34 @@ export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batc
     }
   };
 
-  const checkData = async (group: GroupItem) => {
+  /** `startTimeWib` diisi pemanggil yang menampilkan waktu bawaan di luar isian tersimpan. */
+  const checkData = async (
+    group: GroupItem,
+    chamberId = group.chamberId,
+    startTimeWib = formFor(group).startTimeWib,
+  ) => {
     const form = formFor(group);
-    const from = parseWibInput(form.startTimeWib).date;
-    if (!from || !group.chamberId) return setDataCheck("failed");
+    const from = parseWibInput(startTimeWib).date;
+    if (!chamberId) return setDataCheck("room");
+    if (!from) return setDataCheck("failed");
     setDataCheck("checking");
     const to = new Date(from.getTime() + Number(form.durationMinutes) * 60_000);
     try {
       const rows = await getData(
         apiFetch,
-        `/api/v1/chambers/${encodeURIComponent(group.chamberId)}/history?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=1`,
+        `/api/v1/chambers/${encodeURIComponent(chamberId)}/history?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}&limit=1`,
       );
       setDataCheck(Array.isArray(rows) && rows.length ? "found" : "missing");
     } catch {
       setDataCheck("failed");
     }
+  };
+
+  /** Kirim satu isian tahap; `"photos"` = sesi tercipta tetapi fotonya gagal. */
+  const save = async (form: SessionModalState) => {
+    session.setSessionModal(form);
+    setError(null);
+    return session.handleSessionModalSubmit(form);
   };
 
   /**
@@ -163,10 +203,8 @@ export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batc
     const prep = prepFor(group);
     if (!prep.sessionEnabled || !group.chamberId) return "locked";
     const form = toSessionForm(formFor(group), group, group.chamberId);
-    session.setSessionModal(form);
-    setError(null);
     // Foto gagal: tetap di tahap ini agar galatnya terbaca.
-    return (await session.handleSessionModalSubmit(form)) === true ? "saved" : "failed";
+    return (await save(form)) === true ? "saved" : "failed";
   };
 
   return {
@@ -186,6 +224,7 @@ export function useWizardTesting(apiFetch: ApiFetch, user: AuthUser | null, batc
     prepFor,
     chooseChamber,
     checkData,
+    save,
     submit,
   };
 }

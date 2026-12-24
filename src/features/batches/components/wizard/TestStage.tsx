@@ -53,9 +53,7 @@ export default function TestStage({ testing, group }: { testing: WizardTesting; 
               needsConfirm={Boolean(run)}
               onChoose={(chamberId) => void testing.chooseChamber(group, chamberId)}
             />
-            <fieldset disabled={prep.chamber !== "done"} className="m-0 min-w-0 border-0 p-0">
-              <CalibrationStep cards={cards} busy={calibration.calibBusy === group.groupId} />
-            </fieldset>
+            <CalibrationStep cards={cards} busy={calibration.calibBusy === group.groupId} />
             {!prep.sessionEnabled && (
               <p className={`${NOTE} flex items-center gap-2`}>
                 <Icon name="lock" size={CONTROL_ICON} />

@@ -196,7 +196,7 @@ describe("HTTP API v1: konteks batch chamber", () => {
 
   it("menghitung tahap grup sampai `at`", async () => {
     assert.deepStrictEqual(await contextOf(codes.main, at(7 * HOUR)), {
-      batch: { batchId: BATCH_A, marketSource: "Pasar A", locked: false },
+      batch: { batchId: BATCH_A, marketSource: "Pasar A" },
       groups: [
         { storageCondition: "ROOM_TEMP", stageNumber: 2, timepointCode: "H6" },
         { storageCondition: "COLD", stageNumber: 1, timepointCode: "H0" },
@@ -261,7 +261,7 @@ describe("HTTP API v1: konteks batch chamber", () => {
 
   it("memakai grup yang ditempatkan bila chamber belum punya sesi", async () => {
     assert.deepStrictEqual(await contextOf(codes.assigned, at(0)), {
-      batch: { batchId: BATCH_B, marketSource: "Pasar B", locked: false },
+      batch: { batchId: BATCH_B, marketSource: "Pasar B" },
       groups: [],
       activeSession: null,
     });
@@ -278,15 +278,6 @@ describe("HTTP API v1: konteks batch chamber", () => {
   it("memakai waktu sekarang bila `at` tidak dikirim", async () => {
     const data = await contextOf(codes.live);
     assert.strictEqual(data.activeSession.sessionId, `${BATCH_C}-SR-H0`);
-  });
-
-  it("menandai batch yang terkunci", async () => {
-    await prisma.collectionBatch.update({
-      where: { batchId: BATCH_C },
-      data: { lockedAt: new Date() },
-    });
-    const data = await contextOf(codes.live);
-    assert.strictEqual(data.batch.locked, true);
   });
 
   it("menolak input yang salah", async () => {

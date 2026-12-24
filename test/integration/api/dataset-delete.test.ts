@@ -29,7 +29,7 @@ function headers(cookie: string): Record<string, string> {
 async function callDelete(batchId: string, cookie: string, force = false) {
   const res = await deleteBatch(
     new Request(
-      `http://localhost:3000/api/v1/batches/${batchId}${force ? "?force=true" : ""}`,
+      `http://localhost:3000/api/v1/batches/${batchId}${force ? `?force=true&confirm=${batchId}` : ""}`,
       {
         method: "DELETE",
         headers: headers(cookie),
@@ -205,23 +205,11 @@ describe("HTTP API v1: Dataset Batch Delete Single & Bulk", () => {
     assert.strictEqual(reading.timepointCode, null);
   });
 
-  it("3. DELETE batch terkunci/tidak ada ditolak; auth matrix dijaga", async () => {
+  it("3. locked_at lama tidak menahan DELETE; batch tidak ada ditolak; auth matrix dijaga", async () => {
     const batch = await batchData("03", operatorId);
     await prisma.collectionBatch.update({
       where: { batchId: batch.batchId },
       data: { lockedAt: new Date() },
-    });
-    assert.strictEqual(
-      (await callDelete(batch.batchId, adminCookie)).status,
-      409,
-    );
-    assert.strictEqual(
-      (await callDelete(batch.batchId, adminCookie, true)).status,
-      409,
-    );
-    await prisma.collectionBatch.update({
-      where: { batchId: batch.batchId },
-      data: { lockedAt: null },
     });
     assert.strictEqual(
       (await callDelete(batch.batchId, adminCookie)).status,
@@ -277,10 +265,10 @@ describe("HTTP API v1: Dataset Batch Delete Single & Bulk", () => {
     assert.strictEqual(res.status, 200);
     const body = await res.json();
     assert.strictEqual(body.meta.total, 3);
-    assert.strictEqual(body.meta.deleted, 1);
-    assert.strictEqual(body.meta.failed, 2);
+    assert.strictEqual(body.meta.deleted, 2);
+    assert.strictEqual(body.meta.failed, 1);
     assert.strictEqual(body.data[0].deleted, true);
-    assert.ok(body.data[1].error.includes("terkunci"));
+    assert.strictEqual(body.data[1].deleted, true);
     assert.ok(body.data[2].error.includes("not found"));
 
     assert.strictEqual(
@@ -291,11 +279,5 @@ describe("HTTP API v1: Dataset Batch Delete Single & Bulk", () => {
       (await callBulk({ batchIds: [okBatch.batchId] }, viewerCookie)).status,
       403,
     );
-
-    await prisma.collectionBatch.update({
-      where: { batchId: locked.batchId },
-      data: { lockedAt: null },
-    });
-    await prisma.collectionBatch.delete({ where: { batchId: locked.batchId } });
   });
 });

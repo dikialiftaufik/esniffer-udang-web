@@ -15,7 +15,8 @@ export function useEndTesting({ batchId, callJson, refresh }: UseEndTestingArgs)
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  // Pilihan yang berhasil diakhiri; menentukan kalimat di dialog berhasil.
+  const [done, setDone] = useState<EndScope | null>(null);
 
   const show = () => {
     setError(null);
@@ -28,7 +29,7 @@ export function useEndTesting({ batchId, callJson, refresh }: UseEndTestingArgs)
     try {
       await callJson(`/api/v1/batches/${encodeURIComponent(batchId)}/end-testing`, { scope });
       setOpen(false);
-      setDone(true);
+      setDone(scope);
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengakhiri pengujian");
@@ -37,5 +38,5 @@ export function useEndTesting({ batchId, callJson, refresh }: UseEndTestingArgs)
     }
   };
 
-  return { open, busy, error, done, dismissDone: () => setDone(false), show, cancel, confirm };
+  return { open, busy, error, done, dismissDone: () => setDone(null), show, cancel, confirm };
 }
