@@ -1,5 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { requireAuth } from "../../../server/auth/guard.ts";
+import { HttpError } from "../../../server/http/errors.ts";
 
 const MIME_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -8,7 +10,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   try {
@@ -37,6 +39,9 @@ export async function GET(
       return new Response("Not Found", { status: 404 });
     }
 
+    // Lapis kedua setelah `src/proxy.ts`.
+    await requireAuth(request);
+
     const uploadsBase = path.join(process.cwd(), "public", "uploads");
     const filePath = path.resolve(uploadsBase, ...segments);
 
@@ -63,11 +68,14 @@ export async function GET(
       headers: {
         "Content-Type": contentType,
         "Content-Length": String(fileBuffer.byteLength),
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": "private, max-age=86400",
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return new Response("Unauthorized", { status: error.status });
+    }
     return new Response("Internal Server Error", { status: 500 });
   }
 }
