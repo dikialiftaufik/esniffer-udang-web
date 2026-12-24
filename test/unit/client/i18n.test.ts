@@ -1,3 +1,4 @@
+import { errorText } from "../../../src/client/i18n/error-text.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import en from "../../../src/client/i18n/en.json" with { type: "json" };
@@ -126,4 +127,18 @@ test("tanpa localStorage, bahasa tetap bisa diganti", () => {
   assert.equal(value().locale, "id");
   rendered().setLocale("en");
   assert.equal(rendered().locale, "en");
+});
+
+test("galat waktu selesai di masa depan diterjemahkan ke Inggris", () => {
+  assert.equal(
+    errorText("en", "Waktu selesai tahap tidak boleh di masa depan"),
+    "The stage end time cannot be in the future.",
+  );
+});
+
+test("galat auto-selesai sebelum durasi habis diterjemahkan ke Inggris", () => {
+  assert.equal(
+    errorText("en", "Durasi tahap belum habis; belum bisa diselesaikan otomatis"),
+    "The stage duration has not ended yet, so it cannot be completed automatically.",
+  );
 });

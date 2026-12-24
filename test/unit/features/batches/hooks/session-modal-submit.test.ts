@@ -4,11 +4,14 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { observationTempMean } from "../../../../../src/features/batches/model/batch-wizard.ts";
+import { stageStartProblem } from "../../../../../src/shared/dataset/stage-order.ts";
 import { parseWibInput } from "../../../../../src/shared/time/wib-input.ts";
 import { calibrationDone } from "../../../../../src/shared/calibration/calibration.ts";
+import * as photoQueue from "../../../../../src/features/batches/client/photo-queue.ts";
+import { createReactHarness } from "../../../../helpers/react-harness.ts";
 
 // Jalankan handler UI asli dengan pengganti state/network, agar regresi cabang
-// create/edit terdeteksi tanpa menyalin logika handler ke dalam tes.
+// live/rentang terdeteksi tanpa menyalin logika handler ke dalam tes.
 const source = ts.createSourceFile(
   "page.tsx",
   readFileSync(
@@ -53,7 +56,6 @@ function setup(overrides: Record<string, unknown> = {}) {
   let resultSession: string | undefined;
   let refreshes = 0;
   let modal: Record<string, unknown> | null = {
-    mode: "create",
     captureMode: "time_range",
     groupId: "BT-20261024-01-SR",
     timepointCode: "H6",
@@ -78,12 +80,16 @@ function setup(overrides: Record<string, unknown> = {}) {
     sessionModal: modal,
     parseWibInput,
     observationTempMean,
+    stageStartProblem,
     MAX_PHOTO_CAPTION_LENGTH: 140,
+    chunkPhotos: photoQueue.chunkPhotos,
     calibRun,
     nowMs: Date.now(),
     calibrationDone,
     resetCalibration: (groupId: string) => resetGroups.push(groupId),
-    chSel: {},
+    batchId: "BT-20261024-01",
+    setError: () => {},
+    openEdit: () => {},
     batch: {
       sampleGroups: [
         {
@@ -111,7 +117,7 @@ function setup(overrides: Record<string, unknown> = {}) {
       );
     },
     notify: (message: string) => notices.push(message),
-    setResultModalSessionId: (id: string) => {
+    openResult: (id: string) => {
       resultSession = id;
     },
     refresh: () => {
@@ -153,33 +159,6 @@ test("buat sesi rentang waktu mengirim POST, menautkan data, dan membuka hasil s
   assert.equal(h.refreshes, 1);
 });
 
-test("edit tahap hanya PATCH sesi yang dipilih, tanpa membuat sesi baru", async () => {
-  const h = setup({
-    mode: "edit",
-    captureMode: undefined,
-    sessionId: "SES-20261024-H6-SR",
-    shrimpTemps: ["5.5"],
-  });
-  await h.submit();
-  assert.equal(h.requests.length, 1);
-  assert.equal(h.requests[0].method, "PATCH");
-  assert.equal(h.requests[0].url, "/api/v1/sessions/SES-20261024-H6-SR");
-  assert.equal(h.requests[0].payload.shrimpTempC, 5.5);
-  assert.match(h.notices[0], /berhasil diperbarui/);
-});
-
-test("edit tahap yang dikosongkan mengirim null, bukan angka tebakan", async () => {
-  const h = setup({
-    mode: "edit",
-    captureMode: undefined,
-    sessionId: "SES-20261024-H6-SR",
-    shrimpTemps: [""],
-  });
-  await h.submit();
-  assert.equal(h.requests.length, 1);
-  assert.strictEqual(h.requests[0].payload.shrimpTempC, null);
-});
-
 test("suhu tahap baru dikirim sebagai rata-rata baris per ekor", async () => {
   const h = setup({ captureMode: "live" });
   await h.submit();
@@ -216,7 +195,7 @@ test("jumlah udang per sesi yang belum terbaca memblokir sesi dengan pesan penge
   const h = setup({ captureMode: "live", shrimpTemps: [] });
   await h.submit();
   assert.equal(h.requests.length, 0);
-  assert.match(String(h.modal?.err), /pengelompokan/i);
+  assert.match(String(h.modal?.err), /Edit kelompok/);
 });
 
 test("rekam langsung membuat sesi tanpa rentang historis", async () => {
@@ -227,8 +206,9 @@ test("rekam langsung membuat sesi tanpa rentang historis", async () => {
   assert.equal(h.requests[0].payload.autoBackfill, undefined);
   assert.equal(h.requests[0].payload.startedAtUtc, undefined);
   assert.match(h.notices[0], /berhasil dimulai/);
-  // Kalibrasi terpakai: tahap berikutnya harus kalibrasi ulang.
-  assert.deepEqual(h.resetGroups, ["BT-20261024-01-SR"]);
+  // Server sudah menghabiskan kalibrasinya; reset dari klien bisa menghapus
+  // kalibrasi baru milik perangkat lain.
+  assert.deepEqual(h.resetGroups, []);
 });
 
 test("rekam langsung ditolak bila hitungan kalibrasi belum habis", async () => {
@@ -298,4 +278,55 @@ test("kegagalan server atau respons tanpa sesi tidak menampilkan sukses", async 
     assert.equal(h.refreshes, 0);
     assert.ok(h.modal?.err);
   }
+});
+
+/** Memasang hook asli dengan satu tahap OPEN yang durasinya sudah lama habis. */
+async function mountWithExpiredStage(isAdmin: boolean, fails = false) {
+  const harness = createReactHarness();
+  const { useStageLifecycle } = harness.load<{ useStageLifecycle: (o: object) => object }>(
+    "src/features/batches/hooks/useStageLifecycle.ts",
+    {},
+  );
+  const calls: Array<{ url: string; payload: unknown }> = [];
+  const session = { sessionId: "s1", timepointCode: "H0", status: "open", startedAtUtc: "2020-01-01T00:00:00.000Z", durationSeconds: 900 };
+  let refreshes = 0;
+  const options = {
+    batch: { sampleGroups: [{ groupId: "g1", sessions: [session] }] },
+    nowMs: Date.parse("2020-01-01T02:00:00.000Z"),
+    isAdmin,
+    setBusy() {},
+    setError() {},
+    notify() {},
+    openResult() {},
+    refresh() {
+      refreshes++;
+    },
+    callJson: async (url: string, payload: unknown) => {
+      calls.push({ url, payload });
+      if (fails) throw new Error("gagal");
+    },
+  };
+  const hook = harness.mount(() => useStageLifecycle(options));
+  await hook.flush();
+  if (fails) {
+    // Detik-detik berikutnya tidak boleh mengirim ulang.
+    options.nowMs += 1000;
+    await hook.flush();
+    assert.equal(refreshes, 1);
+  }
+  return calls;
+}
+
+test("auto-selesai VIEWER tidak memanggil /complete", async () => {
+  assert.equal((await mountWithExpiredStage(false)).length, 0);
+});
+
+test("auto-selesai ADMIN mengirim auto, tanpa klaim pembersihan", async () => {
+  const calls = await mountWithExpiredStage(true);
+  assert.equal(calls[0].url, "/api/v1/sessions/s1/complete");
+  assert.deepStrictEqual({ ...(calls[0].payload as object) }, { auto: true });
+});
+
+test("auto-selesai yang gagal hanya dicoba sekali lalu memuat ulang", async () => {
+  assert.equal((await mountWithExpiredStage(true, true)).length, 1);
 });

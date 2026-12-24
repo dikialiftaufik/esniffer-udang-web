@@ -2,6 +2,7 @@ import { CSV_UTF8_BOM, SESSION_READINGS_CSV_HEADERS, buildCsvRow, latencyMs, toW
 import { notFound } from "../../../../server/http/errors.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
+import { inBaseline, sessionReadingsWhere } from "../../server/session-readings.ts";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,23 +24,7 @@ export async function exportSession({ context, requestId }: ServiceEnv<{ session
   }
 
   const readings = await prisma.sensorReading.findMany({
-    where: {
-      OR: [
-        { sessionId: session.id },
-        ...(session.endedAtUtc && session.chamberId
-          ? [
-              {
-                chamberId: session.chamberId,
-                ...(session.deviceId ? { deviceId: session.deviceId } : {}),
-                measuredAt: {
-                  gte: session.startedAtUtc,
-                  lte: session.endedAtUtc,
-                },
-              },
-            ]
-          : []),
-      ],
-    },
+    where: sessionReadingsWhere(session),
     orderBy: [{ measuredAt: "asc" }, { historySequence: "asc" }],
     select: {
       id: true,
@@ -82,7 +67,7 @@ export async function exportSession({ context, requestId }: ServiceEnv<{ session
       latency_ms: latencyMs(r.measuredAt, r.receivedAt),
       sample_uptime_ms: r.sampleUptimeMs,
       message_id: r.messageId,
-      is_baseline: r.isBaseline ? "true" : "false",
+      is_baseline: inBaseline(r.isBaseline, measuredAt, session.startedAtUtc) ? "true" : "false",
       shrimp_temp_c:
         session.shrimpTempC !== null ? Number(session.shrimpTempC) : "",
       shrimp_weight_g:

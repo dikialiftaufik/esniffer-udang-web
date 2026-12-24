@@ -55,5 +55,12 @@ export const SEGMENT_GROUP =
 export const SEGMENT_BUTTON =
   "inline-flex h-full cursor-pointer items-center gap-2 whitespace-nowrap px-3 text-sm font-semibold leading-5 text-[var(--tx)] hover:bg-[var(--hov)] aria-pressed:bg-[var(--navon)] aria-pressed:text-[var(--navontx)]";
 
+/**
+ * Lencana jumlah di dalam tombol atau pilihan: angka terpisah dari teksnya.
+ * Terisi penuh bila induknya (`group`) sedang dipilih.
+ */
+export const COUNT_BADGE =
+  "v2-mono inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border border-[var(--bd)] bg-[var(--st)] px-2 text-sm font-bold leading-5 text-[var(--tx)] group-aria-pressed:border-[var(--navontx)] group-aria-pressed:bg-[var(--navontx)] group-aria-pressed:text-[var(--nav)] group-aria-selected:border-[var(--navontx)] group-aria-selected:bg-[var(--navontx)] group-aria-selected:text-[var(--nav)]";
+
 /** Label kecil di samping kontrol. */
 export const CONTROL_LABEL = "text-sm font-semibold leading-5 text-[var(--mu)]";

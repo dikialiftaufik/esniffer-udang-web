@@ -10,18 +10,28 @@ export default function PageHeader({
   subtitle,
   action,
   back,
+  badge,
+  eyebrow,
 }: {
   title: string;
   subtitle: ReactNode;
   action?: ReactNode;
   back?: ReactNode;
+  /** Chip status di samping judul. */
+  badge?: ReactNode;
+  /** Chip di atas judul (halaman Hasil: timepoint dan status). */
+  eyebrow?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
       {back}
+      {eyebrow && <div className="flex flex-wrap items-center gap-2">{eyebrow}</div>}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="m-0 text-2xl font-bold leading-8 text-[var(--tx)]">{title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="m-0 break-words text-2xl font-bold leading-8 text-[var(--tx)]">{title}</h1>
+            {badge}
+          </div>
           <p className="m-0 text-sm leading-5 text-[var(--mu)]">{subtitle}</p>
         </div>
         {action}

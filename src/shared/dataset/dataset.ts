@@ -34,6 +34,9 @@ export const PHOTO_WARN_BYTES = 5 * 1024 * 1024;
 // angka ini kalau memang perlu foto di atas 50 MB.
 export const PHOTO_MAX_BYTES = 50 * 1024 * 1024;
 
+/** Batas server per permintaan unggah; klien memecah antrean yang lebih panjang. */
+export const PHOTO_MAX_FILES_PER_REQUEST = 20;
+
 export const MAX_PHOTO_CAPTION_LENGTH = 140;
 
 /** Atribut `accept` untuk semua input foto: JPG, JPEG, dan PNG. */
@@ -361,3 +364,11 @@ export function isProcurementWindow(dateUtc: Date): boolean {
     totalMinutes <= PROCUREMENT_WINDOW_END_MINUTES
   );
 }
+
+/**
+ * Akhiran `-sr`/`-sd` menandai foto pengujian suhu ruang/dingin. Foto perjalanan
+ * (tanpa grup dan sesi) tidak boleh memakainya, karena akan terbaca sebagai pengujian.
+ */
+export const hasStorageSuffix = (caption: string): boolean => /-(sr|sd)$/i.test(caption.trim());
+export const JOURNEY_SUFFIX_MESSAGE =
+  "Keterangan foto perjalanan tidak boleh berakhiran -sr atau -sd (khusus foto pengujian).";

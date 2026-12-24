@@ -9,7 +9,7 @@ const LIVE_INTERVAL_MS = 15_000;
 /**
  * Konteks batch dan sesi aktif chamber (`GET /api/v1/chambers/{id}/context`).
  * `atMs` null = live: tanpa parameter `at` dan diambil ulang tiap 15 detik.
- * `atMs` berisi waktu (akhir jendela riwayat atau data terakhir) diambil sekali
+ * `atMs` berisi waktu (akhir jendela riwayat) diambil sekali
  * untuk waktu itu. Konteks chamber atau waktu lain tidak pernah tampil.
  */
 export function useChamberContext(chamberId: string, atMs: number | null) {

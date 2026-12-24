@@ -528,21 +528,17 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     assert.ok(mq137.includes("135"), "MQ-137 harus bernilai 135 ADC (dibulatkan)");
   });
 
-  it("5. Chamber offline: chip dan banner Offline dari data chamber itu sendiri", async () => {
+  it("5. Chamber offline: chip Offline dan data dari chamber itu sendiri", async () => {
     await openChamber(chamber2Id);
-    await waitForText("Terputus · terakhir terlihat");
+    await waitForText("Terputus · ");
 
     // Chip milik chamber 2 sendiri: Offline, bukan Online sisa chamber 1.
     const chip = await connectionChip();
     assert.equal(chip.tone, "off", `Chip koneksi chamber 2 harus offline; chip: "${chip.text}"`);
-    assert.match(chip.text, /^Terputus · terakhir terlihat/, `Chip chamber 2: "${chip.text}"`);
+    assert.match(chip.text, /^Terputus · .+/, `Chip chamber 2: "${chip.text}"`);
     assert.doesNotMatch(chip.text, /Terhubung/, "Chip chamber 2 tidak boleh Terhubung");
 
     const text = await bodyText();
-    assert.ok(
-      text.includes("Perangkat terputus sejak"),
-      "Data lebih tua dari 15 dtk harus menampilkan banner offline",
-    );
     assert.ok(text.includes("21,0"), "Suhu chamber 2 (21,0 °C) harus tampil");
   });
 
@@ -678,7 +674,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       waitUntil: "domcontentloaded",
     });
     await waitForText("Chamber Browser Beta");
-    await waitForText("Terputus · terakhir terlihat");
+    await waitForText("Terputus · ");
     await new Promise((r) => setTimeout(r, 1500));
 
     const chip = await connectionChip();
@@ -689,7 +685,9 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
     );
     assert.doesNotMatch(chip.text, /Terhubung/, "Chip chamber 2 tidak boleh Terhubung");
 
-    const text = await bodyText();
+    // Hanya isi halaman: menu navigasi memang memuat nama semua ruang.
+    const text = await page.$eval("main", (el) => el.textContent ?? "");
+    assert.ok(text.includes("Chamber Browser Beta"), "Isi halaman harus milik chamber 2");
     assert.ok(
       !text.includes("Chamber Browser Alpha") && !text.includes("28,5"),
       "Navigasi cepat tidak boleh menampilkan data chamber lama",
@@ -840,7 +838,7 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       }
     },
   );
-  it("16. Batch detail panels, session modal and new-batch wizard survive feature extraction", async () => {
+  it("16. Batch detail tabs, capture page, edit page and new-batch wizard render", async () => {
     await ensureLoggedIn();
     const created = await page.evaluate(async () => {
       const response = await fetch("/api/v1/batches", {
@@ -897,16 +895,24 @@ describe("Real Browser Dashboard & Auth Integration (Puppeteer + Google Chrome)"
       await page.goto(`${BASE_URL}/batches/${batchId}`, {
         waitUntil: "networkidle2",
       });
-      await page.waitForFunction(() =>
-        document.body.textContent?.includes("DATA PENCATATAN"),
-      );
-      assert.ok(await page.$('input[type="file"]'), "Photo panel must render");
+      // Tab Ringkasan (bawaan).
+      await waitForText("Ringkasan data");
       assert.ok(await page.$(`a[href="/batches/${batchId}/edit"]`), "Edit link must render");
-      // Loading a session form exercises the composed calibration/session hook results.
-      await page.click(
-        'button[title="Ambil data telemetri sensor berdasarkan rentang waktu tertentu"]',
+      // Tab Foto: "Tambah foto" langsung membuka pemilih berkas.
+      await page.goto(`${BASE_URL}/batches/${batchId}?tab=foto`, { waitUntil: "networkidle2" });
+      const addPhoto = await page.waitForFunction(() =>
+        Array.from(document.querySelectorAll("main button")).find(
+          (el) => el.textContent?.trim() === "Tambah foto",
+        ),
       );
-      await page.waitForSelector("#pre-session-title");
+      const [chooser] = await Promise.all([page.waitForFileChooser(), clickHandle(addPhoto)]);
+      await chooser.cancel();
+      // Halaman ambil data, mode rentang waktu.
+      await page.goto(`${BASE_URL}/batches/${batchId}/capture?kelompok=sr&mode=time_range`, {
+        waitUntil: "networkidle2",
+      });
+      await page.waitForSelector("#startTimeWib");
+      await waitForText("Ambil data tahap");
       await page.goto(`${BASE_URL}/batches/${batchId}/edit`, { waitUntil: "networkidle2" });
       await page.waitForSelector("#departedAt");
       await page.goto(`${BASE_URL}/batches/new`, { waitUntil: "networkidle2" });

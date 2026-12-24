@@ -17,19 +17,8 @@ export async function listBatches({ request }: ServiceEnv<Record<string, never>>
   // `?page=` = daftar berhalaman untuk halaman Kelompok; tanpa itu perilaku lama.
   if (url.searchParams.has("page")) return getBatchList(url.searchParams);
   const limit = parseLimit(url.searchParams.get("limit"), 50, 100);
-  const lockedParam = url.searchParams.get("locked");
-
-  let where: { lockedAt?: { not: null } | null } = {};
-  if (lockedParam === "true") {
-    where = { lockedAt: { not: null } };
-  } else if (lockedParam === "false") {
-    where = { lockedAt: null };
-  } else if (lockedParam !== null) {
-    throw validationError('Query param "locked" must be "true" or "false"');
-  }
 
   const batches = await prisma.collectionBatch.findMany({
-    where,
     take: limit,
     orderBy: { createdAt: "desc" },
   });
@@ -112,13 +101,17 @@ export async function createBatch({ request, auth }: ServiceEnv<Record<string, n
 }
 
 export async function bulkDeleteBatches({ request }: ServiceEnv<Record<string, never>>): Promise<Response> {
-  const body = await request.json();
+  // Body bukan JSON diperlakukan seperti daftar kosong (422, bukan 500).
+  const body = await request.json().catch(() => null);
   const batchIds = parseBatchIds(body?.batchIds);
-  const force = body?.force === true;
+  // Konfirmasi hapus paksa berlaku per kelompok, jadi tidak bisa lewat hapus massal.
+  if (body?.force)
+    throw validationError("Hapus massal tidak mendukung force; hapus paksa kelompok satu per satu");
 
+  const { operator } = resolveAttribution(request);
   const results: BatchDeleteResult[] = [];
   for (const batchId of batchIds) {
-    results.push(await deleteBatch(batchId, force));
+    results.push(await deleteBatch(batchId, false, operator));
   }
 
   const deleted = results.filter((r) => r.deleted).length;

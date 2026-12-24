@@ -19,7 +19,7 @@ export default function PhotoThumb({ src, alt, className = "h-20 w-full" }: { sr
         onClick={() => setOpen(true)}
         aria-label={label}
         title={label}
-        className={`group relative block shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-white/10 p-0 ${className}`}
+        className={`group relative block shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-[var(--bd)] p-0 ${className}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-105" />

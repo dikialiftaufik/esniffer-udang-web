@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ApiFetch } from "../client/batch-draft.ts";
-import { batchToFormValues, buildPatch, editErrors } from "../model/batch-edit.ts";
+import { batchToFormValues, buildPatch, editErrors, purchaseTimeError } from "../model/batch-edit.ts";
 import { shrimpRowCount, stepOfField, type WizardErrors } from "../model/batch-wizard.ts";
 import { defaults, type FormValues } from "../model/wizard-state.ts";
 import type { BatchDetail } from "../model/view-types.ts";
 import type { SavedSession } from "../components/wizard/SessionObservationEditor";
 import { useStageValues } from "./useStageValues.ts";
 
-export type EditStatus = "idle" | "saving" | "saved" | "nothing" | "needsReason" | "confirmShrink" | "conflict";
+export type EditStatus = "idle" | "saving" | "saved" | "nothing" | "confirmShrink" | "conflict";
 
 export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
   const [batch, setBatch] = useState<BatchDetail | null>(null);
@@ -18,7 +18,6 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
   const [errors, setErrors] = useState<WizardErrors>({});
   const [error, setError] = useState("");
   const [status, setStatus] = useState<EditStatus>("idle");
-  const [reason, setReason] = useState("");
   const [step, setStep] = useState(0);
   const [dirty, setDirty] = useState(false);
   // Naik tiap data dimuat ulang supaya editor sesi memakai nilai server.
@@ -64,7 +63,7 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
 
   const save = async (confirmedShrink = false) => {
     if (!batch || status === "saving") return;
-    const found = editErrors(initial, values);
+    const found = { ...purchaseTimeError(batch, initial, values), ...editErrors(initial, values) };
     if (Object.keys(found).length) {
       setErrors(found);
       setStep(stepOfField(Object.keys(found)[0]));
@@ -72,7 +71,6 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
     }
     const patch = buildPatch(initial, values);
     if (!Object.keys(patch).length) return setStatus("nothing");
-    if (batch.lockedAt && !reason.trim()) return setStatus("needsReason");
     const count = shrimpRowCount(values.shrimpCount);
     if (!confirmedShrink && count && count < batch.shrimpCount) return setStatus("confirmShrink");
     setStatus("saving");
@@ -81,11 +79,7 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
       const res = await apiFetch(`/api/v1/batches/${encodeURIComponent(batchId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...patch,
-          baseRevisionId: batch.revisionId ?? null,
-          ...(batch.lockedAt ? { correctionReason: reason.trim() } : {}),
-        }),
+        body: JSON.stringify({ ...patch, baseRevisionId: batch.revisionId ?? null }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -94,7 +88,6 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
         return;
       }
       await load();
-      setReason("");
       setStatus("saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan.");
@@ -108,8 +101,6 @@ export function useBatchEdit(apiFetch: ApiFetch, batchId: string) {
     errors,
     error,
     status,
-    reason,
-    setReason,
     step,
     setStep,
     dirty,

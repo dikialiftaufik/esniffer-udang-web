@@ -10,6 +10,7 @@ import { resolveWindow } from "../client/ranges";
 import { resolveSensorDisplays } from "../client/sensor-display";
 import { latestQualities } from "../client/sensor-cards";
 import BatchContextStrip from "../components/dashboard/BatchContextStrip";
+import { contextAtMs } from "../client/batch-context";
 import DashboardHead from "../components/dashboard/DashboardHead";
 import SensorCards from "../components/dashboard/SensorCards";
 import ReadingTable from "../components/dashboard/ReadingTable";
@@ -81,10 +82,7 @@ export default function Dashboard() {
     lastDataMs: lastDataMs !== null && Number.isFinite(lastDataMs) ? lastDataMs : null,
   });
   const chamberId = resolvedChamberId || rawChamberId || "";
-  const batchContext = useChamberContext(
-    chamberId,
-    timeWindow.anchor === "now" ? null : timeWindow.toMs,
-  );
+  const batchContext = useChamberContext(chamberId, contextAtMs(timeWindow));
   // Satu ringkasan rentang untuk kartu dan tile. chamberId baru diteruskan
   // setelah /latest termuat, jadi permintaan pertama sudah membawa deviceId.
   const cards = useSensorCards({

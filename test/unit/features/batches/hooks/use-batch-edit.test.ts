@@ -8,7 +8,7 @@ import { createReactHarness } from "../../../../helpers/react-harness.ts";
 const batch = (extra: object = {}) => ({
   batchId: "BT-1", departedAtUtc: null, procuredAtUtc: "2026-11-06T00:00:00.000Z", arrivedAtUtc: "2026-11-06T01:00:00.000Z",
   marketSource: "Ciroyom", sourceType: "market", shrimpType: "vaname", shrimpCount: 10, totalWeightG: 480, initialCondition: "dead",
-  coolerTempMarketC: 2, coolerTempLabC: 3, shrimpMeasurements: [], revisionId: "r1", lockedAt: null,
+  coolerTempMarketC: 2, coolerTempLabC: 3, shrimpMeasurements: [], revisionId: "r1",
   sampleGroups: [], ...extra,
 });
 
@@ -50,16 +50,13 @@ test("hanya beda dan revisi dasar yang dikirim", async () => {
   assert.equal(h.ui.current.status, "saved");
 });
 
-test("terkunci: tanpa alasan tidak mengirim; dengan alasan ikut terkirim", async () => {
-  const h = await setup({ data: { lockedAt: "2026-11-07T00:00:00.000Z" } });
-  h.change({ marketSource: "Andir" });
+test("jam pembelian tidak boleh melewati tahap yang sudah tercatat", async () => {
+  const sessions = [{ sessionId: "s1", timepointCode: "H0", startedAtUtc: "2026-11-06T02:00:00.000Z" }];
+  const h = await setup({ data: { sampleGroups: [{ groupId: "g1", storageCondition: "room_temp", sampleShrimpCount: 4, sessions }] } });
+  h.change({ procuredAt: "2026-11-06T09:30" });
   await h.save();
   assert.equal(h.patches.length, 0);
-  assert.equal(h.ui.current.status, "needsReason");
-  h.ui.current.setReason("salah ketik");
-  h.ui.render();
-  await h.save();
-  assert.equal(h.patches[0].correctionReason, "salah ketik");
+  assert.equal(h.ui.current.errors.procuredAt, "Jam pembelian tidak boleh setelah tahap H0 dimulai.");
 });
 
 test("409 menawarkan muat ulang tanpa menghapus isian", async () => {

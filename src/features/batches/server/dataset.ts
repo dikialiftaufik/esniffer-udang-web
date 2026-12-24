@@ -137,12 +137,12 @@ export function parsePhotoCaption(val: unknown, index: number): string {
   const caption = typeof val === "string" ? val.trim() : "";
   if (caption === "") {
     throw validationError(
-      `Caption foto ke-${index + 1} wajib diisi (maks ${MAX_PHOTO_CAPTION_LENGTH} karakter)`,
+      `Keterangan foto ke-${index + 1} wajib diisi (maks ${MAX_PHOTO_CAPTION_LENGTH} karakter)`,
     );
   }
   if (caption.length > MAX_PHOTO_CAPTION_LENGTH) {
     throw validationError(
-      `Caption foto ke-${index + 1} maksimal ${MAX_PHOTO_CAPTION_LENGTH} karakter`,
+      `Keterangan foto ke-${index + 1} maksimal ${MAX_PHOTO_CAPTION_LENGTH} karakter`,
     );
   }
   return caption;

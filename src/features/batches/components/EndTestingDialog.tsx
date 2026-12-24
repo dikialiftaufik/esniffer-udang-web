@@ -1,11 +1,20 @@
 "use client";
 
-import { useI18n } from "../../../client/i18n/I18nProvider";
+import { useId, useState } from "react";
 import { errorText } from "../../../client/i18n/error-text.ts";
-import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../../../client/i18n/I18nProvider";
+import { Icon } from "../../../components/shell/dashboard/icons";
+import { BUTTON, BUTTON_DANGER, CONTROL_ICON } from "../../../components/ui/controls";
+import ModalShell, { DIALOG_ACTIONS } from "../../../components/ui/ModalShell";
 import type { GroupItem } from "../model/view-types.ts";
 
 export type EndScope = "room" | "cold" | "all";
+
+const TEXT = {
+  room: { label: "detail.end.room", hint: "detail.end.roomHint", ok: "detail.end.roomOk" },
+  cold: { label: "detail.end.cold", hint: "detail.end.coldHint", ok: "detail.end.coldOk" },
+  all: { label: "detail.end.both", hint: "detail.end.bothHint", ok: "detail.end.bothOk" },
+} as const;
 
 interface EndTestingDialogProps {
   groups: Pick<GroupItem, "storageCondition" | "endedAtUtc">[];
@@ -15,87 +24,77 @@ interface EndTestingDialogProps {
   onCancel: () => void;
 }
 
-const btn =
-  "flex-1 min-h-[44px] rounded-xl border text-sm font-mono font-bold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50";
-
 /**
  * Pilihan pengujian yang diakhiri. Dirender hanya saat dibuka, jadi pilihan
- * selalu mulai kosong. `<dialog>` + `showModal()` memberi fokus terkurung dan
- * Escape bawaan browser.
+ * selalu mulai kosong.
  */
 export default function EndTestingDialog({ groups, busy, error, onConfirm, onCancel }: EndTestingDialogProps) {
   const { t, locale } = useI18n();
   const [scope, setScope] = useState<EndScope | null>(null);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const [missing, setMissing] = useState(false);
+  const titleId = useId();
+  const messageId = useId();
 
   const running = (cold: boolean) =>
     groups.some((g) => (g.storageCondition === "cold") === cold && !g.endedAtUtc);
-  const options: { value: EndScope; label: string; enabled: boolean }[] = [
-    { value: "room", label: t("detail.end.room"), enabled: running(false) },
-    { value: "cold", label: t("detail.end.cold"), enabled: running(true) },
-    { value: "all", label: t("detail.end.both"), enabled: running(false) || running(true) },
+  const options: { value: EndScope; enabled: boolean }[] = [
+    { value: "room", enabled: running(false) },
+    { value: "cold", enabled: running(true) },
+    { value: "all", enabled: running(false) || running(true) },
   ];
 
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onCancel();
-      }}
-      aria-labelledby="end-testing-title"
-      style={{ background: "linear-gradient(180deg, #24407f 0%, #16295c 100%)" }}
-      className="m-auto w-[calc(100%-32px)] max-w-sm rounded-2xl border border-white/15 p-5 text-white backdrop:bg-black/60"
-    >
-      <div className="space-y-4">
-        <h3 id="end-testing-title" className="text-base font-mono font-bold">
-          {t("detail.end.title")}
-        </h3>
-        {error && (
-          <p role="alert" className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs font-mono">
-            {errorText(locale, error)}
-          </p>
-        )}
-        <fieldset className="space-y-2">
-          <legend className="sr-only">{t("detail.end.legend")}</legend>
-          {options.map((o) => (
-            <label
-              key={o.value}
-              className={`flex min-h-[44px] items-center gap-3 rounded-xl border border-white/15 px-3 text-sm font-mono ${o.enabled ? "cursor-pointer" : "opacity-50"}`}
-            >
-              <input
-                type="radio"
-                className="ui-radio"
-                name="end-testing-scope"
-                value={o.value}
-                checked={scope === o.value}
-                disabled={!o.enabled || busy}
-                onChange={() => setScope(o.value)}
-              />
-              {o.label}
-            </label>
-          ))}
-        </fieldset>
-        <p className="text-xs font-mono text-white/75 leading-relaxed">
-          {t("detail.end.warning")}
-        </p>
-        <div className="flex gap-2">
-          <button type="button" onClick={onCancel} disabled={busy} className={`${btn} border-white/15 text-white/80 hover:bg-white/10`}>
-            {t("detail.cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={() => scope && onConfirm(scope)}
-            disabled={!scope || busy}
-            className={`${btn} border-rose-400/50 bg-rose-500/25 text-rose-100 hover:bg-rose-500/35`}
-          >
-            {t(busy ? "detail.processing" : "detail.end.title")}
-          </button>
-        </div>
+    <ModalShell labelledBy={titleId} describedBy={messageId} onClose={() => !busy && onCancel()}>
+      <div className="flex w-full flex-col gap-2">
+        <h2 id={titleId} className="m-0 text-base font-bold leading-6 md:text-lg md:leading-7">{t("detail.end.question")}</h2>
+        <p id={messageId} className="m-0 text-sm leading-5 text-[var(--mu)]">{t("detail.end.desc")}</p>
       </div>
-    </dialog>
+      <fieldset className="m-0 flex w-full min-w-0 flex-col gap-2 border-0 p-0 text-left">
+        <legend className="mb-2 p-0 text-sm font-semibold leading-5">{t("detail.end.legend")}</legend>
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className={`flex items-start gap-2 rounded-lg border border-[var(--bd)] p-2 ${o.enabled ? "cursor-pointer" : "opacity-50"}`}
+          >
+            <input
+              type="radio"
+              className="ui-radio"
+              name="end-testing-scope"
+              value={o.value}
+              checked={scope === o.value}
+              disabled={!o.enabled || busy}
+              onChange={() => {
+                setScope(o.value);
+                setMissing(false);
+              }}
+            />
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-semibold leading-5">{t(TEXT[o.value].label)}</span>
+              <span className="text-xs leading-4 text-[var(--mu)]">{t(TEXT[o.value].hint)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="m-0 text-xs leading-4 text-[var(--mu)]">{t("detail.end.keep")}</p>
+      {(missing || error) && (
+        <p role="alert" className="m-0 text-sm font-semibold leading-5 text-[var(--danger)]">
+          {missing ? t("detail.end.pickFirst") : errorText(locale, error ?? "")}
+        </p>
+      )}
+      <div className={DIALOG_ACTIONS}>
+        <button type="button" autoFocus disabled={busy} onClick={onCancel} className={`${BUTTON} shrink-0`}>
+          {t("detail.cancel")}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => (scope ? onConfirm(scope) : setMissing(true))}
+          className={`${BUTTON_DANGER} flex-1`}
+        >
+          <Icon name="stopCircle" size={CONTROL_ICON} />
+          {busy ? t("detail.processing") : t(scope ? TEXT[scope].ok : "detail.end.title")}
+        </button>
+      </div>
+    </ModalShell>
   );
 }

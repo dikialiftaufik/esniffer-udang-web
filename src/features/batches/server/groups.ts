@@ -1,6 +1,5 @@
 import type { Prisma } from "@prisma/client";
 import {
-  conflict,
   notFound,
   validationError,
 } from "../../../server/http/errors.ts";
@@ -128,15 +127,13 @@ export async function createBatchGroups(
 }
 
 /** Serializes every batch mutation with locking, including session linking. */
-export async function lockEditableBatch(
+export async function lockBatchRow(
   tx: Prisma.TransactionClient,
   batchId: string,
 ) {
-  const rows = await tx.$queryRaw<Array<{ locked_at: Date | null }>>`
-    SELECT locked_at FROM collection_batches WHERE batch_id = ${batchId} FOR UPDATE`;
+  const rows = await tx.$queryRaw<Array<{ batch_id: string }>>`
+    SELECT batch_id FROM collection_batches WHERE batch_id = ${batchId} FOR UPDATE`;
   if (!rows.length) throw notFound(`Batch "${batchId}" not found`);
-  if (rows[0].locked_at)
-    throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
 }
 
 export function parseGroupingPatch(value: unknown) {

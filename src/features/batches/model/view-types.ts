@@ -52,6 +52,7 @@ export interface PhotoItem {
 
 export interface BatchDetail {
   batchId: string;
+  createdAt: string;
   departedAtUtc: string | null;
   departureLocation?: string | null;
   buyerName?: string | null;
@@ -76,23 +77,18 @@ export interface BatchDetail {
   iceToShrimpRatio: string;
   rejectionNotes: string | null;
   photos: PhotoItem[];
-  lockedAt: string | null;
   sampleGroups: GroupItem[];
 }
-/** Editable observation state; files remain local until upload. */
+/** Isian satu tahap baru; berkas tetap lokal sampai diunggah. */
 export type SessionModalState = {
-  mode: "create" | "edit";
-  captureMode?: "live" | "time_range";
+  captureMode: "live" | "time_range";
   startTimeWib?: string;
   groupId: string;
   chamberId?: string;
-  sessionId?: string;
   timepointCode: string;
   durationMinutes: number;
   shrimpTemps: string[];
   shrimpWeightG: string;
-  /** Nilai tersimpan saat modal edit dibuka. */
-  original?: { temp: string; weight: string; rows: number; revisionId: string | null };
   photos: File[];
   photoPreviews: string[];
   photoCaptions: string[];

@@ -14,7 +14,6 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { GET as exportBatch } from "../../../src/app/api/v1/batches/[batchId]/export/route.ts";
 import { POST as createGroups } from "../../../src/app/api/v1/batches/[batchId]/groups/route.ts";
-import { POST as lockBatch } from "../../../src/app/api/v1/batches/[batchId]/lock/route.ts";
 import { POST as createBatch } from "../../../src/app/api/v1/batches/route.ts";
 import { POST as createSession } from "../../../src/app/api/v1/groups/[groupId]/sessions/route.ts";
 import { POST as completeSession } from "../../../src/app/api/v1/sessions/[sessionId]/complete/route.ts";
@@ -289,6 +288,8 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
 
   it("kriteria #1: export seluruh batch tanpa kolom konteks null", async () => {
     // Sesi H6 untuk melengkapi rangkaian timepoint
+    // Kalibrasi H0 sudah terpakai: H6 butuh kalibrasi baru.
+    await seedCalibration(batchId, groupSr);
     const h6 = await createSession(
       post(
         adminCookie,
@@ -326,25 +327,6 @@ describe("Dataset Feature End-to-End Flow (Fase 8)", () => {
       ),
       { params: Promise.resolve({ sessionId: sessionH6 }) },
     );
-
-    // Lock butuh foto
-    await prisma.batchPhoto.create({
-      data: {
-        batchId,
-        url: `uploads/${batchId}/flow.jpg`,
-        caption: "Foto alur",
-        sortOrder: 0,
-      },
-    });
-    const locked = await lockBatch(
-      post(
-        adminCookie,
-        `http://localhost:3000/api/v1/batches/${batchId}/lock`,
-        {},
-      ),
-      { params: Promise.resolve({ batchId }) },
-    );
-    assert.strictEqual(locked.status, 200);
 
     const exp = await exportBatch(
       new Request(`http://localhost:3000/api/v1/batches/${batchId}/export`, {

@@ -1,13 +1,22 @@
 import { serializeSession } from "../../server/dataset.ts";
 import { applySessionCorrection } from "./correction.ts";
-import { lockEditableBatch } from "../../server/groups.ts";
+import { lockBatchRow } from "../../server/groups.ts";
 import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseFiniteNumber, parseIsoDate } from "../../../../server/http/validation.ts";
 import { prisma } from "../../../../server/db/client.ts";
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 import { backfillSessionReadings } from "../../server/backfill.ts";
-import { assertSessionWindow } from "../../server/session-window.ts";
+import { inBaseline, sessionReadingsWhere } from "../../server/session-readings.ts";
+import { recordRevision } from "../../server/revisions.ts";
+import { qualityStage } from "../../group/server/quality.ts";
+import { deliveryQuality } from "../../../../shared/telemetry/delivery-quality.ts";
+import {
+  assertEndNotInFuture,
+  assertSessionWindow,
+  FUTURE_END_TOLERANCE_MS,
+  plannedEnd,
+} from "../../server/session-window.ts";
 import { assertTestingOpen } from "../../server/ended.ts";
 import { resolveAttribution } from "../../../../server/auth/attribution.ts";
 
@@ -21,30 +30,33 @@ export async function updateSession({ request, context }: ServiceEnv<{ sessionId
   return jsonResponse({ ...serializeSession(session), revisionId });
 }
 
-export async function deleteSession({ context }: ServiceEnv<{ sessionId: string }>): Promise<Response> {
+export async function deleteSession({ request, context }: ServiceEnv<{ sessionId: string }>): Promise<Response> {
   const { sessionId } = await context.params;
 
   const session = await prisma.measurementSession.findUnique({
     where: { sessionId },
-    include: { batch: { select: { lockedAt: true, batchId: true } } },
   });
   if (!session) {
     throw notFound(`Session "${sessionId}" not found`);
   }
-  if (session.batch.lockedAt) {
-    throw conflict(
-      `Batch "${session.batch.batchId}" sudah terkunci dan tidak bisa diubah`,
-    );
-  }
-  if (session.status === "LOCKED") {
-    throw conflict(`Sesi "${sessionId}" sudah terkunci`);
-  }
 
+  const attribution = resolveAttribution(request);
   await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, session.batchId);
-    // 1. Lepas relasi sensor reading agar tidak tertahan oleh onDelete: Restrict
-    await tx.sensorReading.updateMany({
-      where: { sessionId: session.id },
+    await lockBatchRow(tx, session.batchId);
+    // Dibaca di bawah kunci baris agar catatannya sama dengan yang dihapus.
+    const current = await tx.measurementSession.findUnique({
+      where: { sessionId },
+      include: {
+        shrimpMeasurements: { orderBy: { shrimpNo: "asc" } },
+        photos: { orderBy: { sortOrder: "asc" }, select: { url: true, caption: true } },
+      },
+    });
+    if (!current) throw notFound(`Session "${sessionId}" not found`);
+
+    // Reading dan foto adalah dataset: hanya dilepas, tidak dihapus.
+    // Foto tetap milik kelompok; FK-nya mengosongkan sessionId (SetNull).
+    const released = await tx.sensorReading.updateMany({
+      where: { sessionId: current.id },
       data: {
         sessionId: null,
         batchId: null,
@@ -53,15 +65,22 @@ export async function deleteSession({ context }: ServiceEnv<{ sessionId: string 
       },
     });
 
-    // 2. Hapus foto yang diunggah khusus untuk sesi ini
-    await tx.batchPhoto.deleteMany({
-      where: { sessionId: session.sessionId },
+    await recordRevision(tx, {
+      batchId: current.batchId,
+      entity: "session",
+      entityId: current.sessionId,
+      before: {
+        ...serializeSession(current),
+        shrimpTemps: current.shrimpMeasurements.map((r) => r.tempC.toNumber()),
+        photos: current.photos,
+        unlinkedReadings: released.count,
+      },
+      after: { deleted: true },
+      reason: null,
+      attribution,
     });
 
-    // 3. Hapus sesi pengukuran
-    await tx.measurementSession.delete({
-      where: { sessionId },
-    });
+    await tx.measurementSession.delete({ where: { sessionId } });
   });
 
   return jsonResponse({
@@ -77,15 +96,9 @@ export async function completeSession({ request, context }: ServiceEnv<{ session
 
   const session = await prisma.measurementSession.findUnique({
     where: { sessionId },
-    include: { batch: true },
   });
   if (!session) {
     throw notFound(`Session "${sessionId}" not found`);
-  }
-  if (session.batch.lockedAt) {
-    throw conflict(
-      `Batch "${session.batchId}" sudah terkunci dan tidak bisa diubah`,
-    );
   }
   if (session.status !== "OPEN") {
     throw conflict(
@@ -93,19 +106,21 @@ export async function completeSession({ request, context }: ServiceEnv<{ session
     );
   }
 
-  const body = await request.json();
-  if (body?.cleaningDone !== true) {
+  // Body bukan JSON diperlakukan seperti belum dikonfirmasi (422, bukan 500).
+  const body = await request.json().catch(() => null);
+  // `auto`: hitung mundur habis, belum ada yang mengonfirmasi pembersihan.
+  const auto = body?.auto === true;
+  if (!auto && body?.cleaningDone !== true) {
     throw validationError(
-      "Bersihkan chamber alkohol 70% dulu (cleaningDone harus true)",
+      "Bersihkan ruang deteksi dengan alkohol 70% dulu (cleaningDone harus true)",
     );
   }
-  const endedAtUtc =
-    body?.endedAtUtc === undefined
-      ? new Date()
+  const requestedEnd =
+    auto || body?.endedAtUtc === undefined
+      ? undefined
       : parseIsoDate(body.endedAtUtc, "endedAtUtc", true)!;
-  if (endedAtUtc.getTime() <= session.startedAtUtc.getTime()) {
-    throw validationError("Waktu selesai harus setelah waktu mulai sesi");
-  }
+  // Diperiksa sebelum dipotong ke akhir rencana, agar tidak diterima diam-diam.
+  if (requestedEnd) assertEndNotInFuture(requestedEnd);
 
   const baselines: Record<string, number | undefined> = {};
   for (const [field, key] of [
@@ -119,22 +134,52 @@ export async function completeSession({ request, context }: ServiceEnv<{ session
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, session.batchId);
-    if (session.chamberId)
+    await lockBatchRow(tx, session.batchId);
+    // Dibaca ulang di bawah kunci baris: perangkat lain bisa menyelesaikan bersamaan.
+    const current = await tx.measurementSession.findUnique({
+      where: { sessionId },
+    });
+    if (!current) throw notFound(`Session "${sessionId}" not found`);
+    if (current.status !== "OPEN") {
+      throw conflict(
+        `Session "${sessionId}" sudah ${current.status.toLowerCase()} dan tidak bisa diubah`,
+      );
+    }
+    const planned = plannedEnd(current.startedAtUtc, current.durationSeconds);
+    if (auto && Date.now() + FUTURE_END_TOLERANCE_MS < planned.getTime()) {
+      throw validationError(
+        "Durasi tahap belum habis; belum bisa diselesaikan otomatis",
+      );
+    }
+    // Waktu selesai yang sudah tercatat tidak pernah diubah; yang baru paling
+    // lambat mulai + durasi, kapan pun halamannya dibuka.
+    const requested = auto ? planned : (requestedEnd ?? new Date());
+    const endedAtUtc =
+      current.endedAtUtc ?? (requested < planned ? requested : planned);
+    if (endedAtUtc.getTime() <= current.startedAtUtc.getTime()) {
+      throw validationError("Waktu selesai harus setelah waktu mulai tahap");
+    }
+    if (current.chamberId)
       await assertSessionWindow(tx, {
-        chamberId: session.chamberId,
-        startedAtUtc: session.startedAtUtc,
+        chamberId: current.chamberId,
+        startedAtUtc: current.startedAtUtc,
         endedAtUtc,
-        excludeId: session.id,
+        excludeId: current.id,
       });
+    const first = !current.endedAtUtc;
     return tx.measurementSession.update({
       where: { sessionId },
       data: {
         endedAtUtc,
-        cleaningDone: true,
+        // Konfirmasi manual tidak boleh dibatalkan oleh panggilan otomatis.
+        ...(auto ? (first ? { cleaningDone: false } : {}) : { cleaningDone: true }),
         // Siapa yang menyelesaikan tahap — akun dipakai bergantian per shift.
-        completedByOperator: attribution.operator,
-        completedByDevice: attribution.deviceLabel,
+        ...(first || !(current.completedByOperator || current.completedByDevice)
+          ? {
+              completedByOperator: attribution.operator,
+              completedByDevice: attribution.deviceLabel,
+            }
+          : {}),
         ...baselines,
       },
     });
@@ -173,23 +218,7 @@ export async function listSessionReadings({ context }: ServiceEnv<{ sessionId: s
 
   // Ambil semua data telemetri yang terhubung dengan sesi ini
   const readings = await prisma.sensorReading.findMany({
-    where: {
-      OR: [
-        { sessionId: session.id },
-        ...(session.endedAtUtc && session.chamberId
-          ? [
-              {
-                chamberId: session.chamberId,
-                ...(session.deviceId ? { deviceId: session.deviceId } : {}),
-                measuredAt: {
-                  gte: session.startedAtUtc,
-                  lte: session.endedAtUtc,
-                },
-              },
-            ]
-          : []),
-      ],
-    },
+    where: sessionReadingsWhere(session),
     orderBy: [{ measuredAt: "asc" }, { historySequence: "asc" }],
     select: {
       id: true,
@@ -201,8 +230,18 @@ export async function listSessionReadings({ context }: ServiceEnv<{ sessionId: s
       mq137Raw: true,
       mq136Raw: true,
       mq4Raw: true,
+      sessionId: true,
+      chamberId: true,
+      deviceId: true,
+      bootId: true,
+      sequence: true,
+      sampleUptimeMs: true,
+      measurementTimeQuality: true,
     },
   });
+
+  // Kualitas hanya menghitung reading tertaut (subset dari data grafik).
+  const stage = qualityStage(session, readings);
 
   const startTimeMs = session.startedAtUtc.getTime();
 
@@ -219,7 +258,7 @@ export async function listSessionReadings({ context }: ServiceEnv<{ sessionId: s
         ? r.measuredAt.toISOString()
         : r.receivedAt.toISOString(),
       seconds: secondsFromStart,
-      isBaseline: r.isBaseline ?? false,
+      isBaseline: inBaseline(r.isBaseline, r.measuredAt ?? r.receivedAt, session.startedAtUtc),
       mq137: r.mq137Raw ? Number(r.mq137Raw) : null,
       mq136: r.mq136Raw ? Number(r.mq136Raw) : null,
       mq4: r.mq4Raw ? Number(r.mq4Raw) : null,
@@ -245,7 +284,7 @@ export async function listSessionReadings({ context }: ServiceEnv<{ sessionId: s
     const valid = arr.filter(
       (v): v is number => v !== null && Number.isFinite(v),
     );
-    return valid.length > 0 ? Math.max(...valid) : null;
+    return valid.length > 0 ? valid.reduce((a, b) => Math.max(a, b)) : null;
   };
 
   const baselineMq137 =
@@ -277,7 +316,27 @@ export async function listSessionReadings({ context }: ServiceEnv<{ sessionId: s
       : chartData.map((p) => p.mq4),
   );
 
+  // Ringkasan fase sampel per sensor, untuk halaman Hasil.
+  const summarize = (pick: (values: number[]) => number) => {
+    const of = (key: "mq137" | "mq136" | "mq4" | "temperature" | "humidity") => {
+      const values = samplePoints
+        .map((p) => p[key])
+        .filter((v): v is number => v !== null && Number.isFinite(v));
+      return values.length > 0 ? Number(pick(values).toFixed(2)) : null;
+    };
+    return {
+      mq137: of("mq137"),
+      mq136: of("mq136"),
+      mq4: of("mq4"),
+      temperature: of("temperature"),
+      humidity: of("humidity"),
+    };
+  };
+
   const metrics = {
+    min: summarize((v) => v.reduce((a, b) => Math.min(a, b))),
+    max: summarize((v) => v.reduce((a, b) => Math.max(a, b))),
+    avg: summarize((v) => v.reduce((a, b) => a + b, 0) / v.length),
     totalReadings: chartData.length,
     baselineCount: baselinePoints.length,
     sampleCount: samplePoints.length,
@@ -317,6 +376,7 @@ export async function listSessionReadings({ context }: ServiceEnv<{ sessionId: s
       photos: session.photos,
     },
     metrics,
+    quality: stage ? deliveryQuality([stage]) : null,
     readings: chartData,
   });
 }
@@ -326,15 +386,9 @@ export async function reopenSession({ context }: ServiceEnv<{ sessionId: string 
 
   const session = await prisma.measurementSession.findUnique({
     where: { sessionId },
-    include: { batch: true },
   });
   if (!session) {
     throw notFound(`Session "${sessionId}" not found`);
-  }
-  if (session.batch.lockedAt) {
-    throw conflict(
-      `Batch "${session.batchId}" sudah terkunci dan tidak bisa diubah`,
-    );
   }
   if (session.status !== "INCOMPLETE") {
     throw conflict(
@@ -343,7 +397,7 @@ export async function reopenSession({ context }: ServiceEnv<{ sessionId: string 
   }
 
   const reopened = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, session.batchId);
+    await lockBatchRow(tx, session.batchId);
     assertTestingOpen(
       await tx.sampleGroup.findUniqueOrThrow({ where: { groupId: session.groupId } }),
     );
@@ -351,10 +405,7 @@ export async function reopenSession({ context }: ServiceEnv<{ sessionId: string 
       await assertSessionWindow(tx, {
         chamberId: session.chamberId,
         startedAtUtc: session.startedAtUtc,
-        endedAtUtc: new Date(
-          session.startedAtUtc.getTime() +
-            (session.durationSeconds ?? 900) * 1000,
-        ),
+        endedAtUtc: plannedEnd(session.startedAtUtc, session.durationSeconds),
         excludeId: session.id,
       });
     return tx.measurementSession.update({

@@ -107,7 +107,7 @@ function listCte(f: ReturnType<typeof parseParams>): Prisma.Sql {
   return Prisma.sql`
     WITH filtered AS (
       SELECT b.batch_id, b.market_source, b.source_type::text AS source_type,
-             ${LOCATION_NAME} AS location_name, b.procured_at_utc, b.created_at, b.locked_at
+             ${LOCATION_NAME} AS location_name, b.procured_at_utc, b.created_at
       FROM collection_batches b WHERE ${Prisma.join(where, " AND ")}),
     ranked AS (
       SELECT s.group_id, s.status::text AS status,
@@ -122,7 +122,7 @@ function listCte(f: ReturnType<typeof parseParams>): Prisma.Sql {
     per_group AS (
       SELECT f.batch_id, c.name AS cond, COALESCE(t.done, 0) AS done, t.open_stage,
              GREATEST(c.target, COALESCE(t.live, 0)) AS denom,
-             (g.testing_ended_at_utc IS NOT NULL OR f.locked_at IS NOT NULL) AS ended
+             (g.testing_ended_at_utc IS NOT NULL) AS ended
       FROM filtered f
       CROSS JOIN (VALUES ('ROOM_TEMP', ${TARGET_STAGES.room_temp}::int), ('COLD', ${TARGET_STAGES.cold}::int)) AS c(name, target)
       LEFT JOIN sample_groups g ON g.batch_id = f.batch_id AND g.storage_condition::text = c.name

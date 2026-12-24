@@ -3,7 +3,7 @@ import path from "node:path";
 import { validationError } from "../../../server/http/errors.ts";
 import { prisma } from "../../../server/db/client.ts";
 import { logger } from "../../../server/logging/logger.ts";
-import { lockEditableBatch } from "./groups.ts";
+import { lockBatchRow } from "./groups.ts";
 
 export interface BatchDeleteResult {
   batchId: string;
@@ -14,13 +14,15 @@ export interface BatchDeleteResult {
 
 /**
  * Hapus satu batch beserta grup, sesi, dan fotonya.
- * Aman secara default: batch terkunci (error) atau masih punya reading
+ * Aman secara default: batch yang masih punya reading
  * tertaut (error + jumlahnya) tidak ikut terhapus kecuali force=true,
  * yang memutus tautan reading (kembali menjadi telemetri biasa).
+ * Riwayat revisi ikut terhapus bersama batch, jadi jejaknya ditulis ke log.
  */
 export async function deleteBatch(
   batchId: string,
   force: boolean,
+  operator: string | null,
 ): Promise<BatchDeleteResult> {
   const batch = await prisma.collectionBatch.findUnique({ where: { batchId } });
   if (!batch) {
@@ -31,27 +33,13 @@ export async function deleteBatch(
       error: `Batch "${batchId}" not found`,
     };
   }
-  if (batch.lockedAt) {
-    return {
-      batchId,
-      deleted: false,
-      unlinkedReadings: 0,
-      error: `Batch "${batchId}" sudah terkunci`,
-    };
-  }
 
-  const linkedCount = await prisma.sensorReading.count({ where: { batchId } });
-  if (linkedCount > 0 && !force) {
-    return {
-      batchId,
-      deleted: false,
-      unlinkedReadings: linkedCount,
-      error: `Batch "${batchId}" memiliki ${linkedCount} data tertaut; ulangi dengan force=true untuk memutus tautan`,
-    };
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, batchId);
+  // Dihitung di bawah kunci baris: tautan bisa bertambah sampai saat dihapus.
+  const counts = await prisma.$transaction(async (tx) => {
+    await lockBatchRow(tx, batchId);
+    const readings = await tx.sensorReading.count({ where: { batchId } });
+    if (readings > 0 && !force) return { refused: true as const, readings };
+    const photos = await tx.batchPhoto.count({ where: { batchId } });
     await tx.sensorReading.updateMany({
       where: { batchId },
       data: {
@@ -61,9 +49,28 @@ export async function deleteBatch(
         isBaseline: null,
       },
     });
-    await tx.measurementSession.deleteMany({ where: { batchId } });
+    const sessions = await tx.measurementSession.deleteMany({ where: { batchId } });
     await tx.sampleGroup.deleteMany({ where: { batchId } });
     await tx.collectionBatch.delete({ where: { batchId } });
+    return { refused: false as const, readings, photos, sessions: sessions.count };
+  });
+  if (counts.refused) {
+    return {
+      batchId,
+      deleted: false,
+      unlinkedReadings: counts.readings,
+      error: `Batch "${batchId}" memiliki ${counts.readings} data tertaut; hanya bisa dihapus paksa satu per satu`,
+    };
+  }
+  logger.info({
+    service: "web",
+    operation: "batch_delete",
+    outcome: "success",
+    batchId,
+    operator,
+    sessions: counts.sessions,
+    photos: counts.photos,
+    unlinkedReadings: counts.readings,
   });
 
   try {
@@ -80,7 +87,7 @@ export async function deleteBatch(
     });
   }
 
-  return { batchId, deleted: true, unlinkedReadings: linkedCount };
+  return { batchId, deleted: true, unlinkedReadings: counts.readings };
 }
 
 export function parseBatchIds(val: unknown): string[] {

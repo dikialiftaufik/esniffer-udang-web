@@ -13,8 +13,8 @@ import { closeDb, prisma } from "../../../src/server/db/client.ts";
 import { seedCalibration } from "../../helpers/calibration.ts";
 
 const runId = randomUUID().slice(0, 8);
-const DAY = "2099-09-09";
-const PREFIX = "BT-20990909";
+const DAY = "2019-09-09";
+const PREFIX = "BT-20190909";
 
 function headers(cookie: string): Record<string, string> {
   return {
@@ -140,7 +140,7 @@ describe("HTTP API v1: Dataset Session Reopen (INCOMPLETE → OPEN)", () => {
         warmupDone: true,
         shrimpTempC: 5,
         shrimpWeightG: 450,
-        startedAtUtc: "2099-09-09T06:00:00.000Z",
+        startedAtUtc: "2019-09-09T06:00:00.000Z",
         chamberId,
         deviceId,
       },
@@ -153,7 +153,7 @@ describe("HTTP API v1: Dataset Session Reopen (INCOMPLETE → OPEN)", () => {
       completeSession,
       `http://localhost:3000/api/v1/sessions/${sessionId}/complete`,
       { sessionId } as never,
-      { cleaningDone: true, endedAtUtc: "2099-09-09T06:15:00.000Z" },
+      { cleaningDone: true, endedAtUtc: "2019-09-09T06:15:00.000Z" },
       adminCookie,
     );
     assert.strictEqual(done.status, 200);
@@ -198,7 +198,7 @@ describe("HTTP API v1: Dataset Session Reopen (INCOMPLETE → OPEN)", () => {
       completeSession,
       `http://localhost:3000/api/v1/sessions/${sessionId}/complete`,
       { sessionId } as never,
-      { cleaningDone: true, endedAtUtc: "2099-09-09T06:20:00.000Z" },
+      { cleaningDone: true, endedAtUtc: "2019-09-09T06:20:00.000Z" },
       adminCookie,
     );
     // Window tetap kosong → kembali INCOMPLETE (belum ada reading disuntik)

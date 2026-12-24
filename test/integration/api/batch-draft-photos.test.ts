@@ -105,7 +105,7 @@ describe("Foto draf tersimpan di server", () => {
     assert.strictEqual(res.status, 422);
   });
 
-  it("4. foto draf tidak bisa dibaca lewat /uploads yang tanpa login", async () => {
+  it("4. foto draf tidak bisa dibaca lewat /uploads", async () => {
     const id = (await (await upload(owner, jpg())).json()).data.id;
     const file = (await onDisk(id))!;
     const segments = path.relative(path.join(process.cwd(), "public", "uploads"), file).split(path.sep);

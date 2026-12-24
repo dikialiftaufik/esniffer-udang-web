@@ -1,17 +1,18 @@
 /**
  * Koreksi data pencatatan satu batch. Hanya nilai yang benar-benar berubah yang
  * ditulis, sehingga data lama tidak tersentuh, dan setiap perubahan dicatat di
- * `batch_revisions`. Batch terkunci tetap terkunci; koreksinya wajib beralasan.
+ * `batch_revisions`, beserta alasan koreksi bila dikirim.
  */
 
 import type { Prisma } from "@prisma/client";
 import type { Attribution } from "../../../../server/auth/attribution.ts";
 import { prisma } from "../../../../server/db/client.ts";
-import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
+import { conflict, validationError } from "../../../../server/http/errors.ts";
 import { parseIntMinimum, parseOptionalString } from "../../../../server/http/validation.ts";
+import { purchaseAfterStage } from "../../../../shared/dataset/stage-order.ts";
 import { parseBuyerFields } from "../../server/buyer-fields.ts";
 import { parseBatchFields, serializeBatch } from "../../server/dataset.ts";
-import { assertGroupsFitPurchase, parseGroupingPatch } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, lockBatchRow, parseGroupingPatch } from "../../server/groups.ts";
 import { latestRevisionId, recordRevision } from "../../server/revisions.ts";
 import { assertSampleCountCoversSessions, derivedFromRows, parseShrimpRows, serializeShrimpRows, toShrimpCreate } from "../../server/shrimp-measurements.ts";
 
@@ -31,11 +32,7 @@ export async function applyBatchUpdate(
   const reason = parseOptionalString(incoming.correctionReason, "correctionReason", 300);
 
   return prisma.$transaction(async (tx) => {
-    const locked = await tx.$queryRaw<Array<{ locked_at: Date | null }>>`
-      SELECT locked_at FROM collection_batches WHERE batch_id = ${batchId} FOR UPDATE`;
-    if (!locked.length) throw notFound(`Batch "${batchId}" not found`);
-    if (locked[0].locked_at && !reason)
-      throw conflict(`Batch "${batchId}" sudah terkunci dan tidak bisa diubah`);
+    await lockBatchRow(tx, batchId);
     if ("baseRevisionId" in incoming && incoming.baseRevisionId !== (await latestRevisionId(tx, batchId)))
       throw conflict("Data kelompok sudah diubah pengguna lain; muat ulang halaman");
 
@@ -86,6 +83,15 @@ export async function applyBatchUpdate(
       before[key] = old;
       after[key] = plain(value);
       data[key] = value;
+    }
+
+    if (after.procuredAtUtc) {
+      const early = await tx.measurementSession.findFirst({
+        where: { batchId, startedAtUtc: { lt: new Date(after.procuredAtUtc as string) } },
+        orderBy: { startedAtUtc: "asc" },
+        select: { timepointCode: true },
+      });
+      if (early) throw validationError(purchaseAfterStage(early.timepointCode));
     }
 
     if (rows && JSON.stringify(rows) !== JSON.stringify(oldRows)) {

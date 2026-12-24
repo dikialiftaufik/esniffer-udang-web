@@ -133,11 +133,11 @@ describe("HTTP API v1: daftar kelompok berhalaman", () => {
     assert.deepStrictEqual(item.cold, { done: 0, total: 7, percent: 0, openStage: null, complete: true });
   });
 
-  it("selesai tanpa kunci batch; batch terkunci dianggap selesai; tanpa grup tetap tampil", async () => {
+  it("selesai tanpa kunci batch; locked_at lama diabaikan; tanpa grup tetap tampil", async () => {
     assert.strictEqual((await one("Uji Penuh")).status, "done");
     const locked = await one("Uji Terkunci");
-    assert.strictEqual(locked.status, "done");
-    assert.strictEqual(locked.room.percent, 100);
+    assert.strictEqual(locked.status, "active");
+    assert.strictEqual(locked.room.percent, 22);
     const bare = await one("Uji TanpaGrup");
     assert.deepStrictEqual(bare.room, { done: 0, total: 9, percent: 0, openStage: null, complete: false });
     assert.deepStrictEqual(bare.cold, { done: 0, total: 7, percent: 0, openStage: null, complete: false });
@@ -164,8 +164,8 @@ describe("HTTP API v1: daftar kelompok berhalaman", () => {
 
   it("jumlah tab mengikuti pencarian dan tanggal, bukan status", async () => {
     const res = await get({ status: "done" });
-    assert.deepStrictEqual(res.body.meta.counts, { all: 12, active: 10, done: 2 });
-    assert.strictEqual(res.body.meta.total, 2);
+    assert.deepStrictEqual(res.body.meta.counts, { all: 12, active: 11, done: 1 });
+    assert.strictEqual(res.body.meta.total, 1);
     assert.deepStrictEqual((await get({ q: "Penuh" })).body.meta.counts, { all: 1, active: 0, done: 1 });
   });
 
@@ -183,7 +183,7 @@ describe("HTTP API v1: daftar kelompok berhalaman", () => {
   it("urutan awal: aktif dulu lalu tanggal terbaru", async () => {
     const list = await items({ pageSize: "25" });
     assert.strictEqual(list[0].marketSource, "Uji Subuh");
-    assert.deepStrictEqual(list.slice(-2).map((i) => i.status), ["done", "done"]);
+    assert.deepStrictEqual(list.slice(-2).map((i) => i.status), ["active", "done"]);
     const byName = await items({ sort: "location", order: "asc", pageSize: "25" });
     assert.strictEqual(byName[0].marketSource, "Uji 100% Asli");
   });

@@ -1,8 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { parseColdStorageMode, serializeGroup } from "../../server/dataset.ts";
-import { assertGroupsFitPurchase, lockEditableBatch, parseGrouping } from "../../server/groups.ts";
+import { assertGroupsFitPurchase, lockBatchRow, parseGrouping } from "../../server/groups.ts";
 import { assertSampleCountCoversSessions } from "../../server/shrimp-measurements.ts";
-import { conflict, notFound, validationError } from "../../../../server/http/errors.ts";
+import { notFound, validationError } from "../../../../server/http/errors.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { parseBoundedNumber, parsePositiveNumber } from "../../../../server/http/validation.ts";
 import { prisma } from "../../../../server/db/client.ts";
@@ -16,15 +16,9 @@ export async function updateGroup({ request, context }: ServiceEnv<{ groupId: st
 
   const group = await prisma.sampleGroup.findUnique({
     where: { groupId },
-    include: { batch: true },
   });
   if (!group) {
     throw notFound(`Group "${groupId}" not found`);
-  }
-  if (group.batch.lockedAt) {
-    throw conflict(
-      `Batch "${group.batchId}" sudah terkunci dan tidak bisa diubah`,
-    );
   }
 
   const body = await request.json().catch(() => ({}));
@@ -65,7 +59,7 @@ export async function updateGroup({ request, context }: ServiceEnv<{ groupId: st
       });
       if (!chamber) throw notFound(`Chamber "${chamberId}" not found`);
       if (!chamber.isActive)
-        throw validationError("Chamber yang dipilih harus aktif");
+        throw validationError("Ruang deteksi yang dipilih harus aktif");
     }
     data.chamberId = chamberId;
   }
@@ -117,21 +111,29 @@ export async function updateGroup({ request, context }: ServiceEnv<{ groupId: st
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, group.batchId);
-    if (typeof data.sampleShrimpCount === "number" && data.sampleShrimpCount < group.sampleShrimpCount)
+    await lockBatchRow(tx, group.batchId);
+    // Dibaca ulang di bawah kunci baris: grup bisa berubah sejak dibaca di atas.
+    const current = await tx.sampleGroup.findUniqueOrThrow({
+      where: { groupId },
+      include: { batch: true },
+    });
+    // Nilai yang tidak dikirim tidak ditulis ulang dari salinan yang sudah basi.
+    if (body?.visualCheck === undefined) delete data.visualCheck;
+    if (body?.sampleShrimpCount === undefined) delete data.sampleShrimpCount;
+    if (typeof data.sampleShrimpCount === "number" && data.sampleShrimpCount < current.sampleShrimpCount)
       await assertSampleCountCoversSessions(tx, groupId, data.sampleShrimpCount);
-    if (typeof data.sampleShrimpCount === "number" && data.sampleShrimpCount > group.sampleShrimpCount) {
+    if (typeof data.sampleShrimpCount === "number" && data.sampleShrimpCount > current.sampleShrimpCount) {
       const others = await tx.sampleGroup.findMany({
         where: { batchId: group.batchId, groupId: { not: groupId } },
         select: { sampleShrimpCount: true },
       });
-      assertGroupsFitPurchase(group.batch.shrimpCount, [
+      assertGroupsFitPurchase(current.batch.shrimpCount, [
         data.sampleShrimpCount,
         ...others.map((g) => g.sampleShrimpCount),
       ]);
     }
     // Kalibrasi melekat pada ruang tempat ia dijalankan.
-    if (data.chamberId !== undefined && group.chamberId && data.chamberId !== group.chamberId)
+    if (data.chamberId !== undefined && current.chamberId && data.chamberId !== current.chamberId)
       await tx.groupCalibration.deleteMany({ where: { groupId } });
     return tx.sampleGroup.update({ where: { groupId }, data });
   });

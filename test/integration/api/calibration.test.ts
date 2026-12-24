@@ -11,6 +11,7 @@ import {
   buildSessionCookie,
   createSession as createAuthSession,
 } from "../../../src/server/auth/session.ts";
+import { seedCalibration } from "../../helpers/calibration.ts";
 import { closeDb, prisma } from "../../../src/server/db/client.ts";
 import { setClockForTests } from "../../../src/server/runtime/clock.ts";
 
@@ -388,6 +389,82 @@ describe("Kalibrasi dua tahap: state di server, jam server, terlihat lintas pera
       data.calibrationCompletedAtUtc,
     );
     assert.strictEqual(row.createdByOperator, "Budi");
+  });
+
+  const readCalibration = async () => {
+    const res = await getCalibration(
+      request(`http://localhost:3000/api/v1/groups/${groupId}/calibration`, {
+        cookie: adminCookie,
+      }),
+      ctx(groupId),
+    );
+    return (await res.json()).data;
+  };
+  const postSession = (body: Record<string, unknown>) =>
+    createSession(
+      request(`http://localhost:3000/api/v1/groups/${groupId}/sessions`, {
+        method: "POST",
+        cookie: adminCookie,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chamberId,
+          shrimpTempC: 5,
+          shrimpWeightG: 450,
+          ...body,
+        }),
+      }),
+      ctx(groupId),
+    );
+
+  it("7b. kalibrasi sekali pakai: sesi live menghabiskannya", async () => {
+    assert.strictEqual(await readCalibration(), null);
+
+    const second = await postSession({ timepointCode: "H6" });
+    assert.strictEqual(second.status, 422);
+    assert.match(
+      (await second.json()).error.message,
+      /Kalibrasi dua tahap belum dimulai/,
+    );
+  });
+
+  it("7c. sesi rentang waktu (autoBackfill) tidak menghapus kalibrasi", async () => {
+    await seedCalibration(batchId, groupId, { nowMs: clock });
+    // Tahap live di atas mulai "sekarang"; geser ke sebelum rentang H6 di bawah
+    // agar urutannya sah (tahap tidak boleh mendahului pembelian atau H0).
+    await prisma.collectionBatch.update({
+      where: { batchId },
+      data: {
+        departedAtUtc: new Date("2020-12-31T00:00:00.000Z"),
+        procuredAtUtc: new Date("2020-12-31T00:30:00.000Z"),
+        arrivedAtUtc: new Date("2020-12-31T01:00:00.000Z"),
+      },
+    });
+    await prisma.measurementSession.updateMany({
+      where: { groupId },
+      data: {
+        startedAtUtc: new Date("2020-12-31T02:00:00.000Z"),
+        endedAtUtc: new Date("2020-12-31T02:15:00.000Z"),
+      },
+    });
+    const res = await postSession({
+      timepointCode: "H6",
+      startedAtUtc: "2021-01-01T00:00:00.000Z",
+      endedAtUtc: "2021-01-01T00:15:00.000Z",
+      autoBackfill: true,
+    });
+    assert.strictEqual(res.status, 201);
+    assert.ok(await readCalibration(), "kalibrasi masih tersedia");
+  });
+
+  it("7d. sesi live yang gagal sesudah gerbang tidak menghabiskan kalibrasi", async () => {
+    // Bertumpang tindih dengan rentang sesi 7c: ditolak setelah gerbang lolos.
+    const res = await postSession({
+      timepointCode: "H12",
+      startedAtUtc: "2021-01-01T00:05:00.000Z",
+    });
+    assert.strictEqual(res.status, 409);
+    assert.match((await res.json()).error.message, /bertumpang tindih/);
+    assert.ok(await readCalibration(), "penghapusan ikut dibatalkan");
   });
 
   it("8. reset menghapus state di server sehingga semua perangkat terkunci lagi", async () => {

@@ -118,3 +118,10 @@ describe("draf v2", () => {
     assert.strictEqual(valuesFromPayload(payload).departureLocation, "Lab");
   });
 });
+
+describe("defaultCaption", () => {
+  it("memakai nomor tahap; tanpa nomor tetap tahap 1", () => {
+    assert.strictEqual(defaultCaption("suhu", 1, "cold", 2), "suhu-udang1-tahap2-sd");
+    assert.strictEqual(defaultCaption("berat", 1, "room_temp"), "berat-udang1-tahap1-sr");
+  });
+});

@@ -7,6 +7,16 @@
  * daftar. Modul ini yang menentukan foto mana ikut terkirim.
  */
 
+import { PHOTO_MAX_FILES_PER_REQUEST } from "../../../shared/dataset/dataset.ts";
+
+/** Memecah antrean agar satu permintaan tidak melewati batas server. */
+export function chunkPhotos<T>(items: readonly T[]): T[][] {
+  const chunks: T[][] = [];
+  for (let start = 0; start < items.length; start += PHOTO_MAX_FILES_PER_REQUEST)
+    chunks.push(items.slice(start, start + PHOTO_MAX_FILES_PER_REQUEST));
+  return chunks;
+}
+
 export interface UploadCandidate {
   /** Posisi foto di antrean — dipakai memisahkan yang sudah terunggah. */
   index: number;

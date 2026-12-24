@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { MAX_PHOTO_CAPTION_LENGTH } from "../../../shared/dataset/dataset.ts";
+import { useRef, useState } from "react";
+import { hasStorageSuffix, JOURNEY_SUFFIX_MESSAGE, MAX_PHOTO_CAPTION_LENGTH } from "../../../shared/dataset/dataset.ts";
 import { consumeDraft, type ApiFetch } from "../client/batch-draft.ts";
+import { chunkPhotos } from "../client/photo-queue.ts";
 import type { PhotoGroup } from "../components/BatchPhotoPicker";
 import { toBatchPayload } from "../model/batch-payload.ts";
 import {
@@ -41,6 +42,8 @@ export function useBatchWizard(
   const [files, setFiles] = useState<Photos>(noPhotos);
   const [uploaded, setUploaded] = useState<PhotoKey[]>([]);
   const [photoKey, setPhotoKey] = useState(0);
+  // Berkas yang sudah diterima server: coba ulang tidak mengirimnya dua kali.
+  const sentFiles = useRef(new Set<File>());
 
   const setPhoto = (key: PhotoKey) => (next: PhotoGroup | ((previous: PhotoGroup) => PhotoGroup)) =>
     setFiles((all) => ({ ...all, [key]: typeof next === "function" ? next(all[key]) : next }));
@@ -71,7 +74,9 @@ export function useBatchWizard(
     PHOTO_KEYS.slice(0, upTo + 1).forEach((key) => {
       const { files: chosen, captions } = files[key];
       if (chosen.some((_, i) => !captions[i]?.trim() || captions[i].trim().length > MAX_PHOTO_CAPTION_LENGTH))
-        found[key] = "Setiap foto wajib memiliki caption maksimal 140 karakter.";
+        found[key] = "Setiap foto wajib memiliki keterangan maksimal 140 karakter.";
+      // Foto wizard tahap 1–3 adalah foto perjalanan.
+      else if (chosen.some((_, i) => hasStorageSuffix(captions[i]))) found[key] = JOURNEY_SUFFIX_MESSAGE;
     });
     return found;
   };
@@ -94,16 +99,22 @@ export function useBatchWizard(
   };
 
   const upload = async (batchId: string, selection: PhotoGroup) => {
-    const form = new FormData();
-    selection.files.forEach((file) => form.append("photos", file));
     // Caption draf yang belum punya foto tidak ikut: server meminta satu per file.
-    form.append("captions", JSON.stringify(selection.captions.slice(0, selection.files.length)));
-    const res = await apiFetch(`/api/v1/batches/${encodeURIComponent(batchId)}/photos`, {
-      method: "POST",
-      body: form,
-    });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.error?.message ?? "Unggah foto gagal. Coba lagi untuk melanjutkan.");
+    const pending = selection.files
+      .map((file, i) => ({ file, caption: selection.captions[i] }))
+      .filter((item) => !sentFiles.current.has(item.file));
+    for (const chunk of chunkPhotos(pending)) {
+      const form = new FormData();
+      chunk.forEach((item) => form.append("photos", item.file));
+      form.append("captions", JSON.stringify(chunk.map((item) => item.caption)));
+      const res = await apiFetch(`/api/v1/batches/${encodeURIComponent(batchId)}/photos`, {
+        method: "POST",
+        body: form,
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error?.message ?? "Unggah foto gagal. Coba lagi untuk melanjutkan.");
+      chunk.forEach((item) => sentFiles.current.add(item.file));
+    }
   };
 
   const save = async () => {

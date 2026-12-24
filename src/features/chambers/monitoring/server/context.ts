@@ -18,7 +18,7 @@ const UUID_REGEX =
 async function findBatch(chamberId: string, at: Date) {
   const select = {
     batch: {
-      select: { batchId: true, marketSource: true, lockedAt: true },
+      select: { batchId: true, marketSource: true },
     },
   } as const;
   const latest =
@@ -118,7 +118,6 @@ export async function getChamberContext({ request, context }: ServiceEnv<{ chamb
     batch: batch && {
       batchId: batch.batchId,
       marketSource: batch.marketSource,
-      locked: batch.lockedAt !== null,
     },
     groups: batch ? await findGroups(batch.batchId, at) : [],
     activeSession: await findActiveSession(chamber.id, at),

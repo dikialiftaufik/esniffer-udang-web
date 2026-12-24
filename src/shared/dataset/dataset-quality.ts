@@ -51,7 +51,6 @@ export interface QualityReading {
 }
 export interface QualityBatch {
   batchId: string;
-  lockedAt: Date | null;
   shrimpType: string | null;
 }
 
@@ -142,7 +141,6 @@ export function readingReasons(
   hasBaseline: boolean,
 ): string[] {
   const reasons = contextReasons(batch, session, reading);
-  if (!batch.lockedAt) reasons.push("BATCH_UNLOCKED");
   if (!["VANAME", "WINDU"].includes(batch.shrimpType ?? ""))
     reasons.push("SHRIMP_TYPE_MISSING");
   if (session) {

@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { pickUploadCandidates } from "../../../../../src/features/batches/client/photo-queue.ts";
+import { chunkPhotos, pickUploadCandidates } from "../../../../../src/features/batches/client/photo-queue.ts";
 
 const photo = (name: string) =>
   new File([new Uint8Array([1, 2, 3])], name, { type: "image/jpeg" });
@@ -54,5 +54,15 @@ describe("Antrean foto: unggah bertahap tanpa menggantikan foto sebelumnya", () 
   it("caption yang belum diisi sama sekali dianggap kosong", () => {
     const files = [photo("a.jpg"), photo("b.jpg")];
     assert.deepEqual(pickUploadCandidates(files, [], undefined), []);
+  });
+});
+
+describe("Pecahan unggahan", () => {
+  it("paling banyak 20 per permintaan, urutan utuh", () => {
+    const items = Array.from({ length: 41 }, (_, i) => i);
+    const chunks = chunkPhotos(items);
+    assert.deepEqual(chunks.map((c) => c.length), [20, 20, 1]);
+    assert.deepEqual(chunks.flat(), items);
+    assert.deepEqual(chunkPhotos([]), []);
   });
 });

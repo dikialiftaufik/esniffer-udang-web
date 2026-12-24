@@ -18,9 +18,9 @@ import {
 import { backfillSessionReadings } from "./backfill.ts";
 import { requireCompletedCalibration } from "./calibration.ts";
 import { serializeSession } from "./dataset.ts";
-import { lockEditableBatch } from "./groups.ts";
+import { lockBatchRow } from "./groups.ts";
 import { assertTestingOpen } from "./ended.ts";
-import { assertSessionWindow } from "./session-window.ts";
+import { assertEndNotInFuture, assertSessionWindow, assertStageStart } from "./session-window.ts";
 import { mean, parseShrimpTemps, toSessionRows } from "./shrimp-measurements.ts";
 
 import type { Attribution } from "../../../server/auth/attribution.ts";
@@ -35,15 +35,10 @@ export async function createGroupSession(
 ) {
   const group = await prisma.sampleGroup.findUnique({
     where: { groupId },
-    include: { batch: true, sessions: { select: { timepointCode: true } } },
+    include: { sessions: { select: { timepointCode: true } } },
   });
   if (!group) {
     throw notFound(`Group "${groupId}" not found`);
-  }
-  if (group.batch.lockedAt) {
-    throw conflict(
-      `Batch "${group.batchId}" sudah terkunci dan tidak bisa diubah`,
-    );
   }
 
   assertTestingOpen(group);
@@ -72,29 +67,34 @@ export async function createGroupSession(
       ? new Date()
       : parseIsoDate(body.startedAtUtc as string, "startedAtUtc", true)!;
 
-  let durationSeconds: number = 900;
-  if (body?.durationSeconds !== undefined && body?.durationSeconds !== null) {
+  const assertDuration = (seconds: unknown): number => {
     if (
-      typeof body.durationSeconds !== "number" ||
-      !Number.isInteger(body.durationSeconds) ||
-      body.durationSeconds < 60 ||
-      body.durationSeconds > 7200
+      typeof seconds !== "number" ||
+      !Number.isInteger(seconds) ||
+      seconds < 60 ||
+      seconds > 7200
     ) {
       throw validationError(
         'Field "durationSeconds" harus antara 60 (1 menit) sampai 7200 (120 menit)',
       );
     }
-    durationSeconds = body.durationSeconds;
+    return seconds;
+  };
+
+  let durationSeconds: number = 900;
+  if (body?.durationSeconds !== undefined && body?.durationSeconds !== null) {
+    durationSeconds = assertDuration(body.durationSeconds);
   }
 
   let endedAtUtc: Date | null = null;
   if (body?.endedAtUtc !== undefined && body?.endedAtUtc !== null) {
     endedAtUtc = parseIsoDate(body.endedAtUtc as string, "endedAtUtc", true)!;
     if (endedAtUtc.getTime() <= startedAtUtc.getTime()) {
-      throw validationError("Waktu selesai harus setelah waktu mulai sesi");
+      throw validationError("Waktu selesai harus setelah waktu mulai tahap");
     }
-    durationSeconds = Math.round(
-      (endedAtUtc.getTime() - startedAtUtc.getTime()) / 1000,
+    // Durasi hasil hitungan tunduk pada batas yang sama dengan isian langsung.
+    durationSeconds = assertDuration(
+      Math.round((endedAtUtc.getTime() - startedAtUtc.getTime()) / 1000),
     );
   }
 
@@ -104,14 +104,7 @@ export async function createGroupSession(
   if (autoBackfill && !endedAtUtc) {
     endedAtUtc = new Date(startedAtUtc.getTime() + durationSeconds * 1000);
   }
-
-  // Gerbang kalibrasi dua tahap: server yang memutuskan, bukan lagi klaim
-  // `warmupDone: true` dari klien (dulu nilainya di-hardcode UI). Sesi rentang
-  // waktu bersifat retrospektif — chamber sudah dipakai pada jam itu — jadi
-  // tidak menuntut kalibrasi baru.
-  const calibration = autoBackfill
-    ? null
-    : await requireCompletedCalibration(groupId);
+  if (autoBackfill) assertEndNotInFuture(endedAtUtc!);
 
   let chamberId: string | null = null;
   if (body?.chamberId !== undefined && body?.chamberId !== null) {
@@ -136,7 +129,7 @@ export async function createGroupSession(
   // wajib menunjuk chamber sebelum sesi berjalan karena chamber menentukan
   // sumber data sensor. Grup plain_fridge dan grup ruang tidak kena aturan.
   if (!chamberId) {
-    throw validationError("Pilih chamber sebelum sesi dimulai");
+    throw validationError("Pilih ruang deteksi sebelum mengambil data");
   }
   if (
     body?.autoBackfill &&
@@ -144,7 +137,7 @@ export async function createGroupSession(
     !chamberId
   ) {
     throw validationError(
-      "Sesi dengan pengambilan rentang waktu membutuhkan pemilihan chamber",
+      "Pengambilan rentang waktu membutuhkan pemilihan ruang deteksi",
     );
   }
 
@@ -200,16 +193,27 @@ export async function createGroupSession(
 
   if (!deviceId)
     throw validationError(
-      "Chamber harus memiliki alat yang ditugaskan untuk rentang sesi",
+      "Ruang deteksi belum memiliki alat pada rentang waktu itu",
     );
 
   const suffix = group.storageCondition === "COLD" ? "SD" : "SR";
   const session = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, group.batchId);
+    await lockBatchRow(tx, group.batchId);
     // Dicek ulang di bawah kunci baris: "Akhiri pengujian" bisa datang bersamaan.
-    assertTestingOpen(
-      await tx.sampleGroup.findUniqueOrThrow({ where: { groupId: group.groupId } }),
-    );
+    const current = await tx.sampleGroup.findUniqueOrThrow({ where: { groupId: group.groupId } });
+    assertTestingOpen(current);
+    // Jumlah udang per sesi juga bisa diturunkan bersamaan.
+    if (shrimpTemps) parseShrimpTemps(shrimpTemps, current.sampleShrimpCount);
+    // Gerbang kalibrasi dua tahap: server yang memutuskan, bukan klaim
+    // `warmupDone` dari klien. Satu kalibrasi hanya untuk satu sesi live, jadi
+    // barisnya dibaca dan dihapus di bawah kunci batch yang sama; bila sesi
+    // gagal dibuat, penghapusan ikut dibatalkan. Sesi rentang waktu bersifat
+    // retrospektif dan tidak memakai kalibrasi.
+    let calibration = null;
+    if (!autoBackfill) {
+      calibration = await requireCompletedCalibration(groupId, tx);
+      await tx.groupCalibration.delete({ where: { groupId } });
+    }
     await assertSessionWindow(tx, {
       chamberId: chamberId!,
       startedAtUtc,
@@ -235,7 +239,7 @@ export async function createGroupSession(
     });
     if (!assignment)
       throw validationError(
-        "Alat tidak ditugaskan ke chamber selama rentang sesi",
+        "Alat tidak terpasang di ruang deteksi selama rentang waktu itu",
       );
     const previous = await tx.measurementSession.findMany({
       where: { groupId },
@@ -243,6 +247,7 @@ export async function createGroupSession(
     });
     if (previous.some((s) => !isNextTimepoint(s.timepointCode, timepointCode)))
       throw conflict("Timepoint harus setelah tahap terakhir grup");
+    await assertStageStart(tx, { groupId, timepointCode, startedAtUtc });
     const created = await tx.measurementSession.create({
       data: {
         sessionId: buildSessionId(group.batchId, timepointCode, suffix),

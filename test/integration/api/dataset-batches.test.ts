@@ -1,10 +1,10 @@
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { POST as createGroups } from "../../../src/app/api/v1/batches/[batchId]/groups/route.ts";
-import { POST as lockBatch } from "../../../src/app/api/v1/batches/[batchId]/lock/route.ts";
 import { GET as getBatchDetail } from "../../../src/app/api/v1/batches/[batchId]/route.ts";
 import {
   POST as createBatch,
@@ -13,14 +13,12 @@ import {
 import { PATCH as patchGroup } from "../../../src/app/api/v1/groups/[groupId]/route.ts";
 import { POST as createSession } from "../../../src/app/api/v1/groups/[groupId]/sessions/route.ts";
 import { POST as completeSession } from "../../../src/app/api/v1/sessions/[sessionId]/complete/route.ts";
-import { backfillSessionReadings } from "../../../src/features/batches/server/backfill.ts";
 import { hashPassword } from "../../../src/server/auth/password.ts";
 import {
   buildSessionCookie,
   createSession as createAuthSession,
 } from "../../../src/server/auth/session.ts";
 import {
-  allocateHistorySequence,
   closeDb,
   prisma,
 } from "../../../src/server/db/client.ts";
@@ -92,10 +90,8 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   let batchId = "";
   let groupSr = "";
   let sessionH0 = "";
-  let sessionH6 = "";
   let chamberId = "";
   let deviceId = "";
-  let assignmentId = "";
 
   before(async () => {
     chamberId = (
@@ -108,15 +104,13 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
         data: { mqttDeviceId: `batch-${tag}`, name: "Batch test" },
       })
     ).id;
-    assignmentId = (
-      await prisma.deviceAssignment.create({
-        data: {
-          chamberId,
-          deviceId,
-          activeFrom: new Date("2000-01-01T00:00:00Z"),
-        },
-      })
-    ).id;
+    await prisma.deviceAssignment.create({
+      data: {
+        chamberId,
+        deviceId,
+        activeFrom: new Date("2000-01-01T00:00:00Z"),
+      },
+    });
     const passwordHash = await hashPassword("AdminPass123!");
     const admin = await prisma.user.create({
       data: {
@@ -589,7 +583,7 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
     assert.strictEqual(viewer.status, 403);
   });
 
-  it("7. GET /batches VIEWER → 200 dan filter locked", async () => {
+  it("7. GET /batches VIEWER → 200", async () => {
     const res = await listBatches(
       new Request("http://localhost:3000/api/v1/batches?limit=100", {
         headers: { Cookie: viewerCookie },
@@ -601,26 +595,6 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
       body.data.some((b: { batchId: string }) => b.batchId === batchId),
     );
 
-    const locked = await listBatches(
-      new Request("http://localhost:3000/api/v1/batches?locked=true", {
-        headers: { Cookie: viewerCookie },
-      }),
-    );
-    assert.strictEqual((await locked.json()).data.length, 0);
-
-    const unlocked = await listBatches(
-      new Request(
-        "http://localhost:3000/api/v1/batches?locked=false&limit=100",
-        {
-          headers: { Cookie: viewerCookie },
-        },
-      ),
-    );
-    assert.ok(
-      (await unlocked.json()).data.some(
-        (b: { batchId: string }) => b.batchId === batchId,
-      ),
-    );
   });
 
   it("8. POST /batches/:id/groups membuat 2 grup otomatis (201), duplikat 409", async () => {
@@ -765,9 +739,11 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
   });
   it("11. timepoints must advance and UUIDs must reference a real chamber", async () => {
     assert.strictEqual((await sessionRequest("H0")).status, 409);
+    // Kalibrasi H0 sudah terpakai: tahap berikutnya butuh kalibrasi baru.
+    await seedCalibration(batchId, groupSr);
     const next = await sessionRequest("H6");
     assert.strictEqual(next.status, 201);
-    sessionH6 = (await next.json()).data.sessionId;
+    await next.json();
     assert.strictEqual((await sessionRequest("H0")).status, 409);
     assert.strictEqual((await sessionRequest("KEMARIN")).status, 422);
     assert.strictEqual(
@@ -894,78 +870,15 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
       await prisma.chamber.delete({ where: { id: alternative.id } });
     }
   });
-  it("13. locking rejects unfinished sessions and freezes batch, groups, and session changes", async () => {
-    const lock = () =>
-      lockBatch(
-        new Request(`http://localhost:3000/api/v1/batches/${batchId}/lock`, {
-          method: "POST",
-          headers: postHeaders(adminCookie),
-        }),
-        { params: Promise.resolve({ batchId }) },
-      );
-    assert.strictEqual((await lock()).status, 422);
-    for (const [sessionId, hour] of [
-      [sessionH0, "06"],
-      [sessionH6, "12"],
-    ]) {
-      await prisma.sensorReading.create({
-        data: {
-          deviceId,
-          chamberId,
-          assignmentId,
-          historySequence: await allocateHistorySequence(),
-          messageId: randomUUID(),
-          payloadSha256: "a".repeat(64),
-          bootId: randomUUID(),
-          sequence: 1n,
-          measuredAt: new Date(`${DAY}T${hour}:03:00.000Z`),
-          measurementTimeQuality: "SYNCED",
-          temperatureC: 25,
-          temperatureQuality: "OK",
-          humidityPercent: 60,
-          humidityQuality: "OK",
-          mq137Raw: 10,
-          mq137Quality: "OK",
-          mq136Raw: 20,
-          mq136Quality: "OK",
-          mq4Raw: 30,
-          mq4Quality: "OK",
-          rawPayload: {},
-        },
-      });
-      if (sessionId === sessionH0)
-        await backfillSessionReadings(
-          (
-            await prisma.measurementSession.findUniqueOrThrow({
-              where: { sessionId },
-            })
-          ).id,
-        );
-      else
-        assert.strictEqual(
-          (
-            await completeRequest(sessionId, {
-              cleaningDone: true,
-              endedAtUtc: `${DAY}T12:15:00.000Z`,
-            })
-          ).status,
-          200,
-        );
-    }
-    await prisma.batchPhoto.create({
-      data: {
-        batchId,
-        url: `uploads/${batchId}/lock.jpg`,
-        caption: "Lock fixture",
-        sortOrder: 0,
-      },
-    });
-    const result = await lock();
-    assert.strictEqual(result.status, 200);
-    assert.ok((await result.json()).data.lockedAt);
-    assert.strictEqual((await lock()).status, 409);
-    assert.strictEqual((await sessionRequest("H12")).status, 409);
-    assert.strictEqual((await patch({ labTempC: 7 })).status, 409);
+  it("13. tidak ada route kunci; locked_at lama tidak menahan perubahan", async () => {
+    assert.ok(
+      !existsSync(new URL("../../../src/app/api/v1/batches/[batchId]/lock/route.ts", import.meta.url)),
+    );
+    await prisma.collectionBatch.update({ where: { batchId }, data: { lockedAt: new Date() } });
+    assert.strictEqual((await patch({ labTempC: 7 })).status, 200);
+    await seedCalibration(batchId, groupSr);
+    const created = await sessionRequest("H12", groupSr, { startedAtUtc: `${DAY}T18:00:00.000Z` });
+    assert.strictEqual(created.status, 201);
   });
 
   it("14. VIEWER ditolak untuk semua mutasi dataset (403)", async () => {
@@ -997,13 +910,6 @@ describe("HTTP API v1: Dataset Batches, Groups, Sessions & Lock (Fase 3)", () =>
         `http://localhost:3000/api/v1/sessions/${sessionH0}/complete`,
         { sessionId: sessionH0 },
         { cleaningDone: true },
-      ],
-      [
-        "POST",
-        lockBatch,
-        `http://localhost:3000/api/v1/batches/${batchId}/lock`,
-        { batchId },
-        {},
       ],
     ] as const) {
       const res = await (

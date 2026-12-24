@@ -4,7 +4,6 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { POST as createGroups } from "../../../src/app/api/v1/batches/[batchId]/groups/route.ts";
-import { POST as lockBatch } from "../../../src/app/api/v1/batches/[batchId]/lock/route.ts";
 import { POST as uploadPhotos } from "../../../src/app/api/v1/batches/[batchId]/photos/route.ts";
 import {
   GET as getBatchDetail,
@@ -256,6 +255,11 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
   });
 
   it("1b. POST sesi dengan rentang waktu masa lalu (autoBackfill) otomatis selesai dan mengembalikan data", async () => {
+    // H0 dibuat "sekarang"; H6 di bawah lampau, jadi H0 digeser ke sebelumnya.
+    await prisma.measurementSession.update({
+      where: { sessionId: sessionH0 },
+      data: { startedAtUtc: new Date("2026-10-24T07:00:00.000Z") },
+    });
     const reading = await prisma.sensorReading.create({
       data: {
         chamberId,
@@ -422,6 +426,29 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
     });
     assert.ok(link);
     assert.strictEqual(link.caption, "Kondisi H0");
+    // Hanya sessionId yang dikirim: grup diisi dari sesinya.
+    const session = await prisma.measurementSession.findUniqueOrThrow({ where: { sessionId: sessionH0 } });
+    assert.strictEqual(link.groupId, session.groupId);
+
+    // groupId yang bukan grup sesi itu ditolak.
+    const other = await prisma.sampleGroup.findFirst({
+      where: { batchId, groupId: { not: session.groupId } },
+    });
+    assert.ok(other, "butuh grup kedua di batch ini");
+    const clash = new FormData();
+    clash.append("photos", new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], "tahap.jpg"));
+    clash.append("captions", JSON.stringify(["Grup salah"]));
+    clash.append("sessionId", sessionH0);
+    clash.append("groupId", other.groupId);
+    const mismatch = await uploadPhotos(
+      new Request(`http://localhost:3000/api/v1/batches/${batchId}/photos`, {
+        method: "POST",
+        headers: { Cookie: adminCookie, Origin: "http://localhost:3000", Host: "localhost:3000" },
+        body: clash,
+      }),
+      { params: Promise.resolve({ batchId }) },
+    );
+    assert.strictEqual(mismatch.status, 422);
 
     const wrongForm = new FormData();
     wrongForm.append(
@@ -525,7 +552,7 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
     assert.strictEqual(res.status, 403);
   });
 
-  it("10. Batch terkunci: PATCH batch dan PATCH sesi ditolak 409", async () => {
+  it("10. locked_at lama diabaikan: PATCH batch dan PATCH sesi diterima", async () => {
     await prisma.sensorReading.create({
       data: {
         chamberId,
@@ -551,7 +578,6 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
         rawPayload: {},
       },
     });
-    // Lock butuh semua sesi selesai: complete H0 dengan cleaning dulu.
     const complete = await completeSession(
       new Request(
         `http://localhost:3000/api/v1/sessions/${sessionH0}/complete`,
@@ -565,14 +591,7 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
     );
     assert.strictEqual(complete.status, 200);
 
-    const lock = await lockBatch(
-      new Request(`http://localhost:3000/api/v1/batches/${batchId}/lock`, {
-        method: "POST",
-        headers: jsonHeaders(adminCookie),
-      }),
-      { params: Promise.resolve({ batchId }) },
-    );
-    assert.strictEqual(lock.status, 200);
+    await prisma.collectionBatch.update({ where: { batchId }, data: { lockedAt: new Date() } });
 
     const patchBatchLocked = await patchBatch(
       new Request(`http://localhost:3000/api/v1/batches/${batchId}`, {
@@ -582,7 +601,7 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
       }),
       { params: Promise.resolve({ batchId }) },
     );
-    assert.strictEqual(patchBatchLocked.status, 409);
+    assert.strictEqual(patchBatchLocked.status, 200);
 
     const patchSessionLocked = await patchSession(
       new Request(`http://localhost:3000/api/v1/sessions/${sessionH0}`, {
@@ -592,6 +611,6 @@ describe("HTTP API v1: PATCH batch + PATCH sesi + foto per sesi (revisi tabel ri
       }),
       { params: Promise.resolve({ sessionId: sessionH0 }) },
     );
-    assert.strictEqual(patchSessionLocked.status, 409);
+    assert.strictEqual(patchSessionLocked.status, 200);
   });
 });

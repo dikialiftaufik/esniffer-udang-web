@@ -105,6 +105,6 @@ export async function assertSampleCountCoversSessions(
   });
   if (beyond)
     throw validationError(
-      `Jumlah udang per sesi tidak boleh kurang dari ${beyond.shrimpNo}: sesi sudah menyimpan suhu sebanyak itu`,
+      `Jumlah udang per tahap tidak boleh kurang dari ${beyond.shrimpNo}: ada tahap yang sudah menyimpan suhu sebanyak itu`,
     );
 }

@@ -42,10 +42,11 @@ export default function PurchaseStage({ values, errors, change, setCount, setRow
           value={values.shrimpCount}
           error={errors.shrimpCount}
           onChange={setCount}
+          example="10"
           label={t("wizard.field.shrimpCount")}
           warning={shrimpCountWarning(values.shrimpCount) ? t("wizard.warn.count") : null}
         />
-        <WizardField {...field("totalWeightG")} type="number" label={t("wizard.field.totalWeight")} />
+        <WizardField {...field("totalWeightG")} type="number" example="478.5" label={t("wizard.field.totalWeight")} />
         <fieldset id="initialCondition" tabIndex={-1} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
           <legend className={`${LABEL} mb-2 p-0`}>{t("wizard.field.condition")}</legend>
           <div className="flex flex-wrap gap-2">
@@ -70,6 +71,7 @@ export default function PurchaseStage({ values, errors, change, setCount, setRow
         <WizardField
           {...field("coolerMarket")}
           type="number"
+          example="3.5"
           label={t("wizard.field.coolerMarket")}
           warning={coolerTempWarning(values.coolerMarket) ? t("wizard.warn.cooler") : null}
         />

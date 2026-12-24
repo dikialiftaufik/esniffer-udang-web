@@ -150,14 +150,14 @@ describe("HTTP API v1: akhiri pengujian", () => {
     assert.deepStrictEqual(await endedOf(batchId), { SR: false, SD: false });
   });
 
-  it("menolak batch terkunci, tidak ada, scope asing, dan viewer", async () => {
+  it("menolak batch tidak ada, scope asing, dan viewer; locked_at lama diabaikan", async () => {
     const batchId = await makeBatch();
     assert.strictEqual((await end(batchId, "x")).status, 422);
     assert.strictEqual((await end(batchId, "room", viewer)).status, 403);
     assert.strictEqual((await end(`${PREFIX}-99`, "room")).status, 404);
     await prisma.collectionBatch.update({ where: { batchId }, data: { lockedAt: new Date() } });
-    assert.strictEqual((await end(batchId, "room")).status, 409);
-    assert.deepStrictEqual(await endedOf(batchId), { SR: false, SD: false });
+    assert.strictEqual((await end(batchId, "room")).status, 200);
+    assert.deepStrictEqual(await endedOf(batchId), { SR: true, SD: false });
   });
 
   it("sesudah diakhiri, sesi baru dan buka ulang ditolak", async () => {

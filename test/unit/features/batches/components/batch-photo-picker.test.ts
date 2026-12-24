@@ -73,7 +73,7 @@ function setup(initialCaptions?: string[], initialFiles?: File[]) {
 test("caption draf yang dipulihkan tampil sebelum foto dipilih ulang", () => {
   const h = setup(["Tampak atas", "Tampak samping"]);
   const shown = textOf(h.ui.current);
-  assert.match(shown, /Caption tersimpan/);
+  assert.match(shown, /Keterangan foto tersimpan/);
   assert.match(shown, /Tampak atas/);
   assert.match(shown, /Tampak samping/);
 });
@@ -90,7 +90,7 @@ test("memilih foto mengisi caption tersimpan sesuai urutan, bukan menimpanya", (
 
   h.choose("b.jpg", "c.jpg");
   assert.deepEqual(h.captionInputs(), ["Tampak atas", "Tampak samping", ""]);
-  assert.doesNotMatch(textOf(h.ui.current), /Caption tersimpan/);
+  assert.doesNotMatch(textOf(h.ui.current), /Keterangan foto tersimpan/);
 });
 
 test("menghapus foto membuang caption foto itu, caption yang menunggu tetap ada", () => {
@@ -107,7 +107,7 @@ test("menghapus foto membuang caption foto itu, caption yang menunggu tetap ada"
 
 test("tanpa draf, foto baru mulai dengan caption kosong", () => {
   const h = setup();
-  assert.doesNotMatch(textOf(h.ui.current), /Caption tersimpan/);
+  assert.doesNotMatch(textOf(h.ui.current), /Keterangan foto tersimpan/);
   h.choose("a.jpg");
   assert.deepEqual(h.captionInputs(), [""]);
   assert.deepEqual(h.reports.at(-1)!.captions, [""]);
@@ -124,7 +124,7 @@ test("foto yang dipulihkan dari draf tampil bersama captionnya", () => {
   const h = setup(["Tampak atas"], [new File(["x"], "a.jpg", { type: "image/jpeg" })]);
   h.ui.render();
   assert.deepEqual(h.captionInputs(), ["Tampak atas"]);
-  assert.doesNotMatch(textOf(h.ui.current), /Caption tersimpan/);
+  assert.doesNotMatch(textOf(h.ui.current), /Keterangan foto tersimpan/);
 });
 
 test("foto bisa diseret ke pemilih; berkas bukan gambar ditolak dengan pesan", () => {

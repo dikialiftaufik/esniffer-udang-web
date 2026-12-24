@@ -322,20 +322,12 @@ test("half-open linking and baseline aggregates exclude invalid values and reset
   assert.equal((await backfillSessionReadings(sessionId)).linked, 0);
 });
 test("strict quality report and CSV agree, retain valid zero, and report multiple reasons once per row", async () => {
-  let response = await exportBatch(
-    request(`batches/${batchId}/export?format=quality`, undefined, "GET"),
-    ctx(),
-  );
-  assert.equal((await response.json()).data.included, 0);
-  await prisma.collectionBatch.update({
-    where: { batchId },
-    data: { lockedAt: new Date() },
-  });
-  response = await exportBatch(
+  const response = await exportBatch(
     request(`batches/${batchId}/export?format=quality`, undefined, "GET"),
     ctx(),
   );
   const report = (await response.json()).data;
+  assert.ok(!report.batchIssues.includes("BATCH_UNLOCKED"));
   assert.equal(report.checked, 5);
   assert.equal(report.included, 1);
   assert.equal(report.excluded, 4);
@@ -373,7 +365,11 @@ test("strict quality report and CSV agree, retain valid zero, and report multipl
     422,
   );
 });
-test("locked batches prevent edits and relinking, while historical type remains nullable", async () => {
+test("locked_at is ignored by edits and relinking, while historical type remains nullable", async () => {
+  await prisma.collectionBatch.update({
+    where: { batchId },
+    data: { lockedAt: new Date() },
+  });
   assert.equal(
     (
       await patchBatch(
@@ -381,9 +377,9 @@ test("locked batches prevent edits and relinking, while historical type remains 
         ctx(),
       )
     ).status,
-    409,
+    200,
   );
-  await assert.rejects(() => backfillSessionReadings(sessionId), /terkunci/);
+  assert.equal((await backfillSessionReadings(sessionId)).linked, 0);
   const original = await prisma.collectionBatch.findUniqueOrThrow({
     where: { batchId },
   });

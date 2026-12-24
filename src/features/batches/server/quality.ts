@@ -152,7 +152,6 @@ export async function loadQualityDataset(
     batchId,
     filters: { sessionId, timepointCode, isBaseline: false },
     batchIssues: [
-      ...(!batch.lockedAt ? ["BATCH_UNLOCKED"] : []),
       ...(!batch.shrimpType ? ["SHRIMP_TYPE_MISSING"] : []),
     ],
     sessions: [...sessions.values()]

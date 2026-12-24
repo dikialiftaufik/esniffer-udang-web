@@ -35,7 +35,7 @@ export function SuccessBody({
     <>
       <SuccessCheck />
       <div role="status" className="flex flex-col gap-2">
-        <h2 id={titleId} className="m-0 text-lg font-bold leading-7">{t("success.title")}</h2>
+        <h2 id={titleId} className="m-0 text-base font-bold leading-6 md:text-lg md:leading-7">{t("success.title")}</h2>
         <p id={messageId} className="m-0 break-words text-sm leading-5 text-[var(--mu)]">{message}</p>
       </div>
       <button type="button" autoFocus className={`${BUTTON} w-full`} onClick={onClose}>

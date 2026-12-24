@@ -4,7 +4,7 @@ import { conflict, notFound, validationError } from "../../../../server/http/err
 import type { ServiceEnv } from "../../../../server/http/handler.ts";
 import { jsonResponse } from "../../../../server/http/response.ts";
 import { serializeGroup } from "../../server/dataset.ts";
-import { lockEditableBatch } from "../../server/groups.ts";
+import { lockBatchRow } from "../../server/groups.ts";
 
 const SCOPES = {
   room: ["ROOM_TEMP"],
@@ -27,7 +27,7 @@ export async function endTesting({ request, context }: ServiceEnv<{ batchId: str
   }
 
   const groups = await prisma.$transaction(async (tx) => {
-    await lockEditableBatch(tx, batchId);
+    await lockBatchRow(tx, batchId);
     const wanted = await tx.sampleGroup.findMany({
       where: { batchId, storageCondition: { in: [...SCOPES[scope]] } },
       include: { sessions: { where: { status: "OPEN" }, select: { id: true } } },

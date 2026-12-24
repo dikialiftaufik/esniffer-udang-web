@@ -10,7 +10,6 @@ import {
 const batch = {
   batchId: "BT-20261105-01",
   shrimpType: "VANAME",
-  lockedAt: new Date(),
 };
 const session: QualitySession = {
   id: "session-uuid",
@@ -90,15 +89,14 @@ test("reconstructed time and the exclusive session endpoint are excluded", () =>
     ).includes("OUTSIDE_SESSION_WINDOW"),
   );
 });
-test("complete sessions still require observations, a baseline, and a locked typed batch", () => {
+test("complete sessions still require observations, a baseline, and a typed batch", () => {
   const reasons = readingReasons(
-    { ...batch, lockedAt: null, shrimpType: null },
+    { ...batch, shrimpType: null },
     { ...session, shrimpWeightG: null },
     reading,
     false,
   );
   for (const reason of [
-    "BATCH_UNLOCKED",
     "SHRIMP_TYPE_MISSING",
     "OBSERVATION_INVALID",
     "BASELINE_MISSING",

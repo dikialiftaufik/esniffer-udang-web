@@ -6,6 +6,7 @@ import * as wizard from "../../../../../src/features/batches/model/batch-wizard.
 import * as view from "../../../../../src/features/batches/model/wizard-view.ts";
 import * as wizardState from "../../../../../src/features/batches/model/wizard-state.ts";
 import * as dataset from "../../../../../src/shared/dataset/dataset.ts";
+import * as photoQueue from "../../../../../src/features/batches/client/photo-queue.ts";
 import { i18nStub } from "../../../../helpers/i18n.ts";
 import {
   createReactHarness,
@@ -36,6 +37,7 @@ function setup(options: { failUploads?: number; query?: string } = {}) {
   const hook = harness.load("src/features/batches/hooks/useBatchWizard.ts", {
     "../../../shared/dataset/dataset.ts": dataset,
     "../client/batch-draft.ts": { consumeDraft: async () => {} },
+    "../client/photo-queue.ts": photoQueue,
     "../model/batch-payload.ts": payload,
     "../model/batch-wizard.ts": wizard,
     "../model/wizard-state.ts": wizardState,
