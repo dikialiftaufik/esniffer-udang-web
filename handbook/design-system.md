@@ -191,7 +191,7 @@ Nama seperti _surface utama_, _teks sekunder_, dan _aksi pencatatan_ di bagian b
 
 ### 4.3 Token dashboard v2
 
-Dashboard chamber (`/chamber/[chamberId]`), daftar Kelompok (`/batches`), Kelompok baru (`/batches/new`), dan Edit kelompok (`/batches/[batchId]/edit`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/`, `/batches/[batchId]`, dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
+Dashboard chamber (`/chamber/[chamberId]`), daftar Kelompok (`/batches`), Kelompok baru (`/batches/new`), Detail kelompok (`/batches/[batchId]`, isi tab masih komponen lama di atas latar gelap sementara), dan Edit kelompok (`/batches/[batchId]/edit`) memakai route group `src/app/(dashboard)/` dengan navbar, font (IBM Plex Sans, JetBrains Mono untuk jam/angka), dan token warna sendiri di `src/app/(dashboard)/theme.css`. Token hanya berlaku di dalam `.v2`, jadi `/` dan `/login` tidak berubah. Komponen dashboard memakai token lewat `var(--…)`; tidak ada HEX di komponen.
 
 | Kelompok | Token | Pemakaian |
 | --- | --- | --- |
@@ -474,8 +474,7 @@ Dashboard memiliki `min-h-[550px]`. Area grafik memiliki `min-h-[320px]`, beruba
 - Navigasi chamber memakai `overflow-x-auto` dan label `whitespace-nowrap`.
 - Email akun menggunakan `truncate` dan batas lebar 140/180px.
 - Tabel telemetri memiliki minimum lebar 760px dan scroll di container modal.
-- Tabel sesi detail batch memiliki minimum lebar 620px dan scroll horizontal lokal.
-- Kontainer halaman detail batch wajib memakai `w-full` bersama `max-w-4xl mx-auto`. Margin otomatis mematikan stretch flex, sehingga tanpa lebar pasti kontainer mengikuti konten terlebarnya (tabel 620px) dan seluruh halaman melebar melewati viewport ponsel; akibatnya tombol aksi di kartu foto ikut terpotong.
+- Tabel tahap detail kelompok memiliki lebar minimum 960px dan bergulir di region-nya sendiri (§11.5.2).
 - Modal besar menggunakan batas tinggi viewport dan scroll internal.
 
 Pemeriksaan mobile 390px hanya menjadi sampel. Keberadaan `overflow-hidden` pada shell tidak boleh dianggap bukti bahwa semua konten sudah bebas terpotong; uji isi panjang, banyak chamber, modal, dan zoom secara terpisah.
@@ -590,7 +589,7 @@ Belum ada pedoman resmi clear space, ukuran minimum logo lintas media, atau vari
 
 Ikon UI menggunakan SVG inline dengan pola `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, stroke umumnya 2, serta ujung/sambungan membulat. Sebagian ikon menggunakan stroke 2.5.
 
-`src/components/ui/icons.tsx` menyediakan `PencilIcon`, `RepeatIcon`, `GalleryIcon`, `CameraIcon`, `EyeIcon`, dan `EyeOffIcon`. Ikon lain seperti lonceng, unduh, tutup, tambah, dan spinner masih didefinisikan pada komponen pemakainya.
+`src/components/ui/icons.tsx` menyediakan `EyeIcon` dan `EyeOffIcon` untuk login. Ikon lain seperti lonceng, unduh, tutup, tambah, dan spinner masih didefinisikan pada komponen pemakainya.
 
 Aturan penggunaan yang mengikuti implementasi: ikon mengikuti warna teks konteks; ikon dekoratif diberi `aria-hidden`; tombol ikon memiliki nama aksi melalui teks atau `aria-label`.
 
@@ -728,6 +727,7 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 - Judul `text-2xl` tepat di bawah logo; subjudul selalu di **baris bawahnya** (`gap-1`), tidak sebaris dengan judul.
 - Satu aksi di kanan, sejajar tengah dengan blok judul; di layar sempit turun ke baris berikutnya dan tidak dilebarkan penuh.
 - Halaman v2 baru memakai `PageHeader`, tidak menulis kepala sendiri.
+- Chip status di samping judul diberikan lewat prop `badge` (dipakai detail kelompok dan Hasil pengujian).
 - Tautan kembali diberikan lewat prop `back` (kelas `LINK_BACK`, ikon `arrowLeft`) dan tampil di atas judul, bukan sebagai tombol di slot aksi. Tombol hapus memakai `BUTTON_DANGER` dengan ikon `trash`.
 
 **Sumber dashboard:** `DashboardHead.tsx`, `BatchContextStrip.tsx`, model `client/batch-context.ts`, nama tampil `src/client/i18n/chamber-name.ts`.
@@ -735,6 +735,7 @@ Variasi per tempat ditambahkan di belakang konstanta (`${BUTTON} w-full sm:w-aut
 - Kepala: "Dashboard" + subjudul `{Ruang Deteksi N}. Pilih kartu sensor …` + tombol "Semua ruang deteksi". Tombol hapus chamber tidak ada di dashboard.
 - Nama chamber dari database (`Chamber 1`) ditampilkan lewat `chamberDisplayName()`: "Ruang Deteksi 1" (id) / "Chamber 1" (en). Istilah: *chamber* (en) = *ruang deteksi* (id).
 - Strip hanya menampilkan data nyata: tanpa batch **atau** tanpa sesi berjalan → "Tidak ada pengujian yang sedang berjalan di ruang deteksi ini." (riwayat: "… pada waktu ini."). Bila ada: Batch (tautan), Lokasi (`—` bila kosong), lalu kotak SR (suhu ruang) dan SD (suhu dingin) dengan Tahap + timepoint; grup yang sedang diukur diberi pil "Sedang diuji". Tidak ada data contoh/dummy.
+- Waktu konteks strip (`contextAtMs`): selalu sekarang, kecuali mode Riwayat. Jendela Terkini yang berhenti di data terakhir (alat terputus) tidak memundurkan strip, supaya sesi yang sudah selesai tidak tampil sebagai pengujian aktif.
 
 ### 11.4.6 Teks sensor
 
@@ -746,7 +747,7 @@ Pengganti kontrol bawaan browser. Semuanya di `src/components/ui/`.
 
 - Kolom tanggal+jam memakai `components/ui/DateTimePicker.tsx` (bukan `datetime-local`): kalender `calendarMonth.tsx` yang sama dengan pemilih rentang, jam dan menit sebagai kolom gulir (`TimeColumns`, bukan dropdown) di samping kalender mulai `md`, nilai `YYYY-MM-DDTHH:mm` WIB, hari sesudah hari ini tidak bisa dipilih; di ponsel tampil sebagai lembar bawah.
 - Pilihan tunggal di form wizard memakai `components/ui/SelectField.tsx` (bukan `<select>` bawaan): daftar `role="listbox"` berposisi `fixed` agar tidak terpotong tabel, pilihan aktif bertanda centang.
-- Pratinjau foto wizard: miniatur 80/96 px yang membuka `PhotoViewer` (zoom 100–400%, geser saat diperbesar), tombol perbesar dan `trash` netral di baris label. Menghapus foto dan draf selalu lewat `ConfirmModal` (`components/ui/ConfirmModal.tsx`), dialog konfirmasi bersama untuk aksi merusak (§11.6): ikon `alert` dalam lingkaran bahaya, judul "Apakah Anda yakin?", pesan akibat, tombol `BUTTON_DANGER` berikon (bawaan `trash`) di atas tombol Batal.
+- Pratinjau foto wizard: miniatur 80/96 px yang membuka `PhotoViewer` (zoom 100–400%, geser saat diperbesar), tombol perbesar dan `trash` netral di baris label. Menghapus foto dan draf selalu lewat `ConfirmModal` (`components/ui/ConfirmModal.tsx`), dialog konfirmasi bersama untuk aksi merusak (§11.6): ikon `alert` dalam lingkaran bahaya, judul "Apakah Anda yakin?", pesan akibat, tombol `BUTTON_DANGER` berikon (bawaan `trash`) sebaris dengan tombol Batal (§11.6).
 - Kalender ada di `calendarMonth.tsx` (bersama lembar bawah ponsel: latar, judul, saklar Tanggal/Jam); kolom jam dan menit di `TimeColumns.tsx`.
 
 **Checkbox dan radio.** Radio memakai `ui-radio`: ukuran dan cincin fokus sama, bulat, titik `--navontx` saat dipilih. Checkbox selalu `<input type="checkbox" className="ui-checkbox">` (`src/app/globals.css`): 20 px, radius 4 px (pengecualian dari radius 8/12/16 agar tidak menyerupai radio), terisi `--navontx` dengan centang saat dipilih, cincin fokus 2 px. Elemennya tetap input asli; jangan membuat tiruan dari `div`.
@@ -761,7 +762,8 @@ Pengganti kontrol bawaan browser. Semuanya di `src/components/ui/`.
 
 ### 11.5 Pasangan data detail batch
 
-- `DataPair` di halaman detail menggunakan elemen `dt`/`dd`: label 11px putih 55%, nilai 14px semibold putih, nilai kosong putih 30%.
+- Pasangan label–nilai di halaman detail memakai `dt`/`dd` dengan `HINT` dan `LABEL` (`components/wizard/styles.ts`); nilai kosong `—`.
+- Susunan halaman detail, tab, dan sub-halamannya: §11.5.2.
 
 ### 11.5.1 Daftar Kelompok (tabel v2)
 
@@ -771,19 +773,59 @@ Pengganti kontrol bawaan browser. Semuanya di `src/components/ui/`.
 - Urutan halaman: judul + "Kelompok baru" (`BUTTON_ACTION`, ADMIN) → tab Semua/Aktif/Selesai dengan jumlah (`aria-pressed`) → pencarian nama lokasi (jeda 300 ms), filter tanggal pembelian (`DateRangePicker` `dateOnly`), baris per halaman (10/25/50) → tabel → `TablePager`.
 - Kolom: No., Nama lokasi, Tanggal pembelian, Pengujian suhu ruang, Pengujian suhu dingin, Status, Aksi. ID batch tidak ditampilkan. Nama lokasi = jenis sumber + lokasi pembelian ("Pasar Ciroyom"; `placeKey`), tanpa awalan ganda bila lokasi sudah menyebutnya; pencarian dan urutan memakai teks yang sama. Semua kolom data dapat diurutkan (`aria-sort`); tanpa pilihan, aktif dulu lalu tanggal terbaru.
 - Progress: bar + persen. Target 9 tahap (suhu ruang) dan 7 tahap (suhu dingin); tahap tambahan memperbesar pembagi. Keterangan di bawah bar: "Tahap N berjalan" hanya saat ada sesi OPEN, selain itu "x dari y tahap", "Belum dimulai", atau "Tidak diuji" (tanpa bar).
-- Selesai = kedua pengujian 100% atau diakhiri lewat "Akhiri pengujian" di detail (atau batch terkunci). Kunci batch bukan syarat.
-- Aksi: "Lanjutkan" (`BUTTON_PRIMARY`, ADMIN + aktif), selain itu "Lihat" (`BUTTON`); keduanya ke halaman detail lama.
+- Selesai = kedua pengujian 100% atau diakhiri lewat "Akhiri pengujian" di detail.
+- Aksi: "Lanjutkan" (`BUTTON_PRIMARY`, ADMIN + aktif), selain itu "Lihat" (`BUTTON`); keduanya ke halaman detail kelompok (§11.5.2).
 - Pencarian, filter, urutan, dan halaman ada di query URL, dan dihitung di server atas seluruh data.
 - State: memuat, kosong, tidak ada yang cocok + "Reset filter", galat + "Coba lagi". Data lama diredupkan selama halaman baru dimuat.
 - Tabel bergulir horizontal di dalam region-nya (lebar minimum 960 px).
 
+### 11.5.2 Detail kelompok
+
+**Sumber:** `src/features/batches/pages/{BatchDetailPage,CapturePage,SessionResultPage,SessionEditPage}.tsx`, `components/detail/*`, `components/quality/*`, model `model/detail-view.ts` dan `model/result-view.ts`.
+
+| Rute (`src/app/(dashboard)/`) | Isi |
+| --- | --- |
+| `/batches/[batchId]?tab=ringkasan\|foto\|sr\|sd` | Detail kelompok (bawaan `ringkasan`) |
+| `/batches/[batchId]/capture` | Ambil data satu tahap (§11.10) |
+| `/batches/[batchId]/sessions/[sessionId]` | Hasil pengujian |
+| `/batches/[batchId]/sessions/[sessionId]/edit` | Edit tahap (§11.10) |
+
+- Kepala: `PageHeader` dengan `back`, `badge` status Aktif/Selesai (titik + teks), dan aksi "Akhiri pengujian" (ADMIN, selama ada grup yang belum diakhiri).
+- Tab (`DetailTabs`): tombol `aria-pressed` bergaris bawah dengan lencana (jumlah foto, SR, SD), bergulir di wadahnya sendiri.
+- Tab Ringkasan: judul tanpa subjudul; empat kartu `PANEL` (grid 2×2 di bawah 768 px, empat sebaris mulai `md`) berisi label 14 px `--mu` dan satu baris nilai 24 px tebal, lokasi ditulis jenis + nama lewat `placeKey` ("Pasar Baru"); kartu perjalanan (`JourneyCards`: tiap tahap berpita judul `--av`/`--avtx` dengan nama dan waktu sebaris, bulan disingkat bila kartu di bawah 24rem; isi di `--inp`; barisnya tabel bergaya "Data semua sensor"), tabel udang (`ShrimpTable`, bingkai dan ukuran sel yang sama: judul kolom 14 px tebal, baris 40 px); aksi "Edit", unduh metadata dan data sensor, serta "Hapus" (`SummaryActions`; di bawah 768 px keempatnya berada dalam menu "Aksi" memakai `useMenu`, "Hapus" dipisah garis).
+- Hapus kelompok (`DeleteBatchDialog`): selalu meminta kode kelompok diketik, menyebut jumlah tahap dan foto yang ikut hilang, lalu centang berhasil di dialog yang sama (§11.6).
+- Tidak ada tombol Kunci kelompok dan tidak ada panel kualitas dataset/ML.
+- Tab Suhu ruang / Suhu dingin (`components/detail/TestTab.tsx`): kolom persiapan 320 px mulai `xl` (di bawahnya menumpuk) berisi `ChamberStep` + Simpan, `CalibrationStep`, lalu kartu ambil data; tahap yang sedang merekam menggantikan kartu ambil data dengan `RunningStageCard`, dan hanya pilihan timepoint dan tombol rentang waktu yang tetap tersedia di bawahnya. Kanan: ringkasan kualitas data dan tabel "Data per tahap" (`StageTable`) dalam region bergulir. Sesi lama berstatus `locked` diperlakukan selesai; Tahap selesai dan `incomplete` punya tautan "Hasil"; "Unduh CSV" di baris hanya untuk tahap `incomplete`, tahap selesai mengunduhnya dari Hasil. Foto tahap dibuka di dialog maks. 80% tinggi layar berisi `PhotoThumb`.
+- Tabel "Data per tahap": **satu baris teks per sel**. Kolom Tahap hanya `1 (H0)` tanpa jam berlalu; kolom Waktu `21:32–21:32 (1 menit)` dengan status (bila belum selesai) di sebelahnya, tanpa nama ruang atau alat. Tanpa `min-w` tetap dan tanpa rata kanan pada Suhu/Berat, supaya sisa lebar terbagi rata dan tidak menjadi celah. Bagian "Pengukuran awal historis" dihapus atas permintaan pemilik (datanya tetap di basis data); jangan dikembalikan. Bila lebar tabel di bawah 960 px (1296 px bila ada tahap tidak lengkap, karena tombolnya lima), tombol aksi tinggal ikon dengan `aria-label` + `title`, supaya kolom Aksi tidak terpotong di 1280 px. Bila barisnya tetap lebih lebar dari wadah (tahap tidak lengkap), kolom Aksi menempel di kanan mulai lebar wadah 720 px dan kolom data yang bergulir; di wadah lebih sempit kolom itu ikut bergulir. Semua kolom berperataan **kiri** dan berbobot **biasa**, kecuali nomor urut tahap yang tebal (`**1** (H0)`: nomor tebal, kode timepoint biasa): tidak ada satu kolom (mis. Aksi) yang rata kanan sendiri, dan tidak ada potongan sel lain yang ditebalkan. Kolom Aksi memakai `w-px` agar selebar tombolnya.
+
+#### 11.5.3 Edit tahap
+
+Susunannya sama dengan Ambil data: kartu "Waktu pengambilan data" (mulai, durasi), kartu data per udang (`MeasurementRows`, foto tersimpan tampil sebagai miniatur) beserta foto tambahan, dan panel ringkasan di kanan dengan satu tombol "Simpan perubahan" lalu "Batal". Perubahan foto baru berlaku saat disimpan; dialog konfirmasi menyebut akibatnya (data sensor ditautkan ulang, foto lama dihapus). Halaman ini **tidak** menampilkan kartu kualitas data (total pembacaan, kelengkapan, keberhasilan dan waktu kirim, konsistensi interval): Edit hanya berisi yang bisa diubah, dan kualitas data dibaca di halaman Hasil tahap. Jangan dikembalikan. Logika "apa yang berubah" ada di `features/batches/model/stage-edit.ts`; backend tidak berubah.
+- Halaman Hasil pengujian (`/batches/[batchId]/sessions/[sessionId]`, `pages/SessionResultPage.tsx`): tautan kembali ke tab `sr`/`sd`, chip timepoint dan status **di atas** judul (`PageHeader` prop `eyebrow`), judul, baris tanggal · jam · durasi, aksi "Unduh CSV", lima kartu kualitas, lalu kartu grafik. **Tidak ada** baseline/puncak/delta, "Informasi tahap", atau foto di halaman ini; jangan ditambahkan tanpa diminta (foto ada di tab Foto dokumentasi dan tombol foto tabel tahap). Suhu ruang dan suhu dingin memakai halaman yang sama.
+- Grafik hasil (`features/chambers/components/result/SessionChart.tsx`): **area, tanpa pilihan jenis grafik**. Dua tab `aria-pressed` bergaya tab detail kelompok: "Sensor gas" (MQ-137, MQ-136, MQ-4 bersama dalam satu grafik, sumbu Y dari nol) dan "Suhu & kelembapan (DHT-22)" (dua grafik). Semua sensor di tab tampil sekaligus; jangan dipecah menjadi satu tombol per sensor. Sumbu X detik sejak awal sesi, arsiran baseline 0–120 detik, legenda di bawah grafik.
+- Zoom dan geser sama dengan dashboard (`useChartViewport`: roda/cubit, seret, keyboard, ketuk dua kali; ikon "i" menjelaskannya). Tidak ada panel baca, penanda maks/min, atau garis rata-rata di halaman ini. Baris data, pemutusan garis pada jeda, dan tick waktu ada di `features/chambers/client/session-series.ts`.
+- Ringkasan memakai tipografi kartu detail kelompok (`TITLE`, `SUBTITLE`, nilai 24 px) dan mengikuti tab. Tanpa pembacaan, tab, kerangka grafik (berisi pesan), legenda, dan kartu (`—`) tetap tampil.
+- Permukaan: tab, kartu grafik, dan kartu ringkasan berdiri langsung di latar halaman. **Jangan** membungkusnya dalam satu kartu besar (kartu di dalam kartu berwarna sama tampak putih di atas putih). Kartu ringkasan memakai warna kartu sensor dashboard (`bg-[var(--t)]`, garis atas 4 px `--c`).
+- Sebutan sensor sama dengan dashboard: kunci `sensor.mq137Gas`, `sensor.mq136Gas`, `sensor.mq4Gas`, `sensor.temp(Gas|Title)`, `sensor.hum(Gas|Title)`. Jangan membuat kunci keterangan gas sendiri per halaman.
+- Tanpa teks berulang: tab "Sensor gas" dan "Suhu & kelembapan" (nama sensor sudah ada di legenda), judul ringkasan tanpa "(fase sampel, ADC)". Satuan ditulis **di belakang angka** ("216 ADC", "27,1 °C", "65,3 % RH") dengan desimal dashboard (gas 0, DHT22 1); nilai kosong `—` tanpa satuan. Bahwa baseline tidak dihitung cukup disebut sekali di keterangan arsiran.
+- Fitur tidak saling mengimpor: `ResultCharts` menerima grafik sebagai prop `chart`, dirangkai di `app/(dashboard)/batches/[batchId]/sessions/[sessionId]/page.tsx`.
+- Server (`listSessionReadings`): pembacaan yang belum tertaut tidak punya `is_baseline`, jadi fase baseline-nya ditentukan dari waktu (< 120 detik), bukan dianggap sampel.
+
+**Card Kualitas Data** (`components/quality/DataQualityCard.tsx`).
+
+- `scope="group"` ("Ringkasan semua tahap", lewat `GroupQualitySummary`): Kelengkapan data, Keberhasilan pengiriman, Median latency, Konsistensi interval (jeda terpanjang). `scope="stage"` (halaman Hasil) menambah "Total pembacaan" di depan.
+- Kartu metrik: ikon 16 px dalam kotak 32 px `--navon`, label `text-xs`, angka `text-2xl`, satuan dan keterangan `--mu`. Kolom mengikuti lebar wadah (`@container`): 1, 2 dari 480 px, lalu 4 (group) atau 5 (stage) dari 768 px.
+- Nilai yang tidak bisa dihitung = `—` tanpa satuan dan keterangan. Memuat: judul tetap, angka kerangka abu-abu. Gagal: pesan galat + "Coba lagi" di tempat kartu.
+- Membawa `.v2` sendiri. Rumusnya di [architecture.md](architecture.md).
+
 ### 11.6 Konfirmasi dan umpan balik berhasil
 
-**Sumber:** `src/components/ui/ConfirmModal.tsx`, `SuccessModal.tsx`, `ModalShell.tsx`, `SuccessCheck.tsx`, `SuccessNotice.tsx`; keyframes `success-*` di `src/app/globals.css`.
+**Sumber:** `src/components/ui/ConfirmModal.tsx`, `ChoiceModal.tsx`, `SuccessModal.tsx`, `ModalShell.tsx`, `SuccessCheck.tsx`, `SuccessNotice.tsx`; keyframes `success-*` di `src/app/globals.css`.
 
 | Keadaan aksi | Komponen |
 | --- | --- |
-| Merusak atau tidak bisa dibatalkan (hapus, kunci) | `ConfirmModal`: peringatan → "Memproses…" → centang di dialog yang sama |
+| Merusak atau tidak bisa dibatalkan (hapus) | `ConfirmModal`: peringatan → "Memproses…" → centang di dialog yang sama |
+| Pertanyaan sebelum lanjut, tanpa permintaan ke server (tinggalkan halaman, pindah tahap, kurangi jumlah udang) | `ChoiceModal`: Batal dan satu aksi, langsung tertutup, tanpa centang berhasil |
 | Berhasil setelah dialog lain sudah tertutup (akhiri pengujian) | `SuccessModal` |
 | Berhasil tanpa dialog (simpan, unggah, mulai sesi) | Toast `SuccessNotice` (hilang sesudah 5 detik) |
 | Berhasil di sebelah tombol simpan (mode koreksi) | `SuccessCheck size="sm"` + teks `role="status"` |
@@ -793,6 +835,9 @@ Pengganti kontrol bawaan browser. Semuanya di `src/components/ui/`.
 - Dialog dan toast membawa cakupan token sendiri (`v2 contents`), jadi sama di halaman v2 maupun halaman lama.
 - Tampilan berhasil menutup sendiri sesudah 1,8 detik, juga lewat "Tutup", Esc, atau klik latar. Selama diproses dialog tidak bisa ditutup.
 - Satu aksi satu umpan balik: aksi berdialog tidak menambah toast.
+- **Tata letak dialog** (`ModalShell`): lebar mengikuti isi, 320–448 px dan tidak melebihi layar dikurangi 32 px; jangan mengunci lebar tetap (dulu `max-w-80`, judul berisi kode pecah di tanda hubung). Teks `text-balance`: tidak boleh ada baris yang hanya berisi satu kata. Judul `text-base`, `md:text-lg`: pada 18px judul berkode kelompok tidak muat di 375 px.
+- Tinggi dialog maksimal 80% layar (`max-h-[80dvh]`), isinya bergulir di dalam; berlaku untuk semua dialog `ModalShell`, jadi latar tetap terlihat di ponsel.
+- **Dua tombol selalu satu baris** memakai `DIALOG_ACTIONS`: Batal di kiri (`shrink-0`, fokus awal), aksi di kanan (`flex-1`). Jangan menumpuknya, juga di ponsel; bila label aksi tidak muat di 375 px, pendekkan labelnya.
 
 ### 11.7 CreateChamberModal
 
@@ -826,24 +871,13 @@ Tampilan Tabel pada panel grafik: semua sensor per baris dengan urutan kolom sam
 
 Pada mobile, toast memakai offset kiri dan kanan 16px; mulai `sm` menggunakan posisi kanan dengan maksimum lebar 448px. Audio notifikasi bergantung izin autoplay browser dan interaksi pengguna; audio bukan satu-satunya indikator kesiapan.
 
-### 11.10 PhotoSourcePicker dan CaptionGuide
+### 11.10 Unggah foto tahap
 
-**Sumber:** `src/features/batches/components/PhotoUploadControls.tsx`.
+**Sumber:** `src/features/batches/components/wizard/MeasurementRows.tsx`, `BatchPhotoPicker.tsx`, `components/detail/StageEditForm.tsx`.
 
-Kedua kontrol dipakai bersama oleh tiga titik unggah: pemilih foto wizard (`BatchPhotoPicker`), unggah foto dokumentasi batch, dan foto tahap di dialog sesi.
+Susunan `MeasurementRows` mengikuti lebar kartunya (`@container`): menumpuk, dua kolom mulai 480 px, dan satu baris tabel mulai 720 px, supaya keterangan foto tidak terpotong di tablet.
 
-| Aspek          | Spesifikasi                                                                                                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tombol galeri  | Label "Pilih dari galeri", input `type="file"` **tanpa** `capture`, input `sr-only` + `<label>` sebagai pemicu                                                                     |
-| Tombol kamera  | Label "Ambil dari kamera", input dengan `capture="environment"`, hanya dirender di bawah breakpoint `md` (`md:hidden`)                                                             |
-| Alasan         | `capture` memaksa kamera terbuka langsung dan menghilangkan pilihan galeri; perilaku itu hanya dipertahankan pada tombol khusus ponsel                                             |
-| Ukuran target  | Minimum tinggi 44px (`min-h-11`), radius 12px, surface putih 10%, border putih 15%                                                                                                 |
-| Fokus          | `focus-within:ring-2` emerald, karena elemen input aslinya `sr-only`                                                                                                               |
-| Atribut berkas | `accept={PHOTO_ACCEPT}` (JPG/JPEG/PNG), `multiple`; caption wajib di komponen pemanggil, ukuran **tidak** membatasi unggahan                                                       |
-| Ukuran foto    | Tidak ada batas 5 MB. Di atas `PHOTO_WARN_BYTES` (5 MB) hanya tampil peringatan amber "tetap bisa diunggah"; server menolak hanya di atas pagar pengaman `PHOTO_MAX_BYTES` (50 MB) |
-| Struktur grup  | Judul blok foto memakai `fieldset`/`legend` agar dua tombol sumber terbaca sebagai satu grup                                                                                       |
-
-`CaptionGuide` menerangkan format `kegiatan-udang<no>-tahap<no>-sr/sd` dengan contoh `suhu-udang1-tahap1-sr`, disertai arti `sr` = suhu ruang dan `sd` = suhu dingin. Panduan ini **bukan validasi**: caption tetap hanya wajib diisi dan dibatasi 140 karakter, sehingga data lama yang tidak mengikuti format tetap dapat disimpan.
+Halaman Ambil data memakai baris foto per udang dan berat (`MeasurementRows`) ditambah `BatchPhotoPicker` untuk foto lain (galeri, seret, kamera di ponsel). Halaman Edit tahap memakai komponen yang sama dengan foto tersimpan sudah terisi; ganti, hapus, dan keterangan baru berlaku saat "Simpan perubahan" (foto lama dihapus hanya sesudah penggantinya terunggah). Caption bawaan `kegiatan-udang<no>-tahap<no>-sr/sd`; format itu bukan validasi, caption hanya wajib diisi dan dibatasi 140 karakter.
 
 ## 12. Form dan validasi
 
@@ -920,7 +954,7 @@ Pemilih foto dokumentasi tahap 1–3 (bukan baris foto udang tahap 4–5) meneri
 - **Status tahap** selalu nomor + teks: Belum diisi, Sedang diisi, Terisi, Perlu dilengkapi.
 - **Tahap pengujian dibuka berurutan:** ruang deteksi → kalibrasi tahap 1 → kalibrasi tahap 2 → sesi dan hasil. Bagian yang belum boleh diisi dibungkus `<fieldset disabled>` dengan pemberitahuan gembok; tombol utama tetap aktif dan menjelaskan alasannya saat diklik.
 - **Foto:** JPG atau PNG. Batas ukuran hanya disebut bila terlampaui.
-- **Koreksi:** mode edit hanya mengirim field yang berubah. Kelompok terkunci mewajibkan alasan, dan setiap koreksi dicatat di `batch_revisions`.
+- **Koreksi:** mode edit hanya mengirim field yang berubah. Setiap koreksi dicatat di `batch_revisions`.
 
 ## 13. Visualisasi data dan aturan penyajian angka
 
@@ -1004,7 +1038,6 @@ Badge keadaan data selalu ikon + teks (tidak hanya warna).
 | Keadaan data pada kartu                   | `--danger` / netral | Ikon + teks: “Sensor error”, “Tidak ada data”, “Memuat”, “Tidak tersedia” (§13.4) |
 | Sensor error pada kartu                   | `--danger`         | Badge “Sensor error”; nilai valid terakhir redup + waktunya  |
 | Batch terbuka                             | Emerald            | “Terbuka”                                                    |
-| Batch terkunci                            | Netral             | “Terkunci”                                                   |
 | Sesi open                                 | Cyan               | `open`                                                       |
 | Sesi complete                             | Emerald            | `complete`                                                   |
 | Sesi incomplete                           | Netral             | `incomplete`, dengan penjelasan dan aksi ulang bila tersedia |
@@ -1057,7 +1090,7 @@ Hasil keberhasilan mutasi, seluruh error, dan notifikasi otomatis tidak dipicu s
 
 ### 15.3 Pola akses berdasarkan peran
 
-ADMIN memiliki aksi pengelolaan seperti tambah/hapus chamber, pembuatan/pengeditan/penghapusan batch dan pengelolaan sesi, sesuai guard halaman dan status data. VIEWER berfokus pada pembacaan/monitoring; aksi mutasi tertentu disembunyikan atau dibatasi. Batch terkunci membatasi aksi pengeditan.
+ADMIN memiliki aksi pengelolaan seperti tambah/hapus chamber, pembuatan/pengeditan/penghapusan batch dan pengelolaan sesi, sesuai guard halaman dan status data. VIEWER berfokus pada pembacaan/monitoring; aksi mutasi tertentu disembunyikan atau dibatasi.
 
 Visibilitas tombol merupakan bagian presentasi. Aturan otorisasi sebenarnya tetap mengikuti API dan guard aplikasi; dokumen desain ini bukan pengganti matriks izin backend.
 
@@ -1231,7 +1264,7 @@ Berlaku tanpa perlu diminta ulang. Versi singkat: [AGENTS.md](../AGENTS.md).
 | Foto | Miniatur 80/96 px, `PhotoViewer` dengan zoom halus; pesan bila berkas ditolak; teks "JPG atau PNG" | Miniatur 64 px, berkas diabaikan diam-diam, teks batas ukuran atau webp |
 | Redesain | Frontend saja; data yang sudah ada tetap utuh | Mengubah backend tanpa diminta |
 
-**Belum mengikuti aturan ini** (jangan dicontoh; ganti saat bagiannya diubah): `<select>` di `ListToolbar`, `ReadingTable`, `CreateChamberModal`, `BatchGroupsSection`, `SessionEditorModal`; `datetime-local` di `SessionEditorModal`; `window.confirm` di `EditBatchPage`; tombol silang tanpa konfirmasi untuk foto yang belum diunggah di `BatchPhotoSection`.
+**Belum mengikuti aturan ini** (jangan dicontoh; ganti saat bagiannya diubah): `<select>` di `ListToolbar`, `ReadingTable`, `CreateChamberModal`; `window.confirm` di `EditBatchPage`.
 
 ## 20. Temuan dan rekomendasi standardisasi
 
@@ -1305,7 +1338,10 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/features/batches/components/list/](../src/features/batches/components/list/)                     | Tabel, sel progress, tab status, toolbar             |
 | [src/features/batches/batch/server/batch-list.ts](../src/features/batches/batch/server/batch-list.ts) | Aturan progress/status dan query daftar (SQL)        |
 | [src/features/batches/pages/NewBatchPage.tsx](../src/features/batches/pages/NewBatchPage.tsx)         | Wizard, konstanta gaya, validasi UI, draf, upload    |
-| [src/features/batches/pages/BatchDetailPage.tsx](../src/features/batches/pages/BatchDetailPage.tsx)   | DataPair, form edit, tabel sesi, foto, dialog        |
+| [src/features/batches/components/detail/PhotoTab.tsx](../src/features/batches/components/detail/PhotoTab.tsx) | Galeri foto dokumentasi v2 |
+| [src/features/batches/components/detail/TestTab.tsx](../src/features/batches/components/detail/TestTab.tsx) | Tab suhu ruang/dingin: persiapan sesi dan tahap |
+| [src/features/batches/pages/SessionResultPage.tsx](../src/features/batches/pages/SessionResultPage.tsx) | Halaman Hasil pengujian satu tahap |
+| [src/features/batches/pages/BatchDetailPage.tsx](../src/features/batches/pages/BatchDetailPage.tsx)   | Detail kelompok v2: kepala, tab, dialog hapus tahap (§11.5.2)        |
 | [Header.tsx](../src/components/shell/AppHeader.tsx)                                                     | Brand, navigasi, menu akun dan peran                 |
 | [NotificationBell.tsx](../src/features/notifications/components/NotificationBell.tsx)                 | Dropdown, unread, modal kesiapan, audio              |
 | [ReadingTable.tsx](../src/features/chambers/components/dashboard/ReadingTable.tsx)                    | Tabel data v2, urutan, paginasi, CSV                 |
@@ -1335,6 +1371,7 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [SelectField.tsx](../src/components/ui/SelectField.tsx)                      | Pilihan tunggal pengganti select bawaan              |
 | [PhotoViewer.tsx](../src/components/ui/PhotoViewer.tsx)                      | Pratinjau foto dengan zoom dan geser                 |
 | [ConfirmModal.tsx](../src/components/ui/ConfirmModal.tsx)                    | Konfirmasi aksi merusak bergaya v2                   |
+| [ChoiceModal.tsx](../src/components/ui/ChoiceModal.tsx)                      | Pertanyaan dua pilihan sebelum lanjut                |
 | [date-range.ts](../src/client/date-range.ts)                                        | Preset, kalender, validasi rentang (WIB)             |
 | [BatchContextStrip.tsx](../src/features/chambers/components/dashboard/BatchContextStrip.tsx)          | Strip konteks batch / tidak ada pengujian            |
 | [MobileNav.tsx](../src/components/shell/dashboard/MobileNav.tsx)                                      | Menu hamburger (laci `<dialog>`)                     |
@@ -1342,7 +1379,7 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [chamber-name.ts](../src/client/i18n/chamber-name.ts)                                                 | Nama tampil chamber per bahasa                       |
 | [freshness-reference.ts](../src/shared/dataset/freshness-reference.ts)                                | Tabel ambang dan klasifikasi MQ-137                  |
 | [SuccessNotice.tsx](../src/components/ui/SuccessNotice.tsx)                                           | Toast, live region, timer 5 detik                    |
-| [icons.tsx](../src/components/ui/icons.tsx)                                                           | Ikon pensil, ulangi, kamera                          |
+| [icons.tsx](../src/components/ui/icons.tsx)                                                           | Ikon mata untuk kata sandi                          |
 | [src/features/batches/model/batch-wizard.ts](../src/features/batches/model/batch-wizard.ts)           | Aturan validasi wizard                               |
 | [src/features/batches/model/wizard-view.ts](../src/features/batches/model/wizard-view.ts) | Status tahap dan urutan persiapan sesi |
 | [src/features/batches/components/wizard/](../src/features/batches/components/wizard/) | Komponen lima tahap kelompok |
@@ -1351,6 +1388,11 @@ Tautan berikut relatif terhadap lokasi dokumen agar tetap dapat digunakan ketika
 | [src/shared/dataset/dataset.ts](../src/shared/dataset/dataset.ts)                                                     | Aturan dataset dan formatter WIB                     |
 | [src/features/chambers/hooks/useChamberLatest.ts](../src/features/chambers/hooks/useChamberLatest.ts) | Kondisi request dan latest reading                   |
 | [src/features/chambers/hooks/useChamberStream.ts](../src/features/chambers/hooks/useChamberStream.ts) | Pembaruan stream chamber                             |
+| [src/features/batches/components/detail/](../src/features/batches/components/detail/) | Kepala, tab, ringkasan, tabel tahap, dialog hapus |
+| [src/features/batches/components/quality/DataQualityCard.tsx](../src/features/batches/components/quality/DataQualityCard.tsx) | Card Kualitas Data per tahap dan per kelompok |
+| [src/features/batches/pages/CapturePage.tsx](../src/features/batches/pages/CapturePage.tsx) | Halaman Ambil data |
+| [src/features/batches/pages/SessionEditPage.tsx](../src/features/batches/pages/SessionEditPage.tsx) | Halaman Edit tahap |
+| [src/components/ui/PhotoThumb.tsx](../src/components/ui/PhotoThumb.tsx) | Miniatur foto yang bisa diperbesar |
 | [.gitignore](../.gitignore)                                                                           | Status direktori dokumentasi dan aset lokal          |
 
 Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiksa pada `node_modules/tailwindcss/theme.css` di instalasi lokal. File dependency tersebut tidak dijadikan tempat perubahan design system produk.
@@ -1382,3 +1424,39 @@ Nilai bawaan spacing, breakpoint, typography, radius, blur, dan animasi diperiks
 | 1.20  | 22 Desember 2026 | Checkbox dan radio bersama (`ui-checkbox`, `ui-radio`) menggantikan tampilan bawaan browser (§11.4.7) |
 | 1.21  | 22 Desember 2026 | Penampil foto tidak lagi menutup layar, kartu foto ponsel dipadatkan, `PhotoThumb` untuk pratinjau di detail kelompok (§11.4.7) |
 | 1.22  | 22 Desember 2026 | Label terlihat di ponsel dan placeholder contoh pada kolom angka (§11.4.7) |
+| 1.23  | 23 Desember 2026 | Strip konteks menilai waktu sekarang saat alat terputus; hanya mode Riwayat yang memakai waktu jendela (§11.4.5) |
+| 1.24  | 23 Desember 2026 | Tab Foto dokumentasi detail kelompok v2: saringan per kegiatan, grid 2/3/6 dengan `TablePager`, `BatchPhotoPicker` mendapat `captionPlaceholder` dan `renderExtra` (§11.10, §12.3) |
+| 1.25  | 23 Desember 2026 | Tab Suhu ruang dan Suhu dingin detail kelompok v2: kolom persiapan sesi, kartu tahap berjalan, tabel tahap; `ChamberStep` dan `CalibrationStep` mendapat varian kolom samping; `BatchGroupsSection` dan `GroupCalibrationPanel` dihapus (§11.5.2) |
+| 1.26  | 23 Desember 2026 | Halaman Hasil pengujian detail kelompok v2 menggantikan `SessionResultModal`: kualitas data tahap, grafik, ringkasan fase sampel, informasi tahap, foto (§11.5.2) |
+| 1.27  | 23 Desember 2026 | Halaman Ambil data (`/batches/[batchId]/capture`) dan Edit tahap (`.../sessions/[sessionId]/edit`) menggantikan `SessionEditorModal`; `PhotoUploadControls` dihapus (§11.10) |
+| 1.28  | 23 Desember 2026 | §11.5.2 Detail kelompok: rute baru, card Kualitas Data, prop `badge` pada `PageHeader`, penghapusan fitur Kunci kelompok dan panel kualitas/ML; `PhotoThumb` memakai token `--bd`; ikon lama yang tidak dipakai dihapus |
+| 1.29  | 23 Desember 2026 | Kartu Ringkasan data detail kelompok: label 14 px dan nilai 24 px, mengisi lebar baris; kartu perjalanan berpita judul teal dan bertabel; tabel udang disamakan dengan "Data semua sensor"; di ponsel aksi masuk menu "Aksi" dan kartu 2×2 (§11.5.2) |
+| 1.30  | 23 Desember 2026 | Saringan tab Foto dokumentasi per tahap pencatatan: Semua, Perjalanan, Pengujian suhu ruang, Pengujian suhu dingin (`photoCategory`), jumlah dalam lencana `COUNT_BADGE` (`SelectField` menerima jumlah sebagai elemen ketiga opsi); di ponsel berupa `SelectField` |
+| 1.31  | 23 Desember 2026 | Kartu foto detail kelompok: hapus berupa tombol ikon `trash` (`BUTTON_DANGER`, dengan `aria-label` + `title`) di pojok kanan atas miniatur; konfirmasinya menyebut caption foto |
+| 1.32  | 23 Desember 2026 | Tab Foto dokumentasi: "Tambah foto" langsung membuka pemilih berkas (`BatchPhotoPicker` prop `inputRef`, tanpa panel dan petunjuk); format caption hanya pada saringan pengujian suhu ruang dan dingin |
+| 1.33  | 23 Desember 2026 | Tab Foto dokumentasi: satu tombol "Unggah" dengan pilihan kategori (perjalanan atau pengujian, lewat `groupId`), hapus di samping kolom caption, grid 1/2/4, dan pilihan foto per halaman (8/12/24/48) |
+| 1.34  | 23 Desember 2026 | Caption foto perjalanan tidak boleh berakhiran `-sr`/`-sd`: diperiksa di wizard, tab Foto dokumentasi, dan server (`hasStorageSuffix`) |
+| 1.35  | 23 Desember 2026 | Tab Foto dokumentasi: "Tambah foto" membuka menu kategori (`useMenu`) sebelum pemilih berkas; kategori antrean tampil di atas kartu; "Foto per halaman" dipindah ke atas grid |
+| 1.36  | 23 Desember 2026 | Tab Foto dokumentasi: "Foto per halaman" di kiri tombol "Tambah foto" (di ponsel tepat di atasnya) |
+| 1.37  | 23 Desember 2026 | Antrean unggah foto: kategori per foto (bawaan dari menu), kartu ringkas 1/2 kolom, "Foto per halaman" sebaris dengan "Tambah foto" di ponsel; teks Indonesia memakai "keterangan foto", bukan "caption" |
+| 1.38  | 23 Desember 2026 | Kartu antrean unggah foto: tombol hapus di kanan atas, kolom keterangan foto selebar kolom kategori |
+| 1.39  | 23 Desember 2026 | Tab Foto dokumentasi: "Tambah foto" langsung membuka pemilih berkas; kategori tiap foto tanpa bawaan dan wajib dipilih sebelum unggah (menggantikan menu pada 1.35) |
+| 1.40  | 23 Desember 2026 | Tab Suhu ruang/dingin: petunjuk kalibrasi di balik ikon info, judul "Ambil data", teks persiapan diringkas, huruf kartu kualitas data dan tabel tahap diperbesar |
+| 1.41  | 23 Desember 2026 | Petunjuk kalibrasi: tombol info 32 px membuka popover di dekat ikon (silang, Esc, ketuk di luar); kunci kalibrasi per kartu, tanpa `fieldset` |
+| 1.42  | 23 Desember 2026 | Halaman Ambil data: mode sebagai tab, timepoint otomatis, hasil periksa data dalam kotak status (termasuk bentrok tahap), `InfoPopover` bersama untuk format keterangan, "Ganti foto" + ikon hapus |
+| 1.43  | 23 Desember 2026 | Ambil data: tab mode di tengah; petunjuk durasi dan kolom Ruang deteksi dihapus (ruang dari Persiapan sesi, peringatan bertautan bila kosong) |
+| 1.44  | 23 Desember 2026 | Dialog konfirmasi: lebar mengikuti isi, teks seimbang tanpa baris satu kata, dua tombol sebaris (`DIALOG_ACTIONS`) (§11.6) |
+| 1.45  | 23 Desember 2026 | Detail kelompok diseragamkan: judul bagian 20 px, judul kartu 16 px, label kartu angka 16 px semibold redup, isi minimal 14 px, tanpa huruf mono di kartu perjalanan; tab kisi 2 × 2 di ponsel |
+| 1.46  | 23 Desember 2026 | Tabel Data per tahap satu baris per sel; bagian pengukuran awal historis dihapus (§11.5.2) |
+| 1.47  | 23 Desember 2026 | Data per tahap: kode tahap tidak tebal; kolom Aksi rata kiri seperti kolom lain (§11.5.2) |
+| 1.48  | 23 Desember 2026 | Data per tahap: nomor urut tahap tebal, kode timepoint biasa (§11.5.2) |
+| 1.49  | 23 Desember 2026 | Edit tahap disamakan dengan Ambil data, isian terisi, satu tombol simpan (§11.5.3) |
+| 1.50  | 23 Desember 2026 | Kartu kualitas data dihapus dari Edit tahap (§11.5.3) |
+| 1.51  | 23 Desember 2026 | Halaman Hasil disamakan dengan desain; baseline pembacaan tak tertaut dihitung dari waktu (§11.5) |
+| 1.52  | 23 Desember 2026 | Grafik Hasil memakai grafik dashboard (zoom, geser, pilih lima sensor) (§11.5) |
+| 1.53  | 23 Desember 2026 | Pilihan sensor Hasil tetap tampil saat sesi tanpa pembacaan (§11.5) |
+| 1.54  | 24 Desember 2026 | Hasil: dua tab (gas, DHT-22) berisi semua sensor sekaligus, grafik area yang bisa di-zoom, tanpa pilihan jenis (§11.5) |
+| 1.55  | 24 Desember 2026 | Hasil: kartu grafik tanpa pembungkus, kartu ringkasan berwarna sensor, sebutan gas sama dengan dashboard (§11.5) |
+| 1.56  | 24 Desember 2026 | Istilah disamakan dengan dashboard: Terendah/Tertinggi, tahap, kelompok, ruang deteksi (glossary) |
+| 1.57  | 24 Desember 2026 | Hasil: teks berulang dibuang, satuan di belakang angka, desimal sama dengan dashboard (§11.5) |
+| 1.58  | 24 Desember 2026 | Dialog maks. 80% tinggi layar dan `ChoiceModal` pengganti `window.confirm` (§11.6); kolom Aksi menempel (§11.5.2); baris pengukuran mengikuti lebar kartu; `Icon` selalu `shrink-0` |
