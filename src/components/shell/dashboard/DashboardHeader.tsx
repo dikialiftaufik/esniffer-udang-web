@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../../client/i18n/I18nProvider";
 import { useAuth } from "../../../features/auth/client/AuthProvider";
-import CreateChamberModal from "../../../features/chambers/components/CreateChamberModal";
+import { CHAMBERS_CHANGED_EVENT } from "../../../features/chambers/client/chamber-management";
 import AccountMenu from "./AccountMenu";
 import ChamberMenu, { type RoomItem, type RoomsState } from "./ChamberMenu";
 import LanguageMenu from "./LanguageMenu";
@@ -28,11 +28,17 @@ export default function DashboardHeader() {
   const { user, apiFetch } = useAuth();
   const [rooms, setRooms] = useState<RoomsState>({ status: "loading" });
   const [refreshKey, setRefreshKey] = useState(0);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const parts = pathname?.split("/") ?? [];
   const currentChamberParam =
     parts[1] === "chamber" && parts[2] ? decodeURIComponent(parts[2]) : null;
+  const isRoomsSection = parts[1] === "chamber" || parts[1] === "chambers";
+
+  useEffect(() => {
+    const onChanged = () => setRefreshKey((k) => k + 1);
+    window.addEventListener(CHAMBERS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(CHAMBERS_CHANGED_EVENT, onChanged);
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -99,8 +105,8 @@ export default function DashboardHeader() {
           <ChamberMenu
             rooms={rooms}
             currentChamberParam={currentChamberParam}
+            isRoomsSection={isRoomsSection}
             isAdmin={user?.role === "ADMIN"}
-            onAddRoom={() => setIsCreateOpen(true)}
             onRetry={reloadRooms}
           />
           <Link
@@ -124,20 +130,13 @@ export default function DashboardHeader() {
           <MobileNav
             rooms={rooms}
             currentChamberParam={currentChamberParam}
+            isManageRoomsPage={parts[1] === "chambers"}
             isBatchPage={parts[1] === "batches"}
             isAdmin={user?.role === "ADMIN"}
-            onAddRoom={() => setIsCreateOpen(true)}
             onRetry={reloadRooms}
           />
         </div>
       </header>
-
-      <CreateChamberModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onChamberCreated={() => setRefreshKey((k) => k + 1)}
-        existingChambers={rooms.status === "ready" ? rooms.rooms : []}
-      />
     </>
   );
 }

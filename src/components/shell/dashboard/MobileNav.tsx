@@ -14,9 +14,9 @@ export interface MobileNavProps {
   rooms: RoomsState;
   /** Kode/ID chamber yang sedang dibuka, null bila bukan halaman chamber. */
   currentChamberParam: string | null;
+  isManageRoomsPage: boolean;
   isBatchPage: boolean;
   isAdmin: boolean;
-  onAddRoom: () => void;
   onRetry: () => void;
 }
 
@@ -40,9 +40,9 @@ const CHOICE =
 export default function MobileNav({
   rooms,
   currentChamberParam,
+  isManageRoomsPage,
   isBatchPage,
   isAdmin,
-  onAddRoom,
   onRetry,
 }: MobileNavProps) {
   const { t, locale, setLocale } = useI18n();
@@ -140,18 +140,24 @@ export default function MobileNav({
                     })}
                   </ul>
                 )}
+                <Link
+                  href="/chambers"
+                  aria-current={isManageRoomsPage ? "page" : undefined}
+                  onClick={close}
+                  className={`${ROW} mt-1`}
+                >
+                  <Icon name="grid" size={20} className="shrink-0" />
+                  {t("nav.manageRooms")}
+                </Link>
                 {isAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      close();
-                      onAddRoom();
-                    }}
+                  <Link
+                    href="/chambers/new"
+                    onClick={close}
                     className={`${ROW} mt-1 text-[var(--navontx)]`}
                   >
                     <Icon name="plus" size={20} className="shrink-0" />
                     {t("nav.addRoom")}
-                  </button>
+                  </Link>
                 )}
               </section>
 

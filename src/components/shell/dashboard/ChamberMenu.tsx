@@ -24,17 +24,18 @@ export interface ChamberMenuProps {
   rooms: RoomsState;
   /** Kode/ID chamber yang sedang dibuka, null bila bukan halaman chamber. */
   currentChamberParam: string | null;
+  /** True bila sedang di `/chamber/*` atau `/chambers*`. */
+  isRoomsSection: boolean;
   isAdmin: boolean;
-  onAddRoom: () => void;
   onRetry: () => void;
 }
 
-/** "Ruang Deteksi": daftar chamber aktif, perangkatnya, dan tambah (ADMIN). */
+/** "Ruang Deteksi": daftar chamber aktif, kelola daftar, dan tambah (ADMIN). */
 export default function ChamberMenu({
   rooms,
   currentChamberParam,
+  isRoomsSection,
   isAdmin,
-  onAddRoom,
   onRetry,
 }: ChamberMenuProps) {
   const { t } = useI18n();
@@ -51,7 +52,7 @@ export default function ChamberMenu({
         onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        aria-current={currentChamberParam ? "page" : undefined}
+        aria-current={isRoomsSection ? "page" : undefined}
         className="box-border inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border-b-2 border-transparent px-4 text-sm font-semibold text-[var(--lab)] hover:bg-[var(--hov)] aria-[current=page]:border-[var(--navontx)] aria-[current=page]:bg-[var(--navon)] aria-[current=page]:text-[var(--navontx)]"
       >
         <span>{t("nav.rooms")}</span>
@@ -120,24 +121,31 @@ export default function ChamberMenu({
               </Link>
             ))}
 
+          <div role="separator" className={divider} />
+          <Link
+            href="/chambers"
+            role="menuitem"
+            onClick={() => close(false)}
+            className={menuItem}
+          >
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--st)] text-[var(--mu)]">
+              <Icon name="grid" size={18} />
+            </span>
+            <span>{t("nav.manageRooms")}</span>
+          </Link>
+
           {isAdmin && (
-            <>
-              <div role="separator" className={divider} />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close(false);
-                  onAddRoom();
-                }}
-                className={menuItem}
-              >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--st)] text-[var(--mu)]">
-                  <Icon name="plus" />
-                </span>
-                <span>{t("nav.addRoom")}</span>
-              </button>
-            </>
+            <Link
+              href="/chambers/new"
+              role="menuitem"
+              onClick={() => close(false)}
+              className={menuItem}
+            >
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--st)] text-[var(--mu)]">
+                <Icon name="plus" size={18} />
+              </span>
+              <span>{t("nav.addRoom")}</span>
+            </Link>
           )}
         </div>
       )}
